@@ -78,6 +78,9 @@ services:
       # Worker processes for the GBX connections; 0 runs everything in one process
       - GBX_WORKERS=${GBX_WORKERS:-1}
       - GBX_NODE_ID=${GBX_NODE_ID:-}
+      - METRICS_TOKEN=${METRICS_TOKEN:-}
+      - METRICS_PORT=${METRICS_PORT:-}
+      - METRICS_HOST=${METRICS_HOST:-127.0.0.1}
       - PANEL_INTERNAL_URL=http://tmcontrolpanel-${STACK_NAME:-production}:3000
       - PANEL_INTERNAL_TOKEN=${SERVICE_PASSWORD_64_PANELTOKEN}
       - NADEO_SERVER_LOGIN=${NADEO_SERVER_LOGIN:?}

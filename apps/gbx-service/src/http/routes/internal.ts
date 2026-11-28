@@ -18,6 +18,7 @@ import {
   uiModulesApplyBodySchema,
   uiModulesResetBodySchema,
   type ApiSuccess,
+  type MetricsOverview,
 } from "@tmcontrolpanel/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -46,10 +47,18 @@ function assertAllowed(method: string) {
 
 export async function internalRoutes(
   app: FastifyInstance,
-  opts: { gateway: ServerGateway; serviceToken: string },
+  opts: {
+    gateway: ServerGateway;
+    serviceToken: string;
+    metricsOverview?: () => Promise<MetricsOverview>;
+  },
 ) {
   const { gateway } = opts;
   app.addHook("onRequest", requireServiceToken(opts.serviceToken));
+  // Metrics of every node for the panel's admin page, independent of METRICS_TOKEN
+  const { metricsOverview } = opts;
+  if (metricsOverview)
+    app.get("/internal/metrics", async () => ok(await metricsOverview()));
   app.get("/internal/cluster", async () => ok(await gateway.overview()));
   app.post("/internal/cluster/servers/:id/move", async (req) => {
     const { id } = parse(serverParams, req.params);

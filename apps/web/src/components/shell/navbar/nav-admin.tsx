@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/sidebar";
 import { routes } from "@/routes";
 import {
+  IconChartLine,
   IconClipboardText,
   IconCloud,
   IconKey,
@@ -38,6 +39,7 @@ export default async function NavAdmin({
   canViewAuditLogs,
   canViewCodriver,
   canViewApiKeys,
+  canViewMetrics,
 }: {
   canViewUsers: boolean;
   canViewGroups: boolean;
@@ -47,6 +49,7 @@ export default async function NavAdmin({
   canViewAuditLogs: boolean;
   canViewCodriver: boolean;
   canViewApiKeys: boolean;
+  canViewMetrics: boolean;
 }) {
   const group: NavGroup = {
     name: "Admin",
@@ -106,6 +109,13 @@ export default async function NavAdmin({
         url: routes.admin.apiKeys,
         icon: IconKey,
         auth: canViewApiKeys,
+      },
+      {
+        name: "Metrics",
+        tour: "nav-admin-metrics",
+        url: routes.admin.metrics,
+        icon: IconChartLine,
+        auth: canViewMetrics,
       },
     ],
   };

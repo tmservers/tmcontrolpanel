@@ -1,6 +1,7 @@
 import { fork, type ChildProcess } from "node:child_process";
 import { errorMessage } from "../errors";
 import type { Logger } from "../logger";
+import type { MetricFamily } from "../metrics";
 import {
   clusterKeys,
   type ClusterStore,
@@ -32,6 +33,33 @@ interface Slot {
 }
 
 export const HEARTBEAT_MESSAGE = "gbx:heartbeat";
+// Front asks a worker for its metrics snapshot over IPC; the worker answers with the same id
+export const METRICS_MESSAGE = "gbx:metrics";
+
+export interface MetricsRequest {
+  type: typeof METRICS_MESSAGE;
+  id: number;
+}
+
+export interface MetricsReply extends MetricsRequest {
+  families: MetricFamily[];
+}
+
+export interface WorkerMetrics {
+  slot: number;
+  families: MetricFamily[] | null;
+}
+
+const isMetricsReply = (message: unknown): message is MetricsReply =>
+  typeof message === "object" &&
+  message !== null &&
+  (message as MetricsReply).type === METRICS_MESSAGE &&
+  Array.isArray((message as MetricsReply).families);
+
+// Slot number from a worker id like "node-a:2.lx3k9"; stable across restarts, unlike the id
+export function workerSlot(workerId: string): string {
+  return /:(\d+)\.[^:.]*$/.exec(workerId)?.[1] ?? workerId;
+}
 const MAX_BACKOFF_MS = 30_000;
 const STABLE_AFTER_MS = 60_000;
 
@@ -44,6 +72,11 @@ export class WorkerSupervisor {
   private readonly slots: Slot[] = [];
   private watchdog: NodeJS.Timeout | null = null;
   private stopping = false;
+  private metricsSeq = 0;
+  private readonly metricsWaiters = new Map<
+    number,
+    (families: MetricFamily[] | null) => void
+  >();
 
   constructor(private readonly options: WorkerSupervisorOptions) {}
 
@@ -66,6 +99,37 @@ export class WorkerSupervisor {
 
   liveCount(): number {
     return this.slots.filter((slot) => slot.child).length;
+  }
+
+  // Snapshot from every live worker; a worker that doesn't answer in time gets null
+  async collectMetrics(timeoutMs = 2000): Promise<WorkerMetrics[]> {
+    return Promise.all(
+      this.slots.map(async (slot): Promise<WorkerMetrics> => {
+        const child = slot.child;
+        if (!child?.connected) return { slot: slot.index, families: null };
+        const id = ++this.metricsSeq;
+        const families = await new Promise<MetricFamily[] | null>((resolve) => {
+          const timer = setTimeout(() => {
+            this.metricsWaiters.delete(id);
+            resolve(null);
+          }, timeoutMs);
+          this.metricsWaiters.set(id, (result) => {
+            clearTimeout(timer);
+            this.metricsWaiters.delete(id);
+            resolve(result);
+          });
+          const request: MetricsRequest = { type: METRICS_MESSAGE, id };
+          // With a callback, a failed send lands here instead of as an "error" event
+          const fail = () => this.metricsWaiters.get(id)?.(null);
+          try {
+            child.send(request, (error) => error && fail());
+          } catch {
+            fail();
+          }
+        });
+        return { slot: slot.index, families };
+      }),
+    );
   }
 
   // Graceful restart of one worker (it hands its servers back first); false if not on this node
@@ -125,6 +189,8 @@ export class WorkerSupervisor {
     child.on("message", (message) => {
       if (message === HEARTBEAT_MESSAGE)
         slot.lastBeat = Math.max(slot.lastBeat, Date.now());
+      else if (isMetricsReply(message))
+        this.metricsWaiters.get(message.id)?.(message.families);
     });
     child.once(
       "exit",

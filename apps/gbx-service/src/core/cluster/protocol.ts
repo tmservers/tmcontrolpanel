@@ -28,6 +28,8 @@ export const clusterKeys = {
   // Last worker that claimed the server, and the reason it gave when it let go cleanly
   lastOwner: (serverId: string) => `gbx:last-owner:${serverId}`,
   handover: (serverId: string) => `gbx:handover:${serverId}`,
+  // Latest merged metrics snapshot of a node, for the panel's metrics page
+  metrics: (nodeId: string) => `gbx:metrics:${nodeId}`,
 };
 
 // Written by the old owner on a clean release; a missing entry means it crashed

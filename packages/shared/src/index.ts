@@ -9,6 +9,7 @@ export * from "./themes";
 export * from "./types/cluster";
 export * from "./types/gbx";
 export * from "./types/live";
+export * from "./types/metrics";
 export * from "./types/server";
 export * from "./ui-modules";
 export * from "./ws/channels";

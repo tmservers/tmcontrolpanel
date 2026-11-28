@@ -96,7 +96,7 @@ export function ServerSwitcher() {
             data-tour="server-switcher"
           >
             <Link href={routes.admin.servers}>
-              <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+              <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary/15 text-primary ring-1 ring-primary/30 ring-inset">
                 <IconPlus className="size-4" />
               </div>
               <div className="grid flex-1 text-left text-sm leading-tight">
@@ -116,8 +116,12 @@ export function ServerSwitcher() {
   const Icon = server && !server.isConnected ? IconServerOff : IconServer;
 
   let subtitle = `${servers.length} server${servers.length === 1 ? "" : "s"}`;
+  let status: "online" | "offline" | "unknown" = "unknown";
   if (loading) subtitle = "Loading...";
-  else if (server) subtitle = server.isConnected ? "Online" : "Offline";
+  else if (server) {
+    status = server.isConnected ? "online" : "offline";
+    subtitle = server.isConnected ? "Online" : "Offline";
+  }
 
   return (
     <SidebarMenu>
@@ -130,18 +134,28 @@ export function ServerSwitcher() {
           data-state={open ? "open" : "closed"}
           className="cursor-pointer select-none data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
         >
-          <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
+          <div
+            data-status={status}
+            className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-accent text-sidebar-foreground ring-1 ring-sidebar-border ring-inset data-[status=offline]:bg-destructive/15 data-[status=offline]:text-destructive data-[status=offline]:ring-destructive/30 data-[status=online]:bg-primary/15 data-[status=online]:text-primary data-[status=online]:ring-primary/30"
+          >
             <Icon className="size-4" />
           </div>
           <div className="grid flex-1 text-left text-sm leading-tight">
             <span className="truncate font-medium">
               {server?.name ?? "Select a server"}
             </span>
-            <span className="truncate text-xs text-muted-foreground">
+            <span className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+              {status !== "unknown" && (
+                <span
+                  aria-hidden
+                  data-status={status}
+                  className="size-1.5 shrink-0 rounded-full data-[status=offline]:bg-destructive data-[status=online]:bg-primary"
+                />
+              )}
               {subtitle}
             </span>
           </div>
-          <ChevronsUpDown className="ml-auto size-4" />
+          <ChevronsUpDown className="ml-auto size-4 text-muted-foreground" />
         </SidebarMenuButton>
       </SidebarMenuItem>
     </SidebarMenu>

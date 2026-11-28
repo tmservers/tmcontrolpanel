@@ -13,20 +13,30 @@ import {
 import { generatePath } from "@/lib/utils";
 import { routes } from "@/routes";
 import type { CatalogPlugin, Marketplace } from "@/types/plugins/catalog";
-import { describeCapability, GAME_MODE_TYPES } from "@tmcontrolpanel/shared";
 import {
   IconAlertTriangle,
   IconBrandGithub,
   IconPuzzle,
   IconSearch,
 } from "@tabler/icons-react";
+import {
+  describeCapability,
+  GAME_MODE_TYPES,
+  gameModeLabel,
+} from "@tmcontrolpanel/shared";
 import Image from "next/image";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 
 const ALL = "all";
 
-export function PluginIcon({ src, name }: { src: string | null; name: string }) {
+export function PluginIcon({
+  src,
+  name,
+}: {
+  src: string | null;
+  name: string;
+}) {
   return src ? (
     <Image
       src={src}
@@ -61,14 +71,19 @@ function PluginCard({ plugin }: { plugin: CatalogPlugin }) {
             </span>
           </div>
         </div>
-        <p className="line-clamp-3 text-sm text-muted-foreground">{plugin.description}</p>
+        <p className="line-clamp-3 text-sm text-muted-foreground">
+          {plugin.description}
+        </p>
         <div className="mt-auto flex flex-wrap gap-1">
           {plugin.installedOn > 0 && (
             <Badge>
-              Installed on {plugin.installedOn} server{plugin.installedOn === 1 ? "" : "s"}
+              Installed on {plugin.installedOn} server
+              {plugin.installedOn === 1 ? "" : "s"}
             </Badge>
           )}
-          {!plugin.latest && <Badge variant="outline">Needs a newer panel</Badge>}
+          {!plugin.latest && (
+            <Badge variant="outline">Needs a newer panel</Badge>
+          )}
           {risky.length > 0 && (
             <Badge variant="outline">
               {risky.map((c) => describeCapability(c).label).join(", ")}
@@ -85,7 +100,11 @@ function PluginCard({ plugin }: { plugin: CatalogPlugin }) {
   );
 }
 
-export default function MarketplaceCatalog({ marketplace }: { marketplace: Marketplace }) {
+export default function MarketplaceCatalog({
+  marketplace,
+}: {
+  marketplace: Marketplace;
+}) {
   const [search, setSearch] = useState("");
   const [mode, setMode] = useState(ALL);
 
@@ -93,19 +112,24 @@ export default function MarketplaceCatalog({ marketplace }: { marketplace: Marke
     const query = search.trim().toLowerCase();
     return marketplace.plugins.filter((plugin) => {
       const modes = plugin.latest?.gamemodes ?? [];
-      if (mode !== ALL && modes.length > 0 && !modes.includes(mode as never)) return false;
+      if (mode !== ALL && modes.length > 0 && !modes.includes(mode as never))
+        return false;
       if (!query) return true;
-      return [plugin.name, plugin.description, plugin.author, plugin.slug, ...plugin.tags].some(
-        (text) => text.toLowerCase().includes(query),
-      );
+      return [
+        plugin.name,
+        plugin.description,
+        plugin.author,
+        plugin.slug,
+        ...plugin.tags,
+      ].some((text) => text.toLowerCase().includes(query));
     });
   }, [marketplace.plugins, search, mode]);
 
   if (!marketplace.enabled) {
     return (
       <Card className="p-6 text-sm text-muted-foreground">
-        Browsing the marketplace is turned off on this panel (MARKETPLACE_INDEX_URL is empty).
-        Uploaded plugins still work.
+        Browsing the marketplace is turned off on this panel
+        (MARKETPLACE_INDEX_URL is empty). Uploaded plugins still work.
       </Card>
     );
   }
@@ -115,7 +139,9 @@ export default function MarketplaceCatalog({ marketplace }: { marketplace: Marke
       <Card className="flex flex-row items-start gap-3 p-6 text-sm">
         <IconAlertTriangle className="size-5 shrink-0 text-destructive" />
         <div className="flex flex-col gap-1">
-          <span className="font-medium">The marketplace can&apos;t be reached right now</span>
+          <span className="font-medium">
+            The marketplace can&apos;t be reached right now
+          </span>
           <span className="text-muted-foreground">{marketplace.error}</span>
         </div>
       </Card>
@@ -142,7 +168,7 @@ export default function MarketplaceCatalog({ marketplace }: { marketplace: Marke
             <SelectItem value={ALL}>All game modes</SelectItem>
             {GAME_MODE_TYPES.map((type) => (
               <SelectItem key={type} value={type}>
-                {type}
+                {gameModeLabel(type)}
               </SelectItem>
             ))}
           </SelectContent>

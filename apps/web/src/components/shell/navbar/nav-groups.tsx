@@ -408,14 +408,14 @@ export default function NavGroups() {
         <span>{group.name}</span>
         <div className="flex items-center gap-1">
           <Button
-            size="sidebar"
+            size="icon-xs"
             variant="ghost"
             onClick={() => moveGroup(group.id, "up")}
           >
             <IconChevronUp className="w-4 h-4" />
           </Button>
           <Button
-            size="sidebar"
+            size="icon-xs"
             variant="ghost"
             onClick={() => moveGroup(group.id, "down")}
           >

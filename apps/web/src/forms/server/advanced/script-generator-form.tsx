@@ -26,7 +26,7 @@ import { getErrorMessage } from "@/lib/utils";
 import { ServerError } from "@/types/responses";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { IconFileTextSpark, IconPlus } from "@tabler/icons-react";
-import { GameModeType } from "@tmcontrolpanel/shared";
+import { GAME_MODE_LABELS } from "@tmcontrolpanel/shared";
 import { useMemo, useState } from "react";
 import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
@@ -34,18 +34,6 @@ import {
   ScriptGeneratorSchema,
   ScriptGeneratorSchemaType,
 } from "./script-generator-schema";
-
-// Detection matches these strings in the script name (case-insensitive)
-const MODE_TYPE_LABELS: Record<GameModeType, string> = {
-  timeattack: "Time Attack",
-  rounds: "Rounds",
-  reversecup: "Reverse Cup",
-  cup: "Cup",
-  tmwc: "TM World Cup",
-  tmwt: "TM World Teams",
-  teams: "Teams",
-  knockout: "Knockout",
-};
 
 function getInputType(type: string) {
   switch (type) {
@@ -201,7 +189,7 @@ export default function ScriptGeneratorForm({
             treated as Rounds.
           </p>
           <div className="flex flex-wrap gap-2">
-            {Object.entries(MODE_TYPE_LABELS).map(([type, label]) => (
+            {Object.entries(GAME_MODE_LABELS).map(([type, label]) => (
               <Badge key={type} variant="secondary">
                 <code>{type}</code> → {label}
               </Badge>

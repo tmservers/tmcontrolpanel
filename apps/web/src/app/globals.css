@@ -97,10 +97,12 @@ input[type="checkbox"][aria-hidden="true"] {
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
   --radius-xl: calc(var(--radius) + 4px);
+  --radius-2xl: calc(var(--radius) + 8px);
+  --radius-3xl: calc(var(--radius) + 12px);
+  --radius-4xl: calc(var(--radius) + 16px);
 }
 
 :root {
-  --radius: 0.5rem;
   --background: oklch(1 0 0);
   --foreground: oklch(0.141 0.005 285.823);
   --card: oklch(1 0 0);
@@ -116,16 +118,15 @@ input[type="checkbox"][aria-hidden="true"] {
   --accent: oklch(0.967 0.001 286.375);
   --accent-foreground: oklch(0.21 0.006 285.885);
   --destructive: oklch(0.577 0.245 27.325);
-  --warmup: #ff760e;
-  --muted-warmup: #ff79121b;
   --border: oklch(0.92 0.004 286.32);
   --input: oklch(0.92 0.004 286.32);
-  --ring: oklch(0.723 0.219 149.579);
+  --ring: oklch(0.705 0.015 286.067);
   --chart-1: oklch(0.74 0.19736 151.3708);
   --chart-2: oklch(53.494% 0.16193 145.253);
   --chart-3: oklch(0.398 0.07 227.392);
   --chart-4: oklch(0.828 0.189 84.429);
   --chart-5: oklch(0.769 0.188 70.08);
+  --radius: 0.625rem;
   --sidebar: oklch(0.985 0 0);
   --sidebar-foreground: oklch(0.141 0.005 285.823);
   --sidebar-primary: oklch(0.723 0.219 149.579);
@@ -133,7 +134,9 @@ input[type="checkbox"][aria-hidden="true"] {
   --sidebar-accent: oklch(0.967 0.001 286.375);
   --sidebar-accent-foreground: oklch(0.21 0.006 285.885);
   --sidebar-border: oklch(0.92 0.004 286.32);
-  --sidebar-ring: oklch(0.723 0.219 149.579);
+  --sidebar-ring: oklch(0.705 0.015 286.067);
+  --warmup: #ff760e;
+  --muted-warmup: #ff79121b;
 }
 
 .dark {
@@ -154,7 +157,7 @@ input[type="checkbox"][aria-hidden="true"] {
   --destructive: oklch(0.704 0.191 22.216);
   --border: oklch(1 0 0 / 10%);
   --input: oklch(1 0 0 / 15%);
-  --ring: oklch(0.527 0.154 150.069);
+  --ring: oklch(0.552 0.016 285.938);
   --chart-1: oklch(0.74 0.19736 151.3708);
   --chart-2: oklch(53.494% 0.16193 145.253);
   --chart-3: oklch(0.769 0.188 70.08);
@@ -167,7 +170,7 @@ input[type="checkbox"][aria-hidden="true"] {
   --sidebar-accent: oklch(0.274 0.006 286.033);
   --sidebar-accent-foreground: oklch(0.985 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
-  --sidebar-ring: oklch(0.527 0.154 150.069);
+  --sidebar-ring: oklch(0.552 0.016 285.938);
 }
 
 @layer base {

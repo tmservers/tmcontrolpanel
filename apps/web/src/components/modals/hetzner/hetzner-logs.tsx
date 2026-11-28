@@ -60,7 +60,7 @@ export default function HetznerLogsModal({
   };
 
   return (
-    <ModalContent className="max-w-[min(56rem,calc(100vw-2rem))]">
+    <ModalContent className="sm:max-w-[min(56rem,calc(100vw-2rem))]">
       <DialogHeader className="flex-row flex-wrap items-center justify-between pr-6">
         <DialogTitle>Logs</DialogTitle>
 

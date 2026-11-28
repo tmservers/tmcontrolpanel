@@ -22,6 +22,7 @@ import { ServerError } from "@/types/responses";
 import {
   IconActivity,
   IconAdjustmentsAlt,
+  IconCalendarTime,
   IconChevronDown,
   IconChevronUp,
   IconDeviceDesktop,
@@ -198,6 +199,19 @@ export function getServerGroup(
         auth: hasPermissionSync(
           session,
           routePermissions.servers.codriver,
+          server.id,
+        ),
+        needsConnection: false,
+      },
+      {
+        name: "Scheduled tasks",
+        url: generatePath(routes.servers.scheduledTasks, {
+          id: server.id,
+        }),
+        icon: IconCalendarTime,
+        auth: hasPermissionSync(
+          session,
+          routePermissions.servers.scheduledTasks,
           server.id,
         ),
         needsConnection: false,

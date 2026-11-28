@@ -5,6 +5,7 @@ import type * as Matches from "@/services/database/matches";
 import type * as Notifications from "@/services/database/notifications";
 import type * as Records from "@/services/database/records";
 import type * as Roles from "@/services/database/roles";
+import type * as ScheduledTasks from "@/services/database/scheduled-tasks";
 import type * as ServerPlugins from "@/services/database/server-plugins";
 import type * as Servers from "@/services/database/servers";
 import type * as Users from "@/services/database/users";
@@ -96,6 +97,15 @@ export const getGroupApiKeys = (
   signal?: AbortSignal,
 ): ReturnType<typeof ApiKeys.getGroupApiKeys> =>
   apiGet(`/api/groups/${encodeURIComponent(groupId)}/api-keys`, undefined, {
+    ...dates,
+    signal,
+  });
+
+export const getScheduledTasks = (
+  serverId: string,
+  signal?: AbortSignal,
+): ReturnType<typeof ScheduledTasks.getScheduledTasks> =>
+  apiGet(`${server(serverId)}/scheduled-tasks`, undefined, {
     ...dates,
     signal,
   });

@@ -31,6 +31,8 @@ export const queryKeys = {
   serverApiKeys: (serverId: string) =>
     ["servers", serverId, "api-keys"] as const,
   groupApiKeys: (groupId: string) => ["groups", groupId, "api-keys"] as const,
+  scheduledTasks: (serverId: string) =>
+    ["servers", serverId, "scheduled-tasks"] as const,
   codriverServer: (serverId: string) =>
     ["servers", serverId, "codriver"] as const,
   codriverChat: (serverId: string) =>

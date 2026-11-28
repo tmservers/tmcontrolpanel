@@ -1,6 +1,12 @@
 # Prometheus metrics
 
-The GBX service can expose metrics in the Prometheus text format. The web panel has no metrics endpoint.
+The GBX service can expose metrics in the Prometheus text format. The web panel has no Prometheus endpoint of its own, but shows the GBX metrics on an admin page.
+
+## Admin page
+
+**Admin > Metrics** in the panel (`/admin/metrics`) shows connected servers, connection errors, workers, leases, plugin errors and sandbox time, the event archive, HTTP routes and per-process memory, CPU and event loop delay. It needs no Prometheus setup: the panel reads `GET /internal/metrics` with `GBX_SERVICE_TOKEN`, whether or not `METRICS_TOKEN` or `METRICS_PORT` is set. Admins can always open it; other users need the `metrics:view` permission on a role.
+
+With several nodes, each front stores its node's snapshot in Redis every 15 seconds (expiring after 45), so the page shows every node whichever front the panel reaches. The node the panel talks to is current; the others can be up to 15 seconds old. Counters are totals since each process started.
 
 ## Setup
 

@@ -225,7 +225,7 @@ Make sure to update or add the environment variables for the services in your `d
   - `GBX_NODE_ID` (default hostname): Unique id per container.
   - `GBX_LEASE_TTL_MS` (default `15000`, minimum `6000`): Lease lifetime in milliseconds. Workers renew every TTL/3.
   - `METRICS_TOKEN` (optional, at least 32 characters when set): Enables `GET /metrics` on port `3100`, which then requires `Authorization: Bearer <METRICS_TOKEN>`.
-  - `METRICS_PORT` (optional), `METRICS_HOST` (default `127.0.0.1`): A separate metrics-only listener that serves `GET /metrics` **without authentication**. Set the host to `0.0.0.0` only on a private network. With neither `METRICS_TOKEN` nor `METRICS_PORT` set, metrics are off. See [Prometheus metrics](docs/metrics.md).
+  - `METRICS_PORT` (optional), `METRICS_HOST` (default `127.0.0.1`): A separate metrics-only listener that serves `GET /metrics` **without authentication**. Set the host to `0.0.0.0` only on a private network. With neither `METRICS_TOKEN` nor `METRICS_PORT` set, the Prometheus endpoint is off; the panel's **Admin > Metrics** page works either way. See [Prometheus metrics](docs/metrics.md).
   - `PANEL_INTERNAL_URL`, `PANEL_INTERNAL_TOKEN` (optional): The panel address the service uses for Codriver `/co` commands (`http://tmcontrolpanel:3000`), and the same token as the `tmcontrolpanel` container. Empty turns `/co` off.
   - `LOG_LEVEL`, `SENTRY_DSN`, `SENTRY_ENVIRONMENT` (optional): Logging and error reporting of the service.
   - `MARKETPLACE_INDEX_URL`, `MARKETPLACE_CHECK_MINUTES` (optional): The plugin marketplace the service checks for withdrawn plugin versions, and how often (default every 30 minutes). Empty URL turns the check off.

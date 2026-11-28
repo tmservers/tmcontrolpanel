@@ -78,7 +78,7 @@ export function ServerSelectItem({
           {onMove && (
             <div className="ml-auto hidden items-end group-hover/item:flex">
               <Button
-                size="sidebar"
+                size="icon-xs"
                 variant="ghost"
                 onClick={(e) => {
                   e.stopPropagation();
@@ -88,7 +88,7 @@ export function ServerSelectItem({
                 <IconChevronUp className="h-4 w-4" />
               </Button>
               <Button
-                size="sidebar"
+                size="icon-xs"
                 variant="ghost"
                 onClick={(e) => {
                   e.stopPropagation();

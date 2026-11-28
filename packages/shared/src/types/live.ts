@@ -11,6 +11,22 @@ export const GAME_MODE_TYPES = [
 
 export type GameModeType = (typeof GAME_MODE_TYPES)[number];
 
+// Display names for the mode types above.
+export const GAME_MODE_LABELS: Record<GameModeType, string> = {
+  timeattack: "Time Attack",
+  rounds: "Rounds",
+  reversecup: "Reverse Cup",
+  cup: "Cup",
+  tmwc: "TM World Cup",
+  tmwt: "TM World Teams",
+  teams: "Teams",
+  knockout: "Knockout",
+};
+
+export function gameModeLabel(type: string): string {
+  return GAME_MODE_LABELS[type as GameModeType] ?? type;
+}
+
 export interface LiveInfo {
   isWarmUp: boolean;
   warmUpRound?: number;

@@ -205,6 +205,7 @@ model Servers {
   codriverSettings CodriverSettings?
   codriverRequests CodriverRequests[]
   apiKeys          ApiKeys[]
+  scheduledTasks   ScheduledTasks[]
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -595,4 +596,32 @@ model ApiKeys {
   @@index([groupId])
   @@index([createdById])
   @@map("api_keys")
+}
+
+model ScheduledTasks {
+  id              String    @id @default(uuid())
+  serverId        String
+  server          Servers   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  name            String
+  // One of SCHEDULED_TASK_TYPES in @tmcontrolpanel/shared
+  type            String    @db.VarChar(32)
+  params          Json
+  // Either a 5-field cron expression (in timezone) or a fixed interval
+  cron            String?   @db.VarChar(100)
+  intervalMinutes Int?
+  timezone        String    @default("UTC") @db.VarChar(64)
+  enabled         Boolean   @default(true)
+  // Claimed with a compare-and-set by the worker holding the server's lease
+  nextRunAt       DateTime?
+  lastRunAt       DateTime?
+  lastStatus      String?   @db.VarChar(16)
+  lastError       String?   @db.Text
+  lastDurationMs  Int?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@index([serverId, deletedAt])
+  @@map("scheduled_tasks")
 }

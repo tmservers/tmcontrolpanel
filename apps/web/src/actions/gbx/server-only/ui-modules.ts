@@ -55,7 +55,7 @@ export async function saveUiModulesAs(
   serverId: string,
   input: unknown,
 ): Promise<UiModulesApplyResult> {
-  requirePermission(actor, serverPermissions.moderator, serverId);
+  requirePermission(actor, serverPermissions.admin, serverId);
   const { script, modules } = parseInput(uiModulesApplyBodySchema, input);
 
   const saved = await getSavedUiModules(serverId, script);
@@ -81,7 +81,7 @@ export async function resetUiModulesAs(
   serverId: string,
   input: unknown,
 ): Promise<UiModulesApplyResult> {
-  requirePermission(actor, serverPermissions.moderator, serverId);
+  requirePermission(actor, serverPermissions.admin, serverId);
   const { script, ids } = parseInput(uiModulesResetBodySchema, input);
 
   const saved = await getSavedUiModules(serverId, script);

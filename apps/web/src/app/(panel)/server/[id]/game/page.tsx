@@ -1,5 +1,4 @@
 import MapCarousel from "@/components/maps/map-carousel";
-import HudLayout from "@/components/servers/game/hud-layout";
 import ServerUnavailable from "@/components/servers/server-unavailable";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -95,7 +94,6 @@ export default async function ServerGamePage({
           {canScriptSettings && (
             <TabsTrigger value="script">Script Settings</TabsTrigger>
           )}
-          {canGameSettings && <TabsTrigger value="hud">HUD Layout</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="map" className="flex flex-col gap-6">
@@ -157,13 +155,6 @@ export default async function ServerGamePage({
                   modeScriptInfo={modeScriptInfo}
                 />
               </div>
-            </Card>
-          </TabsContent>
-        )}
-        {canGameSettings && (
-          <TabsContent value="hud">
-            <Card className="p-6">
-              <HudLayout serverId={id} />
             </Card>
           </TabsContent>
         )}

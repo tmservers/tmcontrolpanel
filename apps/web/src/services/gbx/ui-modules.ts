@@ -16,10 +16,8 @@ export interface UiModulesLayout extends UiModulesState {
   saved: UiModuleOverride[];
 }
 
-const MODERATOR = (serverId: string) => [
-  `servers:${serverId}:moderator`,
+const ADMIN = (serverId: string) => [
   `servers:${serverId}:admin`,
-  `group:servers:${serverId}:moderator`,
   `group:servers:${serverId}:admin`,
 ];
 
@@ -40,7 +38,7 @@ export async function getUiModulesAs(
   actor: Actor,
   serverId: string,
 ): Promise<UiModulesLayout> {
-  requirePermission(actor, serverPermissions.moderator, serverId);
+  requirePermission(actor, serverPermissions.admin, serverId);
   const state = await gbxService.getUiModules(serverId);
   const saved = state.script
     ? await getSavedUiModules(serverId, state.script)
@@ -51,7 +49,7 @@ export async function getUiModulesAs(
 export async function getUiModules(
   serverId: string,
 ): Promise<ServerResponse<UiModulesLayout>> {
-  return doServerActionWithAuth(MODERATOR(serverId), (session) =>
+  return doServerActionWithAuth(ADMIN(serverId), (session) =>
     getUiModulesAs(actorFromSession(session), serverId),
   );
 }

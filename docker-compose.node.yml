@@ -77,6 +77,7 @@ services:
       EVENT_ARCHIVE_SPOOL_DIR: ${EVENT_ARCHIVE_SPOOL_DIR:-/data/events}
       EVENT_ARCHIVE_SPOOL_MB: ${EVENT_ARCHIVE_SPOOL_MB:-1024}
       EVENT_ARCHIVE_SKIP_REPLIES: ${EVENT_ARCHIVE_SKIP_REPLIES:-false}
+      WEBHOOK_ALLOWED_PRIVATE_HOSTS: ${WEBHOOK_ALLOWED_PRIVATE_HOSTS:-}
     volumes:
       - event-spool:/data/events
     healthcheck:

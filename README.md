@@ -229,6 +229,7 @@ Make sure to update or add the environment variables for the services in your `d
   - `MARKETPLACE_INDEX_URL`, `MARKETPLACE_CHECK_MINUTES` (optional): The plugin marketplace the service checks for withdrawn plugin versions, and how often (default every 30 minutes). Empty URL turns the check off.
   - `EVENT_ARCHIVE_ENDPOINT`, `EVENT_ARCHIVE_BUCKET`, `EVENT_ARCHIVE_ACCESS_KEY_ID`, `EVENT_ARCHIVE_SECRET_ACCESS_KEY` (optional): S3-compatible bucket (such as Cloudflare R2) that stores raw callbacks of servers with **Record Events** on. Set all four to turn the archive on, or none to keep it off; setting only some stops the service at startup. See [Event archive](docs/event-archive.md).
   - `EVENT_ARCHIVE_SPOOL_DIR` (default `/data/events`), `EVENT_ARCHIVE_SPOOL_MB` (default `1024`), `EVENT_ARCHIVE_SKIP_REPLIES` (default `false`): Local spool for events not uploaded yet, its size limit, and whether to skip script callbacks that answer a `responseid`. The compose files mount the `event-spool` volume at `/data/events`, so pending events survive a container recreate.
+  - `WEBHOOK_ALLOWED_PRIVATE_HOSTS` (default empty): Comma-separated hostnames/IPs allowed as private webhook destinations; `*` allows all. See [Outbound webhooks](docs/webhooks.md).
 
 - **Dedicated Server Environment Variables**:
   - `TM_MASTERSERVER_LOGIN`: Login for the dedicated server (same as `NADEO_SERVER_LOGIN` in TMControlPanel).
@@ -540,6 +541,7 @@ Admins of a server can install plugins from the marketplace on the **Plugins** p
 - [Plugin SDK](docs/plugin-sdk.md): writing, testing and publishing a plugin.
 - [First-party plugins](docs/first-party-plugins.md): the first-party plugins published in the registry.
 - [Event archive](docs/event-archive.md): record and read raw dedicated server callbacks in Cloudflare R2.
+- [Outbound webhooks](docs/webhooks.md): configure event deliveries and verify signed requests.
 
 ---
 

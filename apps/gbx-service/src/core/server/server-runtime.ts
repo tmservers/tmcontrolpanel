@@ -4,6 +4,7 @@ import {
   type CommandResult,
   type LiveSnapshot,
   type PluginCustomEvent,
+  type ScheduledTaskRunEvent,
   type ServerClient,
   type WebhookEventData,
   type WebhookEventType,
@@ -54,6 +55,7 @@ import {
   type NotificationRepository,
   type PlayerRepository,
   type RecordRepository,
+  type ScheduledTaskRepository,
   type ServerRecord,
   type ServerRepository,
   type UiModuleRepository,
@@ -68,9 +70,11 @@ import { LiveSync } from "./live-sync";
 import { MapCatalog } from "./map-catalog";
 import { MapList } from "./map-list";
 import { MatchRecorder } from "./match-recorder";
+import { runScheduledAction } from "./scheduled-actions";
 import { ServerAdmins } from "./server-admins";
 import { ServerCommands } from "./server-commands";
 import type { ServerEventMap } from "./server-events";
+import { TaskScheduler } from "./task-scheduler";
 import { UiModules } from "./ui-modules";
 
 // Shared, server-independent dependencies; one set per process
@@ -106,6 +110,10 @@ export interface RuntimeDependencies {
   codriver?: CodriverClient;
   // Keeps the raw callbacks of servers that have recording on
   archive?: EventArchive;
+  // Scheduled tasks are off without it
+  scheduledTasks?: ScheduledTaskRepository;
+  // Hook point for task-run events, e.g. webhooks
+  onTaskRun?: (event: ScheduledTaskRunEvent) => void | Promise<void>;
   // Webhook events; only runtimes that hold the server's lease exist, so only they emit
   events?: PanelEventEmitter;
   connectionStates?: ConnectionStateStore;
@@ -151,6 +159,7 @@ export class ServerRuntime {
   private readonly liveSync: LiveSync;
   private readonly handler: GameEventHandler;
   private readonly supervisor: ConnectionSupervisor;
+  private readonly scheduler: TaskScheduler | null;
   private session: GbxSession | null = null;
   private connected = false;
   private readonly pluginWarnings = new Map<
@@ -377,6 +386,25 @@ export class ServerRuntime {
     });
     bus.on("modeChange", () => this.syncPlugins(false));
 
+    this.scheduler = deps.scheduledTasks
+      ? new TaskScheduler({
+          serverId,
+          tasks: deps.scheduledTasks,
+          clock,
+          log: log.child({ module: "tasks" }),
+          execute: (action, scheduledFor) =>
+            runScheduledAction(
+              {
+                gbx,
+                commands: this.commands,
+                connected: () => this.connected,
+              },
+              action,
+              scheduledFor,
+            ),
+          onRun: deps.onTaskRun,
+        })
+      : null;
     this.uiModules = new UiModules({
       serverId,
       gbx,
@@ -433,6 +461,8 @@ export class ServerRuntime {
   }
 
   start(): Promise<boolean> {
+    // Runs from the moment this worker owns the server; tasks fail while it's offline
+    this.scheduler?.start();
     return this.supervisor.start();
   }
 
@@ -453,6 +483,7 @@ export class ServerRuntime {
   }
 
   async dispose(reason?: string): Promise<void> {
+    this.scheduler?.stop();
     this.disposing = true;
     this.supervisor.stop();
     await this.closeSession(reason);
@@ -601,6 +632,10 @@ export class ServerRuntime {
   }
 
   // server_plugins changed in the database
+  refreshTasks(): Promise<void> {
+    return this.scheduler?.refresh() ?? Promise.resolve();
+  }
+
   async refreshPlugins(): Promise<void> {
     this.state.plugins = await this.deps.servers.findPlugins(this.serverId);
     if (this.connected) await this.syncPlugins(true);

@@ -32,6 +32,8 @@ export const queryKeys = {
   serverApiKeys: (serverId: string) =>
     ["servers", serverId, "api-keys"] as const,
   groupApiKeys: (groupId: string) => ["groups", groupId, "api-keys"] as const,
+  scheduledTasks: (serverId: string) =>
+    ["servers", serverId, "scheduled-tasks"] as const,
   serverWebhooks: (serverId: string) =>
     ["servers", serverId, "webhooks"] as const,
   groupWebhooks: (groupId: string) => ["groups", groupId, "webhooks"] as const,

@@ -29,6 +29,7 @@ import {
   PrismaPluginPackageRepository,
   PrismaPluginStorageRepository,
   PrismaRecordRepository,
+  PrismaScheduledTaskRepository,
   PrismaServerRepository,
   PrismaUiModuleRepository,
 } from "./infra/db/prisma-repositories";
@@ -239,6 +240,7 @@ export async function createContainer(
         )
       : undefined,
     archive,
+    scheduledTasks: new PrismaScheduledTaskRepository(db),
     events: webhooks,
     connectionStates: new RedisConnectionStateStore(redis),
     uiModules: new PrismaUiModuleRepository(db),

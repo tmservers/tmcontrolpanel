@@ -17,6 +17,7 @@ export const routes = {
     advanced: "/server/:id/advanced",
     codriver: "/server/:id/codriver",
     apiKeys: "/server/:id/api-keys",
+    scheduledTasks: "/server/:id/scheduled-tasks",
     webhooks: "/server/:id/webhooks",
   },
   admin: {
@@ -133,6 +134,7 @@ export const routePermissions = {
       "group:servers:id:admin",
     ],
     apiKeys: ["servers:id:admin", "group:servers:id:admin"],
+    scheduledTasks: ["servers:id:admin", "group:servers:id:admin"],
     webhooks: ["servers:id:admin", "group:servers:id:admin"],
   },
   admin: {
@@ -376,6 +378,17 @@ export const breadCrumbs: {
       },
       {
         label: "API Keys",
+      },
+    ],
+  },
+  {
+    path: routes.servers.scheduledTasks,
+    breadCrumbs: [
+      {
+        label: "Server",
+      },
+      {
+        label: "Scheduled tasks",
       },
     ],
   },

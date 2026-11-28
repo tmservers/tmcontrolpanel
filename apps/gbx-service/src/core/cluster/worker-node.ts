@@ -205,6 +205,9 @@ export class WorkerNode {
       case "server.plugins.updated":
         await runtime?.refreshPlugins();
         return;
+      case "server.tasks.updated":
+        await runtime?.refreshTasks();
+        return;
     }
   }
 

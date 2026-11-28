@@ -22,6 +22,7 @@ import { ServerError } from "@/types/responses";
 import {
   IconActivity,
   IconAdjustmentsAlt,
+  IconCalendarTime,
   IconChevronDown,
   IconChevronUp,
   IconDeviceDesktop,
@@ -190,6 +191,24 @@ export function getServerGroup(
         ),
         needsConnection: connectionRoutes.includes(routes.servers.advanced),
       },
+      // Only servers with a file manager have a Files page
+      ...(server.hasFileManager
+        ? [
+            {
+              name: "Files",
+              url: generatePath(routes.servers.files, {
+                id: server.id,
+              }),
+              icon: IconFileDescription,
+              auth: hasPermissionSync(
+                session,
+                routePermissions.servers.files,
+                server.id,
+              ),
+              needsConnection: connectionRoutes.includes(routes.servers.files),
+            },
+          ]
+        : []),
       {
         name: "Codriver",
         url: generatePath(routes.servers.codriver, {
@@ -229,24 +248,21 @@ export function getServerGroup(
         ),
         needsConnection: false,
       },
+      {
+        name: "Scheduled tasks",
+        url: generatePath(routes.servers.scheduledTasks, {
+          id: server.id,
+        }),
+        icon: IconCalendarTime,
+        auth: hasPermissionSync(
+          session,
+          routePermissions.servers.scheduledTasks,
+          server.id,
+        ),
+        needsConnection: false,
+      },
     ],
   };
-
-  if (server.hasFileManager) {
-    serverGroup.items.push({
-      name: "Files",
-      url: generatePath(routes.servers.files, {
-        id: server.id,
-      }),
-      icon: IconFileDescription,
-      auth: hasPermissionSync(
-        session,
-        routePermissions.servers.files,
-        server.id,
-      ),
-      needsConnection: connectionRoutes.includes(routes.servers.files),
-    });
-  }
 
   return serverGroup;
 }

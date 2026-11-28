@@ -47,7 +47,7 @@ export default function QuickSetupModal({
   }
 
   return (
-    <ModalContent className="w-full max-w-[min(36rem,calc(100%-1rem))] grid-cols-[minmax(0,1fr)]">
+    <ModalContent className="w-full sm:max-w-[min(36rem,calc(100%-1rem))] grid-cols-[minmax(0,1fr)]">
       <DialogHeader className="pr-6">
         <DialogTitle className="break-words">
           {launched ? `Launching ${launched.name}` : "Quick setup"}

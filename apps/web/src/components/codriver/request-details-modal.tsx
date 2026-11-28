@@ -37,7 +37,7 @@ export default function RequestDetailsModal({
   const calls = Array.isArray(row.toolCalls) ? row.toolCalls : [];
 
   return (
-    <ModalContent className="max-h-[85vh] max-w-2xl overflow-y-auto">
+    <ModalContent className="max-h-[85vh] sm:max-w-2xl overflow-y-auto">
       <DialogHeader className="pr-6">
         <DialogTitle>Request details</DialogTitle>
       </DialogHeader>

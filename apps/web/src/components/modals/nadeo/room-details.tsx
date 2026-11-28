@@ -133,7 +133,7 @@ export default function RoomDetailsModal({
   if (!data) return null;
 
   return (
-    <ModalContent className="max-w-[min(64rem,calc(100vw-2rem))]">
+    <ModalContent className="sm:max-w-[min(64rem,calc(100vw-2rem))]">
       <DialogHeader className="pr-6">
         <DialogTitle>Room Details</DialogTitle>
       </DialogHeader>

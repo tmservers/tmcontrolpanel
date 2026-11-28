@@ -52,7 +52,7 @@ export default function HetznerUpdateContainersModal({
   const isTrackmania = data.target === "trackmania";
 
   return (
-    <ModalContent className="max-w-[min(56rem,calc(100vw-2rem))]">
+    <ModalContent className="sm:max-w-[min(56rem,calc(100vw-2rem))]">
       <DialogHeader className="pr-6">
         <DialogTitle>
           {isTrackmania ? "Update Trackmania Servers" : "Update File Managers"}

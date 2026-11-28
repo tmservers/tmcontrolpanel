@@ -1,4 +1,5 @@
 import websocket from "@fastify/websocket";
+import type { MetricsOverview } from "@tmcontrolpanel/shared";
 import Fastify, {
   LogController,
   type FastifyBaseLogger,
@@ -22,6 +23,8 @@ export interface AppOptions {
   wsMaxLifetimeMs?: number;
   // Serves GET /metrics behind this token; left out, the route doesn't exist
   metrics?: { token: string; collect: CollectMetrics };
+  // Backs GET /internal/metrics for the panel
+  metricsOverview?: () => Promise<MetricsOverview>;
 }
 
 // Builds the HTTP/WS app without listening, so tests can inject requests or bind port 0
@@ -77,6 +80,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   await app.register(internalRoutes, {
     gateway: options.gateway,
     serviceToken: options.serviceToken,
+    metricsOverview: options.metricsOverview,
   });
   await app.register(wsRoutes, {
     gateway: options.gateway,

@@ -1,24 +1,17 @@
+import type {
+  MetricFamily,
+  MetricLabels,
+  MetricSample,
+  MetricType,
+} from "@tmcontrolpanel/shared";
 import { monitorEventLoopDelay } from "node:perf_hooks";
 
 // Dependency-free Prometheus metrics. Every process keeps its own registry; the front
 // merges worker snapshots (sent over IPC) into one exposition, labelled per node and worker.
 
-export type Labels = Record<string, string>;
-export type MetricType = "counter" | "gauge" | "histogram";
-
-export interface Sample {
-  // Appended to the family name, e.g. "_bucket" for histograms
-  suffix?: string;
-  labels: Labels;
-  value: number;
-}
-
-export interface MetricFamily {
-  name: string;
-  help: string;
-  type: MetricType;
-  samples: Sample[];
-}
+export type Labels = MetricLabels;
+export type Sample = MetricSample;
+export type { MetricFamily, MetricType };
 
 const labelKey = (labels: Labels) =>
   JSON.stringify(Object.entries(labels).sort(([a], [b]) => (a < b ? -1 : 1)));

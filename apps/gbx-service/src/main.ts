@@ -10,6 +10,7 @@ import {
 } from "./container";
 import { ClusterGateway } from "./core/cluster/cluster-gateway";
 import { LocalGateway, type ServerGateway } from "./core/cluster/gateway";
+import { NodeMetricsPublisher } from "./core/cluster/node-metrics";
 import { clusterKeys, type ControlMessage } from "./core/cluster/protocol";
 import { runExclusive, SingletonJob } from "./core/cluster/singleton";
 import { WorkerSupervisor } from "./core/cluster/supervisor";
@@ -68,7 +69,14 @@ async function startSingleProcess(config: Config) {
   await checkMarketplace(marketplace, container);
   await registry.startAll();
   const collect = async () => metrics.collect();
-  const app = await listen(config, container, gateway, collect);
+  const nodeMetrics = new NodeMetricsPublisher({
+    nodeId: config.GBX_NODE_ID,
+    collect,
+    gateway,
+    clock: systemClock,
+    log,
+  });
+  const app = await listen(config, container, gateway, collect, nodeMetrics);
   const stopMetrics = await serveMetrics(config, collect);
   marketplace?.start(false);
 
@@ -145,8 +153,17 @@ async function startFront(config: Config) {
   });
 
   const collect = frontMetrics(supervisor);
-  const app = await listen(config, base, gateway, collect);
+  const nodeMetrics = new NodeMetricsPublisher({
+    nodeId: config.GBX_NODE_ID,
+    collect,
+    gateway,
+    clock: systemClock,
+    log,
+    store: cluster,
+  });
+  const app = await listen(config, base, gateway, collect, nodeMetrics);
   const stopMetrics = await serveMetrics(config, collect);
+  nodeMetrics.start();
   const marketplaceJob = marketplace
     ? new SingletonJob(
         cluster,
@@ -166,6 +183,7 @@ async function startFront(config: Config) {
   );
 
   return async () => {
+    await nodeMetrics.stop();
     await stopMetrics();
     await app.close();
     await marketplaceJob?.stop();
@@ -214,6 +232,7 @@ async function listen(
   base: Base,
   gateway: ServerGateway,
   collect: CollectMetrics,
+  nodeMetrics: NodeMetricsPublisher,
 ) {
   const app = await buildApp({
     gateway,
@@ -224,6 +243,7 @@ async function listen(
     metrics: config.METRICS_TOKEN
       ? { token: config.METRICS_TOKEN, collect }
       : undefined,
+    metricsOverview: () => nodeMetrics.overview(),
   });
   await app.listen({ host: config.HOST, port: config.PORT });
   return app;

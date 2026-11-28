@@ -223,19 +223,6 @@ export function getServerGroup(
         needsConnection: false,
       },
       {
-        name: "Scheduled tasks",
-        url: generatePath(routes.servers.scheduledTasks, {
-          id: server.id,
-        }),
-        icon: IconCalendarTime,
-        auth: hasPermissionSync(
-          session,
-          routePermissions.servers.scheduledTasks,
-          server.id,
-        ),
-        needsConnection: false,
-      },
-      {
         name: "API Keys",
         url: generatePath(routes.servers.apiKeys, {
           id: server.id,
@@ -257,6 +244,19 @@ export function getServerGroup(
         auth: hasPermissionSync(
           session,
           routePermissions.servers.webhooks,
+          server.id,
+        ),
+        needsConnection: false,
+      },
+      {
+        name: "Scheduled tasks",
+        url: generatePath(routes.servers.scheduledTasks, {
+          id: server.id,
+        }),
+        icon: IconCalendarTime,
+        auth: hasPermissionSync(
+          session,
+          routePermissions.servers.scheduledTasks,
           server.id,
         ),
         needsConnection: false,

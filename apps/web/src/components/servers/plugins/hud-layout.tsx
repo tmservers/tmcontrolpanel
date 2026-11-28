@@ -39,6 +39,7 @@ export default function HudLayout({ serverId }: { serverId: string }) {
   const [busy, setBusy] = useState(false);
   const [confirmResetAll, setConfirmResetAll] = useState(false);
   const previewRef = useRef<HTMLDivElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
   const dragging = useRef<string | null>(null);
 
   if (isPending) {
@@ -214,6 +215,15 @@ export default function HudLayout({ serverId }: { serverId: string }) {
                     );
                     dragging.current = module.id;
                     setSelected(module.id);
+                    // The list scrolls on its own, so bring the picked row into view
+                    listRef.current
+                      ?.querySelector(
+                        `[data-module="${CSS.escape(module.id)}"]`,
+                      )
+                      ?.scrollIntoView({
+                        block: "nearest",
+                        behavior: "smooth",
+                      });
                   }}
                 >
                   {module.id}
@@ -222,13 +232,17 @@ export default function HudLayout({ serverId }: { serverId: string }) {
             })}
           </div>
 
-          <div className="flex w-full flex-col divide-y">
+          <div
+            ref={listRef}
+            className="flex max-h-[50vh] w-full flex-col divide-y overflow-y-auto pr-2 2xl:max-h-[70vh]"
+          >
             {data.modules.map((module) => {
               const v = values(module);
               const field = `ui-module-${module.id}`;
               return (
                 <div
                   key={module.id}
+                  data-module={module.id}
                   className={cn(
                     "flex flex-wrap items-center gap-3 py-2",
                     selected === module.id && "bg-muted/50",

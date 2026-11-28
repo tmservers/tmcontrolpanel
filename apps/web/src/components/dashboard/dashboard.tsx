@@ -59,19 +59,23 @@ export default function Dashboard() {
 
   const online = servers.filter((s) => s.isConnected).length;
   const projects = session.user.projects;
+  const canUseHetzner = hasPermissionSync(
+    session,
+    routePermissions.admin.hetzner.create,
+  );
+  const canAddServer = hasPermissionSync(
+    session,
+    routePermissions.admin.servers.create,
+  );
   const showGetStarted =
-    !loading &&
-    servers.length === 0 &&
-    hasPermissionSync(session, routePermissions.admin.hetzner.create);
+    !loading && servers.length === 0 && (canUseHetzner || canAddServer);
 
   return (
     <div className="flex flex-col gap-6 p-4 lg:p-6">
       {showGetStarted && (
         <GetStartedCards
-          canAddServer={hasPermissionSync(
-            session,
-            routePermissions.admin.servers.create,
-          )}
+          canUseHetzner={canUseHetzner}
+          canAddServer={canAddServer}
           onQuickSetup={() => setQuickSetupOpen(true)}
           onServerAdded={() => void update()}
         />
@@ -118,31 +122,41 @@ export default function Dashboard() {
 }
 
 function GetStartedCards({
+  canUseHetzner,
   canAddServer,
   onQuickSetup,
   onServerAdded,
 }: {
+  canUseHetzner: boolean;
   canAddServer: boolean;
   onQuickSetup: () => void;
   onServerAdded: () => void;
 }) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
-      <Card className="gap-6 py-6">
-        <CardHeader>
-          <CardTitle>Host a Trackmania server</CardTitle>
-          <CardDescription>
-            Rent a Hetzner Cloud server and have it running in the panel within
-            about 5 minutes, for a few euros a month.
-          </CardDescription>
-        </CardHeader>
-        <CardFooter className="mt-auto">
-          <Button onClick={onQuickSetup}>
-            Quick setup
-            <IconArrowNarrowRight />
-          </Button>
-        </CardFooter>
-      </Card>
+    <div
+      data-tour="get-started"
+      className={cn(
+        "grid gap-4",
+        canUseHetzner && canAddServer && "sm:grid-cols-2",
+      )}
+    >
+      {canUseHetzner && (
+        <Card className="gap-6 py-6">
+          <CardHeader>
+            <CardTitle>Host a Trackmania server</CardTitle>
+            <CardDescription>
+              Rent a Hetzner Cloud server and have it running in the panel
+              within about 5 minutes, for a few euros a month.
+            </CardDescription>
+          </CardHeader>
+          <CardFooter className="mt-auto">
+            <Button onClick={onQuickSetup}>
+              Quick setup
+              <IconArrowNarrowRight />
+            </Button>
+          </CardFooter>
+        </Card>
+      )}
 
       {canAddServer && (
         <Card className="gap-6 py-6">
@@ -259,7 +273,7 @@ function ServersCard({
   );
 
   return (
-    <Card className="gap-6 py-6">
+    <Card data-tour="dashboard-servers" className="gap-6 py-6">
       <CardHeader>
         <CardTitle>Your servers</CardTitle>
         <CardDescription>Live connection status</CardDescription>
@@ -439,7 +453,7 @@ function AdminSection() {
   const { data, isLoading, isError, error } = useDashboardAdminStats();
 
   return (
-    <div className="flex flex-col gap-4">
+    <div data-tour="admin-section" className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <h2 className="text-xl font-semibold">Panel overview</h2>
         <p className="text-sm text-muted-foreground">

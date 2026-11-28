@@ -41,6 +41,9 @@ type SidebarContextProps = {
   setOpenMobile: (open: boolean) => void;
   isMobile: boolean;
   toggleSidebar: () => void;
+  // Keeps the mobile sheet open and non-modal while another overlay (the guide) drives it
+  pinned: boolean;
+  setPinned: (pinned: boolean) => void;
 };
 
 const SidebarContext = React.createContext<SidebarContextProps | null>(null);
@@ -48,7 +51,10 @@ const SidebarContext = React.createContext<SidebarContextProps | null>(null);
 function useSidebar() {
   const context = React.useContext(SidebarContext);
   if (!context) {
-    throw new ServerError("useSidebar must be used within a SidebarProvider.", "useSidebarError");
+    throw new ServerError(
+      "useSidebar must be used within a SidebarProvider.",
+      "useSidebarError",
+    );
   }
 
   return context;
@@ -69,6 +75,7 @@ function SidebarProvider({
 }) {
   const isMobile = useIsMobile();
   const [openMobile, setOpenMobile] = React.useState(false);
+  const [pinned, setPinned] = React.useState(false);
 
   // This is the internal state of the sidebar.
   // We use openProp and setOpenProp for control from outside the component.
@@ -123,8 +130,19 @@ function SidebarProvider({
       openMobile,
       setOpenMobile,
       toggleSidebar,
+      pinned,
+      setPinned,
     }),
-    [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar],
+    [
+      state,
+      open,
+      setOpen,
+      isMobile,
+      openMobile,
+      setOpenMobile,
+      toggleSidebar,
+      pinned,
+    ],
   );
 
   return (
@@ -164,7 +182,7 @@ function Sidebar({
   variant?: "sidebar" | "floating" | "inset";
   collapsible?: "offcanvas" | "icon" | "none";
 }) {
-  const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
+  const { isMobile, state, openMobile, setOpenMobile, pinned } = useSidebar();
 
   if (collapsible === "none") {
     return (
@@ -183,8 +201,17 @@ function Sidebar({
 
   if (isMobile) {
     return (
-      <Sheet open={openMobile} onOpenChange={setOpenMobile} {...props}>
+      <Sheet
+        open={openMobile}
+        onOpenChange={setOpenMobile}
+        modal={!pinned}
+        {...props}
+      >
         <SheetContent
+          onInteractOutside={(e) => pinned && e.preventDefault()}
+          onEscapeKeyDown={(e) => pinned && e.preventDefault()}
+          onOpenAutoFocus={(e) => pinned && e.preventDefault()}
+          onCloseAutoFocus={(e) => pinned && e.preventDefault()}
           data-sidebar="sidebar"
           data-slot="sidebar"
           data-mobile="true"

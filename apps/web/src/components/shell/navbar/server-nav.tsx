@@ -30,7 +30,10 @@ function NavActiveServer() {
   const entry = getServerGroup(server, session, selectedId);
 
   return (
-    <SidebarGroup className="group-data-[collapsible=icon]:hidden select-none">
+    <SidebarGroup
+      data-tour="server-nav"
+      className="group-data-[collapsible=icon]:hidden select-none"
+    >
       <SidebarGroupContent>
         <SidebarMenu>
           {entry.items

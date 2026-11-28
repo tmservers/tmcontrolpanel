@@ -6,6 +6,7 @@ import type {
   PlayerInfo,
   PluginManifest,
   ThemeData,
+  UiModuleOverride,
 } from "@tmcontrolpanel/shared";
 
 // Persistence and external-service ports used by the core. Implemented in infra/, faked in tests.
@@ -76,6 +77,11 @@ export interface ServerRepository {
     pluginId: string,
     enabled: boolean,
   ): Promise<void>;
+}
+
+// Saved HUD layouts, written by the panel
+export interface UiModuleRepository {
+  find(serverId: string, script: string): Promise<UiModuleOverride[]>;
 }
 
 export interface PluginPackageRepository {

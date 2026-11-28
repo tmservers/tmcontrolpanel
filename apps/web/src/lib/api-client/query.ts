@@ -24,6 +24,7 @@ export const queryKeys = {
   localMaps: (serverId: string) => ["servers", serverId, "local-maps"] as const,
   scripts: (serverId: string) => ["servers", serverId, "scripts"] as const,
   settings: (serverId: string) => ["servers", serverId, "settings"] as const,
+  uiModules: (serverId: string) => ["servers", serverId, "ui-modules"] as const,
   serverPlugin: (serverId: string) =>
     ["servers", serverId, "server-plugin"] as const,
   ecmApiKey: (serverId: string) =>

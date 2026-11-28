@@ -28,6 +28,7 @@ import {
   PrismaPluginStorageRepository,
   PrismaRecordRepository,
   PrismaServerRepository,
+  PrismaUiModuleRepository,
 } from "./infra/db/prisma-repositories";
 import { waitForSchema } from "./infra/db/schema";
 import { PrismaSystemCommandServices } from "./infra/db/system-command-services";
@@ -212,6 +213,7 @@ export async function createContainer(
         )
       : undefined,
     archive,
+    uiModules: new PrismaUiModuleRepository(db),
   };
 
   const registry = new ServerRegistry({

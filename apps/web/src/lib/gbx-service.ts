@@ -16,6 +16,9 @@ import {
   type PointsBody,
   type ServerClient,
   type ServerLifecycleEvent,
+  type UiModuleOverride,
+  type UiModulesApplyResult,
+  type UiModulesState,
 } from "@tmcontrolpanel/shared";
 import "server-only";
 import config from "./config";
@@ -163,6 +166,24 @@ export const gbxService = {
     request<null>("PUT", internalPaths.scriptSettings(serverId), { settings }),
   setPaused: (serverId: string, paused: boolean) =>
     request<null>("POST", internalPaths.pause(serverId), { paused }),
+
+  getUiModules: (serverId: string) =>
+    request<UiModulesState>("GET", internalPaths.uiModules(serverId)),
+  applyUiModules: (
+    serverId: string,
+    script: string,
+    modules: UiModuleOverride[],
+  ) =>
+    request<UiModulesApplyResult>("PUT", internalPaths.uiModules(serverId), {
+      script,
+      modules,
+    }),
+  resetUiModules: (serverId: string, script: string, ids: string[]) =>
+    request<UiModulesApplyResult>(
+      "POST",
+      internalPaths.uiModulesReset(serverId),
+      { script, ids },
+    ),
 
   // Changing a long map list makes the game server load every file, so these get the long limit
   addMaps: (serverId: string, filenames: string[]) =>

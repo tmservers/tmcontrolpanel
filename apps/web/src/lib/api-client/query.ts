@@ -38,6 +38,7 @@ export const queryKeys = {
   codriverUsage: (serverId?: string) =>
     ["codriver", "usage", serverId ?? "panel"] as const,
   codriverPanel: ["codriver", "panel"] as const,
+  adminMetrics: ["admin", "metrics"] as const,
   codriverAccess: (serverId: string, login: string) =>
     ["codriver", "access", serverId, login] as const,
   map: (uid: string) => ["maps", uid] as const,

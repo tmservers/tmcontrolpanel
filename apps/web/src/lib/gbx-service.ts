@@ -10,6 +10,7 @@ import {
   type CommandResult,
   type GbxCallBody,
   type MapsChangeResult,
+  type MetricsOverview,
   type PluginCommandBody,
   type PluginEventBody,
   type PointsBody,
@@ -70,6 +71,7 @@ export function getGbxClient(serverId: string): GbxClient {
 // Commands that also update live state, plugins or chat announcements in the service
 export const gbxService = {
   clusterOverview: () => request<ClusterOverview>("GET", "/internal/cluster"),
+  metrics: () => request<MetricsOverview>("GET", "/internal/metrics"),
   moveServer: (id: string, workerId: string) =>
     request<null>(
       "POST",

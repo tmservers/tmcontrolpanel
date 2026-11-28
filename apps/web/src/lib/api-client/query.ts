@@ -24,6 +24,7 @@ export const queryKeys = {
   localMaps: (serverId: string) => ["servers", serverId, "local-maps"] as const,
   scripts: (serverId: string) => ["servers", serverId, "scripts"] as const,
   settings: (serverId: string) => ["servers", serverId, "settings"] as const,
+  uiModules: (serverId: string) => ["servers", serverId, "ui-modules"] as const,
   serverPlugin: (serverId: string) =>
     ["servers", serverId, "server-plugin"] as const,
   ecmApiKey: (serverId: string) =>
@@ -43,6 +44,7 @@ export const queryKeys = {
   codriverUsage: (serverId?: string) =>
     ["codriver", "usage", serverId ?? "panel"] as const,
   codriverPanel: ["codriver", "panel"] as const,
+  adminMetrics: ["admin", "metrics"] as const,
   codriverAccess: (serverId: string, login: string) =>
     ["codriver", "access", serverId, login] as const,
   map: (uid: string) => ["maps", uid] as const,

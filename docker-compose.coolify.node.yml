@@ -84,6 +84,9 @@ services:
       - GBX_NODE_ID=${GBX_NODE_ID:?Set a unique GBX_NODE_ID}
       - GBX_WORKERS=${GBX_WORKERS:-1}
       - GBX_LEASE_TTL_MS=${GBX_LEASE_TTL_MS:-15000}
+      - METRICS_TOKEN=${METRICS_TOKEN:-}
+      - METRICS_PORT=${METRICS_PORT:-}
+      - METRICS_HOST=${METRICS_HOST:-127.0.0.1}
       - PANEL_INTERNAL_URL=http://tmcontrolpanel-${STACK_NAME:-node-b}:3000
     volumes:
       - event-spool:/data/events

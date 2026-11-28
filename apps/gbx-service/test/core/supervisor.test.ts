@@ -4,7 +4,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { clusterKeys } from "../../src/core/cluster/protocol";
 import {
   HEARTBEAT_MESSAGE,
+  METRICS_MESSAGE,
+  workerSlot,
   WorkerSupervisor,
+  type MetricsRequest,
   type WorkerSupervisorOptions,
 } from "../../src/core/cluster/supervisor";
 import { systemClock } from "../../src/core/ports";
@@ -14,6 +17,7 @@ import { silentLogger } from "../fakes/logger";
 class FakeChild extends EventEmitter {
   readonly pid = 1234;
   ignoreTerm = false;
+  connected = true;
   readonly send = vi.fn();
   readonly kill = vi.fn((signal: NodeJS.Signals = "SIGTERM") => {
     if (signal !== "SIGTERM" || !this.ignoreTerm) {
@@ -191,5 +195,46 @@ describe("WorkerSupervisor", () => {
     expect(children[0].kill.mock.calls).toEqual([["SIGTERM"], ["SIGKILL"]]);
     await vi.advanceTimersByTimeAsync(1000);
     expect(spawn).toHaveBeenCalledTimes(2);
+  });
+
+  it("collects a worker's metrics and gives a silent worker null", async () => {
+    const { supervisor, children } = setup({ count: 2 });
+    const families = [
+      { name: "x_total", help: "help", type: "counter", samples: [] },
+    ];
+    children[0].send.mockImplementation((request: MetricsRequest) => {
+      expect(request.type).toBe(METRICS_MESSAGE);
+      // A stale id must not resolve the pending request
+      children[0].emit("message", {
+        ...request,
+        id: request.id + 100,
+        families: [],
+      });
+      children[0].emit("message", { ...request, families });
+    });
+    const result = supervisor.collectMetrics(50);
+    await vi.advanceTimersByTimeAsync(50);
+    expect(await result).toEqual([
+      { slot: 1, families },
+      { slot: 2, families: null },
+    ]);
+    expect(children[1].send).toHaveBeenCalledOnce();
+  });
+
+  it("gives a disconnected worker null without asking it", async () => {
+    const { supervisor, children } = setup();
+    children[0].connected = false;
+    expect(await supervisor.collectMetrics(50)).toEqual([
+      { slot: 1, families: null },
+    ]);
+    expect(children[0].send).not.toHaveBeenCalled();
+  });
+});
+
+describe("workerSlot", () => {
+  it("reads the slot number from a worker id", () => {
+    expect(workerSlot("node:2.abc")).toBe("2");
+    expect(workerSlot("host:3000:12.lx3k9")).toBe("12");
+    expect(workerSlot("custom-id")).toBe("custom-id");
   });
 });

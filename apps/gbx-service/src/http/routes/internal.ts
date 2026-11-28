@@ -16,8 +16,11 @@ import {
   scriptNameBodySchema,
   scriptSettingsBodySchema,
   serverLifecycleEventSchema,
+  uiModulesApplyBodySchema,
+  uiModulesResetBodySchema,
   webhookTestBodySchema,
   type ApiSuccess,
+  type MetricsOverview,
   type WebhookTestBody,
   type WebhookTestResult,
 } from "@tmcontrolpanel/shared";
@@ -58,10 +61,15 @@ export async function internalRoutes(
         server?: WebhookTestBody["server"],
       ): Promise<WebhookTestResult>;
     };
+    metricsOverview?: () => Promise<MetricsOverview>;
   },
 ) {
   const { gateway } = opts;
   app.addHook("onRequest", requireServiceToken(opts.serviceToken));
+  // Metrics of every node for the panel's admin page, independent of METRICS_TOKEN
+  const { metricsOverview } = opts;
+  if (metricsOverview)
+    app.get("/internal/metrics", async () => ok(await metricsOverview()));
   app.get("/internal/cluster", async () => ok(await gateway.overview()));
   app.post("/internal/cluster/servers/:id/move", async (req) => {
     const { id } = parse(serverParams, req.params);
@@ -181,6 +189,20 @@ export async function internalRoutes(
     const { id } = parse(serverParams, req.params);
     const args = parse(pauseBodySchema, req.body);
     return ok(await gateway.call(id, "pause", args));
+  });
+  app.get("/internal/servers/:id/ui-modules", async (req) => {
+    const { id } = parse(serverParams, req.params);
+    return ok(await gateway.call(id, "uiModules"));
+  });
+  app.put("/internal/servers/:id/ui-modules", async (req) => {
+    const { id } = parse(serverParams, req.params);
+    const args = parse(uiModulesApplyBodySchema, req.body);
+    return ok(await gateway.call(id, "uiModulesApply", args));
+  });
+  app.post("/internal/servers/:id/ui-modules/reset", async (req) => {
+    const { id } = parse(serverParams, req.params);
+    const args = parse(uiModulesResetBodySchema, req.body);
+    return ok(await gateway.call(id, "uiModulesReset", args));
   });
   app.post("/internal/servers/:id/maps", async (req) => {
     const { id } = parse(serverParams, req.params);

@@ -29,6 +29,7 @@ export const routes = {
     auditLogs: "/admin/audit-logs",
     codriver: "/admin/codriver",
     apiKeys: "/admin/api-keys",
+    metrics: "/admin/metrics",
   },
   plugins: {
     index: "/plugins",
@@ -203,6 +204,9 @@ export const routePermissions = {
     apiKeys: {
       view: ["api-keys:view", "api-keys:revoke"],
       revoke: ["api-keys:revoke"],
+    },
+    metrics: {
+      view: ["metrics:view"],
     },
     auditLogs: {
       view: [
@@ -464,6 +468,17 @@ export const breadCrumbs: {
       },
       {
         label: "Audit Logs",
+      },
+    ],
+  },
+  {
+    path: routes.admin.metrics,
+    breadCrumbs: [
+      {
+        label: "Admin",
+      },
+      {
+        label: "Metrics",
       },
     ],
   },

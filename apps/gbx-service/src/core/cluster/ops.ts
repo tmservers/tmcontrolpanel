@@ -1,6 +1,7 @@
 import type {
   ChatConfig,
   PointsBody,
+  UiModuleOverride,
   WebhookEventType,
 } from "@tmcontrolpanel/shared";
 import { AppError, errorMessage } from "../errors";
@@ -125,6 +126,16 @@ export const runtimeOps = {
     await gbxOperation(() => r.commands.setScriptSettings(a.settings as never));
     return null;
   },
+  uiModules: async (r: ServerRuntime) =>
+    gbxOperation(() => r.uiModules.getState()),
+  uiModulesApply: async (
+    r: ServerRuntime,
+    a: { script: string; modules: UiModuleOverride[] },
+  ) => gbxOperation(() => r.uiModules.apply(a.script, a.modules)),
+  uiModulesReset: async (
+    r: ServerRuntime,
+    a: { script: string; ids: string[] },
+  ) => gbxOperation(() => r.uiModules.reset(a.script, a.ids)),
   pause: async (r: ServerRuntime, a: { paused: boolean }) => {
     await gbxOperation(() => r.commands.setPaused(a.paused));
     return null;

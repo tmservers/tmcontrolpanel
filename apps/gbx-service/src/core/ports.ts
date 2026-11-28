@@ -6,6 +6,7 @@ import type {
   PlayerInfo,
   PluginManifest,
   ThemeData,
+  UiModuleOverride,
   WebhookPayload,
   WebhookType,
 } from "@tmcontrolpanel/shared";
@@ -78,6 +79,11 @@ export interface ServerRepository {
     pluginId: string,
     enabled: boolean,
   ): Promise<void>;
+}
+
+// Saved HUD layouts, written by the panel
+export interface UiModuleRepository {
+  find(serverId: string, script: string): Promise<UiModuleOverride[]>;
 }
 
 export interface PluginPackageRepository {

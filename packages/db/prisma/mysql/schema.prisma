@@ -209,6 +209,7 @@ model Servers {
   apiKeys          ApiKeys[]
   webhooks         Webhooks[]
   webhookDeliveries WebhookDeliveries[]
+  uiModules        ServerUiModules[]
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -335,6 +336,20 @@ model ServerPlugins {
   @@id([serverId, pluginId])
   @@index([versionId])
   @@map("server_plugins")
+}
+
+// Saved HUD layout overrides (Common.UIModules) per server and mode script
+model ServerUiModules {
+  serverId  String
+  script    String   @db.VarChar(191)
+  // UiModuleOverride[] from @tmcontrolpanel/shared
+  modules   Json
+  updatedAt DateTime @updatedAt
+
+  server Servers @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@id([serverId, script])
+  @@map("server_ui_modules")
 }
 
 // Key-value data a sandboxed plugin keeps per server

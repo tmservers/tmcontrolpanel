@@ -307,6 +307,7 @@ export const permissions: string[] = [
   "codriver:edit",
   "api-keys:view",
   "api-keys:revoke",
+  "metrics:view",
 ] as const;
 
 export function hasPermissionSync(

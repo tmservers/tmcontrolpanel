@@ -3,10 +3,12 @@ import pino from "pino";
 import type { Config } from "./config";
 import type { Logger } from "./core/logger";
 import { TemplateRenderer } from "./core/manialink/template-renderer";
+import { metrics } from "./core/metrics";
 import { installFirstPartyPlugins } from "./core/plugins/first-party";
 import { MarketplaceWatcher } from "./core/plugins/marketplace-watcher";
 import { PackageLoader } from "./core/plugins/sandbox/package-loader";
 import { systemClock } from "./core/ports";
+import { registerServerMetrics } from "./core/server/server-metrics";
 import { ServerRegistry } from "./core/server/server-registry";
 import {
   ServerRuntime,
@@ -28,6 +30,7 @@ import {
   PrismaPluginStorageRepository,
   PrismaRecordRepository,
   PrismaServerRepository,
+  PrismaUiModuleRepository,
 } from "./infra/db/prisma-repositories";
 import { PrismaWebhookRepository } from "./infra/db/prisma-webhook-repository";
 import { waitForSchema } from "./infra/db/schema";
@@ -119,6 +122,30 @@ export function createMarketplace(
   });
 }
 
+function registerArchiveMetrics(archive: SpoolEventArchive) {
+  const stats = () => archive.metricsSnapshot();
+  metrics.gauge(
+    "tmcp_event_archive_spool_bytes",
+    "Event spool directory size in bytes, shared by the workers of a node",
+    () => stats().spoolBytes,
+  );
+  metrics.collectedCounter(
+    "tmcp_event_archive_events_total",
+    "Events written to the archive spool",
+    () => stats().events,
+  );
+  metrics.collectedCounter(
+    "tmcp_event_archive_dropped_events_total",
+    "Events dropped because the spool was full or unwritable",
+    () => stats().dropped,
+  );
+  metrics.collectedCounter(
+    "tmcp_event_archive_uploaded_bytes_total",
+    "Compressed bytes uploaded to the archive bucket",
+    () => stats().uploaded,
+  );
+}
+
 // Recording is optional, so a spool that cannot be used must not stop the game servers
 async function createArchive(config: Config, base: Base) {
   if (!config.EVENT_ARCHIVE_ENDPOINT) return undefined;
@@ -139,6 +166,7 @@ async function createArchive(config: Config, base: Base) {
   });
   try {
     await archive.start();
+    registerArchiveMetrics(archive);
     return archive;
   } catch (error) {
     log.error({ err: error }, "Event archive is off: the spool is unusable");
@@ -213,6 +241,7 @@ export async function createContainer(
     archive,
     events: webhooks,
     connectionStates: new RedisConnectionStateStore(redis),
+    uiModules: new PrismaUiModuleRepository(db),
   };
 
   const registry = new ServerRegistry({
@@ -221,6 +250,7 @@ export async function createContainer(
     log: log.child({ module: "registry" }),
     enabledServerIds: config.GBX_SERVICE_ENABLED_SERVERS,
   });
+  registerServerMetrics(registry);
 
   webhooks.start();
 

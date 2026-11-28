@@ -10,12 +10,16 @@ import {
   type CommandResult,
   type GbxCallBody,
   type MapsChangeResult,
+  type MetricsOverview,
   type PanelEventBody,
   type PluginCommandBody,
   type PluginEventBody,
   type PointsBody,
   type ServerClient,
   type ServerLifecycleEvent,
+  type UiModuleOverride,
+  type UiModulesApplyResult,
+  type UiModulesState,
   type WebhookTestBody,
   type WebhookTestResult,
 } from "@tmcontrolpanel/shared";
@@ -73,6 +77,7 @@ export function getGbxClient(serverId: string): GbxClient {
 // Commands that also update live state, plugins or chat announcements in the service
 export const gbxService = {
   clusterOverview: () => request<ClusterOverview>("GET", "/internal/cluster"),
+  metrics: () => request<MetricsOverview>("GET", "/internal/metrics"),
   moveServer: (id: string, workerId: string) =>
     request<null>(
       "POST",
@@ -178,6 +183,24 @@ export const gbxService = {
     request<null>("PUT", internalPaths.scriptSettings(serverId), { settings }),
   setPaused: (serverId: string, paused: boolean) =>
     request<null>("POST", internalPaths.pause(serverId), { paused }),
+
+  getUiModules: (serverId: string) =>
+    request<UiModulesState>("GET", internalPaths.uiModules(serverId)),
+  applyUiModules: (
+    serverId: string,
+    script: string,
+    modules: UiModuleOverride[],
+  ) =>
+    request<UiModulesApplyResult>("PUT", internalPaths.uiModules(serverId), {
+      script,
+      modules,
+    }),
+  resetUiModules: (serverId: string, script: string, ids: string[]) =>
+    request<UiModulesApplyResult>(
+      "POST",
+      internalPaths.uiModulesReset(serverId),
+      { script, ids },
+    ),
 
   // Changing a long map list makes the game server load every file, so these get the long limit
   addMaps: (serverId: string, filenames: string[]) =>

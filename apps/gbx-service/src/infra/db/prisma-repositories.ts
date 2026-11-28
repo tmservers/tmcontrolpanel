@@ -2,9 +2,11 @@ import type { DbClient, Maps, Notifications, Prisma } from "@tmcontrolpanel/db";
 import {
   resolveServerTheme,
   resolveTheme,
+  uiModuleOverridesSchema,
   type NotificationDto,
   type PlayerInfo,
   type PluginManifest,
+  type UiModuleOverride,
 } from "@tmcontrolpanel/shared";
 import { decryptServerCredential } from "@tmcontrolpanel/shared/server-credentials";
 import type {
@@ -28,6 +30,7 @@ import type {
   ServerPluginRecord,
   ServerRecord,
   ServerRepository,
+  UiModuleRepository,
   UserRepository,
   YankedInstall,
 } from "../../core/ports";
@@ -190,6 +193,21 @@ export class PrismaServerRepository implements ServerRepository {
       where: { serverId, pluginId },
       data: { enabled },
     });
+  }
+}
+
+export class PrismaUiModuleRepository implements UiModuleRepository {
+  constructor(private readonly db: DbClient) {}
+
+  // A row that no longer matches the schema is ignored rather than sent to the game
+  async find(serverId: string, script: string): Promise<UiModuleOverride[]> {
+    const row = await this.db.serverUiModules.findUnique({
+      where: { serverId_script: { serverId, script } },
+      select: { modules: true },
+    });
+    if (!row) return [];
+    const parsed = uiModuleOverridesSchema.safeParse(row.modules);
+    return parsed.success ? parsed.data : [];
   }
 }
 

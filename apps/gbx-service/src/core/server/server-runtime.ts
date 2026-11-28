@@ -56,6 +56,7 @@ import {
   type RecordRepository,
   type ServerRecord,
   type ServerRepository,
+  type UiModuleRepository,
   type UserRepository,
 } from "../ports";
 import { ServerNotifier } from "../webhooks/server-notifier";
@@ -70,6 +71,7 @@ import { MatchRecorder } from "./match-recorder";
 import { ServerAdmins } from "./server-admins";
 import { ServerCommands } from "./server-commands";
 import type { ServerEventMap } from "./server-events";
+import { UiModules } from "./ui-modules";
 
 // Shared, server-independent dependencies; one set per process
 export interface RuntimeDependencies {
@@ -107,6 +109,8 @@ export interface RuntimeDependencies {
   // Webhook events; only runtimes that hold the server's lease exist, so only they emit
   events?: PanelEventEmitter;
   connectionStates?: ConnectionStateStore;
+  // Saved HUD layouts; without it nothing is reapplied
+  uiModules?: UiModuleRepository;
 }
 
 const API_VERSION = "2023-04-24";
@@ -138,6 +142,7 @@ export class ServerRuntime {
   readonly commands: ServerCommands;
   readonly manialinks: ManialinkService;
   readonly plugins: PluginHost;
+  readonly uiModules: UiModules;
 
   private readonly log: Logger;
   private readonly chatCommands: CommandRouter;
@@ -371,6 +376,21 @@ export class ServerRuntime {
       this.manialinks.onPlayerDisconnect(login);
     });
     bus.on("modeChange", () => this.syncPlugins(false));
+
+    this.uiModules = new UiModules({
+      serverId,
+      gbx,
+      clock,
+      log,
+      repository: deps.uiModules,
+    });
+    // The mode resets its UI modules when it reloads, so the saved layout goes back on
+    bus.on("connect", () => this.uiModules.reapply());
+    bus.on("modeChange", () => {
+      this.uiModules.forgetApiVersion();
+      return this.uiModules.reapply();
+    });
+    bus.on("startMap", () => this.uiModules.reapply());
 
     this.supervisor = new ConnectionSupervisor({
       connect: () => this.connectOnce(),
@@ -749,6 +769,7 @@ export class ServerRuntime {
     );
 
     this.state.reset();
+    this.uiModules.resetSession();
     this.manialinks.clear();
 
     await session.call("ChatEnableManualRouting", server.chat.manualRouting);
@@ -799,6 +820,7 @@ export class ServerRuntime {
   }
 
   private onCallback(method: string, data: unknown): void {
+    this.uiModules.handleCallback(method, data);
     // Raw, for plugins that need a callback the runtime doesn't handle
     if (this.events.listenerCount("gbxCallback") > 0) {
       this.events.emit("gbxCallback", toGbxCallback(method, data));

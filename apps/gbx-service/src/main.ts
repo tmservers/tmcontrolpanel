@@ -170,6 +170,7 @@ async function listen(config: Config, base: Base, gateway: ServerGateway) {
     serviceToken: config.GBX_SERVICE_TOKEN,
     tickets: base.tickets,
     allowedOrigins: config.WS_ALLOWED_ORIGINS,
+    webhooks: base.webhookTester,
   });
   await app.listen({ host: config.HOST, port: config.PORT });
   return app;

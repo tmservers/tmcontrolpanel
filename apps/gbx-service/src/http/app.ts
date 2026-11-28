@@ -1,4 +1,5 @@
 import websocket from "@fastify/websocket";
+import type { WebhookTestResult } from "@tmcontrolpanel/shared";
 import Fastify, {
   LogController,
   type FastifyBaseLogger,
@@ -19,6 +20,12 @@ export interface AppOptions {
   allowedOrigins?: string[];
   heartbeatMs?: number;
   wsMaxLifetimeMs?: number;
+  webhooks?: {
+    test(
+      webhookId: string,
+      server?: { id: string; name: string | null },
+    ): Promise<WebhookTestResult>;
+  };
 }
 
 // Builds the HTTP/WS app without listening, so tests can inject requests or bind port 0
@@ -70,6 +77,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   await app.register(internalRoutes, {
     gateway: options.gateway,
     serviceToken: options.serviceToken,
+    webhooks: options.webhooks,
   });
   await app.register(wsRoutes, {
     gateway: options.gateway,

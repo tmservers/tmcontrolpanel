@@ -8,6 +8,7 @@ import {
   gbxMulticallBodySchema,
   mapsBodySchema,
   matchSettingsBodySchema,
+  panelEventBodySchema,
   pauseBodySchema,
   pluginCommandBodySchema,
   pluginEventBodySchema,
@@ -15,7 +16,10 @@ import {
   scriptNameBodySchema,
   scriptSettingsBodySchema,
   serverLifecycleEventSchema,
+  webhookTestBodySchema,
   type ApiSuccess,
+  type WebhookTestBody,
+  type WebhookTestResult,
 } from "@tmcontrolpanel/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -26,6 +30,7 @@ import { parse } from "../errors";
 import { requireServiceToken } from "../service-auth";
 
 const serverParams = z.object({ id: z.string().min(1) });
+const webhookParams = z.object({ webhookId: z.string().min(1) });
 const playerParams = serverParams.extend({ login: z.string().min(1) });
 const teamParams = serverParams.extend({
   teamId: z.coerce.number().int().min(0),
@@ -44,7 +49,16 @@ function assertAllowed(method: string) {
 
 export async function internalRoutes(
   app: FastifyInstance,
-  opts: { gateway: ServerGateway; serviceToken: string },
+  opts: {
+    gateway: ServerGateway;
+    serviceToken: string;
+    webhooks?: {
+      test(
+        webhookId: string,
+        server?: WebhookTestBody["server"],
+      ): Promise<WebhookTestResult>;
+    };
+  },
 ) {
   const { gateway } = opts;
   app.addHook("onRequest", requireServiceToken(opts.serviceToken));
@@ -192,6 +206,19 @@ export async function internalRoutes(
     const { id, teamId } = parse(teamParams, req.params);
     const { type, points } = parse(pointsBodySchema, req.body);
     return ok(await gateway.call(id, "teamPoints", { teamId, type, points }));
+  });
+  // Publishes an event for a server through its owning worker (webhooks)
+  app.post("/internal/servers/:id/events", async (req) => {
+    const { id } = parse(serverParams, req.params);
+    const body = parse(panelEventBodySchema, req.body);
+    return ok(await gateway.call(id, "emitEvent", body));
+  });
+  app.post("/internal/webhooks/:webhookId/test", async (req) => {
+    const { webhookId } = parse(webhookParams, req.params);
+    const { server } = parse(webhookTestBodySchema, req.body ?? {});
+    if (!opts.webhooks)
+      throw new AppError("BadRequest", "Webhooks are not available here");
+    return ok(await opts.webhooks.test(webhookId, server));
   });
   app.post("/internal/server-events", async (req) => {
     await gateway.handleLifecycleEvent(

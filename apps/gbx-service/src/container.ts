@@ -1,6 +1,7 @@
-import { createPrismaClient } from "@tmcontrolpanel/db";
+import { createPrismaClient, type DbClient } from "@tmcontrolpanel/db";
 import pino from "pino";
 import type { Config } from "./config";
+import type { Logger } from "./core/logger";
 import { TemplateRenderer } from "./core/manialink/template-renderer";
 import { installFirstPartyPlugins } from "./core/plugins/first-party";
 import { MarketplaceWatcher } from "./core/plugins/marketplace-watcher";
@@ -12,6 +13,7 @@ import {
   type RuntimeDependencies,
 } from "./core/server/server-runtime";
 import { controllerLabel } from "./core/version";
+import { WebhookDispatcher } from "./core/webhooks/webhook-dispatcher";
 import { TicketVerifier } from "./http/ws/ticket-verifier";
 import { R2ObjectStore } from "./infra/archive/r2-store";
 import { SpoolEventArchive } from "./infra/archive/spool-archive";
@@ -27,22 +29,40 @@ import {
   PrismaRecordRepository,
   PrismaServerRepository,
 } from "./infra/db/prisma-repositories";
+import { PrismaWebhookRepository } from "./infra/db/prisma-webhook-repository";
 import { waitForSchema } from "./infra/db/schema";
 import { PrismaSystemCommandServices } from "./infra/db/system-command-services";
 import { loadFirstPartyPackages } from "./infra/first-party-packages";
 import { EvotmGbxSession } from "./infra/gbx/evotm-session";
 import { HttpCodriverClient } from "./infra/http/codriver-client";
 import { HttpsPluginClient } from "./infra/http/plugin-http-client";
+import { HttpWebhookSender } from "./infra/http/webhook-sender";
 import { HttpMarketplaceIndexSource } from "./infra/marketplace/index-source";
 import { NadeoClient } from "./infra/nadeo/nadeo-client";
 import { RedisCache } from "./infra/redis/cache";
 import { RedisClusterStore } from "./infra/redis/cluster-store";
+import { RedisConnectionStateStore } from "./infra/redis/connection-state-store";
 import { RedisJukeboxStore } from "./infra/redis/jukebox-store";
 import { RedisRateLimiter } from "./infra/redis/rate-limiter";
 import { createRedis } from "./infra/redis/redis";
 import { loadSandboxAssets } from "./infra/sandbox-assets";
 import { sentryErrorReporter } from "./infra/sentry-reporter";
 import { loadTemplateSources } from "./infra/templates";
+
+function createWebhooks(
+  config: Config,
+  db: DbClient,
+  log: Logger,
+  ownedServerIds: () => string[],
+) {
+  return new WebhookDispatcher({
+    repo: new PrismaWebhookRepository(db),
+    sender: new HttpWebhookSender(config.WEBHOOK_ALLOWED_PRIVATE_HOSTS),
+    clock: systemClock,
+    log: log.child({ module: "webhooks" }),
+    ownedServerIds,
+  });
+}
 
 // Connections every process needs: the front, each worker and the single-process mode
 export function createBase(config: Config, name = "service") {
@@ -56,6 +76,8 @@ export function createBase(config: Config, name = "service") {
     db,
     redis,
     subscriber,
+    // Test sends from the panel; they belong to no server, so any process may make them
+    webhookTester: createWebhooks(config, db, log, () => []),
     cluster: new RedisClusterStore(redis, subscriber),
     tickets: new TicketVerifier(config.WS_TICKET_SECRET, systemClock),
     waitForSchema: () => waitForSchema(db, log),
@@ -156,6 +178,10 @@ export async function createContainer(
   });
 
   const archive = await createArchive(config, base);
+  // Retries only the servers this process holds the lease of
+  const webhooks = createWebhooks(config, db, log, () =>
+    registry.list().map((runtime) => runtime.serverId),
+  );
 
   const runtimeDeps: RuntimeDependencies = {
     log,
@@ -185,6 +211,8 @@ export async function createContainer(
         )
       : undefined,
     archive,
+    events: webhooks,
+    connectionStates: new RedisConnectionStateStore(redis),
   };
 
   const registry = new ServerRegistry({
@@ -194,12 +222,16 @@ export async function createContainer(
     enabledServerIds: config.GBX_SERVICE_ENABLED_SERVERS,
   });
 
+  webhooks.start();
+
   return {
     ...base,
     registry,
     servers,
+    webhooks,
     async close() {
       await registry.shutdown();
+      await webhooks.stop();
       await archive?.close();
       await base.close();
     },

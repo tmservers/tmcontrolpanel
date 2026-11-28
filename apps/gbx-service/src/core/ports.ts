@@ -6,6 +6,8 @@ import type {
   PlayerInfo,
   PluginManifest,
   ThemeData,
+  WebhookPayload,
+  WebhookType,
 } from "@tmcontrolpanel/shared";
 
 // Persistence and external-service ports used by the core. Implemented in infra/, faked in tests.
@@ -323,3 +325,72 @@ export const systemClock: Clock = {
   clearTimeout: (handle) => clearTimeout(handle as NodeJS.Timeout),
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 };
+
+export interface WebhookTarget {
+  id: string;
+  type: WebhookType;
+  url: string;
+  secret: string | null;
+  events: string[];
+  enabled: boolean;
+}
+
+export interface WebhookDeliveryJob {
+  id: string;
+  webhookId: string;
+  serverId: string;
+  attempts: number;
+  payload: WebhookPayload;
+}
+
+export interface WebhookAttemptResult {
+  status: "success" | "pending" | "failed";
+  attempts: number;
+  nextAttemptAt: Date | null;
+  responseStatus: number | null;
+  error: string | null;
+  durationMs: number;
+}
+
+// Webhook config and the delivery outbox
+export interface WebhookRepository {
+  // Enabled webhooks of the server and of the groups it is in
+  findTargets(serverId: string): Promise<WebhookTarget[]>;
+  // Also returns disabled webhooks, so the panel can test them
+  findById(webhookId: string): Promise<WebhookTarget | null>;
+  // Rows start as "sending", leased until leaseUntil so a sweep doesn't pick them up meanwhile
+  createDeliveries(
+    serverId: string,
+    payload: WebhookPayload,
+    webhookIds: string[],
+    leaseUntil: Date,
+  ): Promise<WebhookDeliveryJob[]>;
+  // Due rows (pending, or sending with an expired lease) of these servers, leased atomically
+  claimDue(
+    serverIds: string[],
+    now: Date,
+    leaseUntil: Date,
+    limit: number,
+  ): Promise<WebhookDeliveryJob[]>;
+  saveAttempt(id: string, result: WebhookAttemptResult): Promise<void>;
+  // Deletes log rows created before the cutoff; returns how many
+  prune(before: Date): Promise<number>;
+}
+
+export interface WebhookHttpRequest {
+  url: string;
+  headers: Record<string, string>;
+  body: string;
+  timeoutMs: number;
+}
+
+// POSTs to a webhook URL; refuses private addresses unless the operator allowed the host
+export interface WebhookSender {
+  send(request: WebhookHttpRequest): Promise<{ status: number; body: string }>;
+}
+
+// Last announced connection state per server, shared by all workers so a handover stays silent
+export interface ConnectionStateStore {
+  // Stores the state and returns the previous one, null when unknown
+  swap(serverId: string, state: "up" | "down"): Promise<string | null>;
+}

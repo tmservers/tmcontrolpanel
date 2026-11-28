@@ -5,6 +5,8 @@ import {
   type LiveSnapshot,
   type PluginCustomEvent,
   type ServerClient,
+  type WebhookEventData,
+  type WebhookEventType,
 } from "@tmcontrolpanel/shared";
 import { ChatService } from "../chat/chat-service";
 import {
@@ -41,6 +43,7 @@ import type { PluginDefinition } from "../plugins/sdk";
 import {
   noopErrorReporter,
   type Clock,
+  type ConnectionStateStore,
   type ErrorReporter,
   type EventArchive,
   type JukeboxStore,
@@ -55,6 +58,8 @@ import {
   type ServerRepository,
   type UserRepository,
 } from "../ports";
+import { ServerNotifier } from "../webhooks/server-notifier";
+import type { PanelEventEmitter } from "../webhooks/webhook-dispatcher";
 import { ConnectionSupervisor } from "./connection-supervisor";
 import { GameEventHandler } from "./game-event-handler";
 import { Jukebox } from "./jukebox";
@@ -99,6 +104,9 @@ export interface RuntimeDependencies {
   codriver?: CodriverClient;
   // Keeps the raw callbacks of servers that have recording on
   archive?: EventArchive;
+  // Webhook events; only runtimes that hold the server's lease exist, so only they emit
+  events?: PanelEventEmitter;
+  connectionStates?: ConnectionStateStore;
 }
 
 const API_VERSION = "2023-04-24";
@@ -145,6 +153,8 @@ export class ServerRuntime {
     { at: number; suppressed: number }
   >();
   private connectedAt: number | null = null;
+  private disposing = false;
+  private readonly notifier: ServerNotifier | null;
   private recordEvents = false;
   private name: string | null = null;
   // Details of the last connection attempt, whether or not it succeeded
@@ -163,7 +173,26 @@ export class ServerRuntime {
     this.events = new TypedEventBus<ServerEventMap>(log);
     const bus = this.events;
 
-    const gbx = new ActiveConnection(() => this.session);
+    const notifier = deps.events
+      ? new ServerNotifier({
+          serverId,
+          serverName: () => this.name,
+          bus,
+          state,
+          events: deps.events,
+          connections: deps.connectionStates,
+          disposing: () => this.disposing,
+          log,
+        })
+      : null;
+    this.notifier = notifier;
+
+    const gbx = new ActiveConnection(
+      () => this.session,
+      notifier
+        ? (method, params) => notifier.gbxCall(method, params)
+        : undefined,
+    );
     this.gbx = gbx;
 
     const chat = new ChatService(gbx, state, log);
@@ -199,6 +228,9 @@ export class ServerRuntime {
       users: deps.users,
       syncMap: () => this.liveSync.syncMap(),
       log,
+      onServerRecord: notifier
+        ? (record) => notifier.serverRecord(record)
+        : undefined,
     });
     this.liveSync = new LiveSync({
       gbx,
@@ -305,6 +337,8 @@ export class ServerRuntime {
         ),
       log,
       async (record) => (deps.packages ? deps.packages.resolve(record) : null),
+      (pluginId, error) =>
+        notifier?.pluginCrashed(pluginId, errorMessage(error)),
     );
 
     this.handler = new GameEventHandler({
@@ -399,6 +433,7 @@ export class ServerRuntime {
   }
 
   async dispose(reason?: string): Promise<void> {
+    this.disposing = true;
     this.supervisor.stop();
     await this.closeSession(reason);
     this.events.clear();
@@ -468,6 +503,16 @@ export class ServerRuntime {
     queueMicrotask(() => this.events.emit("pluginEvent", copy));
   }
 
+  // Publishes a panel event (webhooks) for this server; the entry point for other features
+  emitPanelEvent(type: WebhookEventType, data: Record<string, unknown>): void {
+    this.deps.events?.emit(
+      this.serverId,
+      this.name,
+      type,
+      data as WebhookEventData[typeof type],
+    );
+  }
+
   async reloadPlugins(): Promise<void> {
     this.assertConnected();
     await this.plugins.reload(this.state.plugins, this.state.liveInfo.type);
@@ -480,6 +525,7 @@ export class ServerRuntime {
     reason: string,
   ): Promise<void> {
     await this.deps.servers.setPluginEnabled(this.serverId, pluginId, false);
+    this.notifier?.pluginDisabled(name, reason);
     try {
       const notifications = await this.deps.notifications.createForServerAdmins(
         {

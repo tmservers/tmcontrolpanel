@@ -3,10 +3,12 @@
 import {
   IconBell,
   IconDotsVertical,
+  IconHelpCircle,
   IconLogout,
   IconSettings,
 } from "@tabler/icons-react";
 
+import { useTour } from "@/components/tour/tour-provider";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -36,6 +38,7 @@ export function SiteUser() {
   const router = useRouter();
   const { data: session } = useSession();
   const { unreadCount } = useNotifications();
+  const { start: startTour } = useTour();
 
   const signOutHandler = async () => {
     const data = await signOut({
@@ -52,6 +55,7 @@ export function SiteUser() {
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
               size="lg"
+              data-tour="site-user"
               className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             >
               <Avatar className="h-8 w-8 rounded-lg">
@@ -114,6 +118,12 @@ export function SiteUser() {
                   Settings
                 </Link>
               </DropdownMenuItem>
+              {session?.user.admin && (
+                <DropdownMenuItem onSelect={() => startTour("admin")}>
+                  <IconHelpCircle />
+                  Show guide
+                </DropdownMenuItem>
+              )}
               <ThemeToggle />
             </DropdownMenuGroup>
             <DropdownMenuSeparator />

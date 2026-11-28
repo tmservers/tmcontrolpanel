@@ -127,7 +127,7 @@ function GetStartedCards({
   onServerAdded: () => void;
 }) {
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div data-tour="get-started" className="grid gap-4 sm:grid-cols-2">
       <Card className="gap-6 py-6">
         <CardHeader>
           <CardTitle>Host a Trackmania server</CardTitle>
@@ -259,7 +259,7 @@ function ServersCard({
   );
 
   return (
-    <Card className="gap-6 py-6">
+    <Card data-tour="dashboard-servers" className="gap-6 py-6">
       <CardHeader>
         <CardTitle>Your servers</CardTitle>
         <CardDescription>Live connection status</CardDescription>
@@ -439,7 +439,7 @@ function AdminSection() {
   const { data, isLoading, isError, error } = useDashboardAdminStats();
 
   return (
-    <div className="flex flex-col gap-4">
+    <div data-tour="admin-section" className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <h2 className="text-xl font-semibold">Panel overview</h2>
         <p className="text-sm text-muted-foreground">

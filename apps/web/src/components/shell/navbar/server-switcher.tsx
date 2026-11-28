@@ -89,7 +89,12 @@ export function ServerSwitcher() {
     return (
       <SidebarMenu>
         <SidebarMenuItem>
-          <SidebarMenuButton size="lg" className="select-none" asChild>
+          <SidebarMenuButton
+            size="lg"
+            className="select-none"
+            asChild
+            data-tour="server-switcher"
+          >
             <Link href={routes.admin.servers}>
               <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
                 <IconPlus className="size-4" />
@@ -119,6 +124,7 @@ export function ServerSwitcher() {
       <SidebarMenuItem>
         <SidebarMenuButton
           size="lg"
+          data-tour="server-switcher"
           onClick={toggle}
           aria-expanded={open}
           data-state={open ? "open" : "closed"}

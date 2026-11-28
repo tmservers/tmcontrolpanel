@@ -1,5 +1,6 @@
 import { AppSidebar } from "@/components/shell/app-sidebar";
 import { SiteHeader } from "@/components/shell/site-header";
+import { TourProvider } from "@/components/tour/tour-provider";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
 import { auth } from "@/lib/auth";
 import { NotificationProvider } from "@/providers/notification-provider";
@@ -35,11 +36,13 @@ export default async function TMControlPanelLayout({
             } as React.CSSProperties
           }
         >
-          <AppSidebar variant="inset" />
-          <SidebarInset>
-            <SiteHeader />
-            <div className="h-full">{children}</div>
-          </SidebarInset>
+          <TourProvider>
+            <AppSidebar variant="inset" />
+            <SidebarInset>
+              <SiteHeader />
+              <div className="h-full">{children}</div>
+            </SidebarInset>
+          </TourProvider>
         </SidebarProvider>
       </NotificationProvider>
     </ServersProvider>

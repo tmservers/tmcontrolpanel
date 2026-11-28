@@ -14,6 +14,7 @@ export interface NavItem {
   items?: NavItem[];
   isActive?: boolean;
   auth?: boolean;
+  tour?: string;
 }
 
 export interface NavGroup {

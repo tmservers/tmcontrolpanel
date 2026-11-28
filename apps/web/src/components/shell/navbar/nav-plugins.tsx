@@ -11,7 +11,10 @@ import Link from "next/link";
 
 export default function NavPlugins() {
   return (
-    <SidebarGroup className="group-data-[collapsible=icon]:hidden select-none">
+    <SidebarGroup
+      data-tour="nav-plugins"
+      className="group-data-[collapsible=icon]:hidden select-none"
+    >
       <SidebarGroupContent>
         <SidebarMenu>
           <SidebarMenuItem>

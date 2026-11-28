@@ -300,7 +300,8 @@ export class WebhookDispatcher implements PanelEventEmitter {
         headers[SIGNATURE_HEADER] = signWebhook(target.secret, timestamp, body);
     }
 
-    const started = this.deps.clock.now();
+    // Monotonic, so a wall-clock jump can't produce a negative duration
+    const started = performance.now();
     try {
       const response = await this.deps.sender.send({
         url: target.url,
@@ -308,7 +309,7 @@ export class WebhookDispatcher implements PanelEventEmitter {
         body,
         timeoutMs: REQUEST_TIMEOUT_MS,
       });
-      return classify(response, this.deps.clock.now() - started);
+      return classify(response, elapsedSince(started));
     } catch (error) {
       const message = errorMessage(error);
       return {
@@ -317,11 +318,14 @@ export class WebhookDispatcher implements PanelEventEmitter {
         // A blocked address won't unblock itself; retrying only adds noise
         retry: !isBlocked(error),
         error: message.slice(0, 1000),
-        durationMs: this.deps.clock.now() - started,
+        durationMs: elapsedSince(started),
       };
     }
   }
 }
+
+const elapsedSince = (started: number) =>
+  Math.round(performance.now() - started);
 
 function isBlocked(error: unknown): boolean {
   const code = (error as { code?: unknown } | null)?.code;

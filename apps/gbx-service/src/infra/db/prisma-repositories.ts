@@ -25,6 +25,9 @@ import type {
   PluginYank,
   RecordInput,
   RecordRepository,
+  ScheduledTaskRecord,
+  ScheduledTaskRepository,
+  ScheduledTaskRunRecord,
   ServerPluginRecord,
   ServerRecord,
   ServerRepository,
@@ -690,5 +693,78 @@ export class PrismaFirstPartyRepository implements FirstPartyRepository {
 
       return result;
     });
+  }
+}
+
+export class PrismaScheduledTaskRepository implements ScheduledTaskRepository {
+  constructor(private readonly db: DbClient) {}
+
+  async listEnabled(serverId: string): Promise<ScheduledTaskRecord[]> {
+    return this.db.scheduledTasks.findMany({
+      where: { serverId, enabled: true, deletedAt: null },
+      select: {
+        id: true,
+        serverId: true,
+        name: true,
+        type: true,
+        params: true,
+        cron: true,
+        intervalMinutes: true,
+        timezone: true,
+        nextRunAt: true,
+      },
+    });
+  }
+
+  async claim(
+    taskId: string,
+    expected: Date | null,
+    next: Date | null,
+  ): Promise<boolean> {
+    const { count } = await this.db.scheduledTasks.updateMany({
+      where: {
+        id: taskId,
+        nextRunAt: expected,
+        enabled: true,
+        deletedAt: null,
+      },
+      data: { nextRunAt: next },
+    });
+    return count === 1;
+  }
+
+  async recordRun(run: ScheduledTaskRunRecord): Promise<void> {
+    await this.db.$transaction([
+      this.db.scheduledTasks.updateMany({
+        where: { id: run.taskId },
+        data: {
+          lastRunAt: run.startedAt,
+          lastStatus: run.status,
+          lastError: run.error,
+          lastDurationMs: run.durationMs,
+        },
+      }),
+      // Same shape the panel writes, so runs show up in the server's audit log
+      this.db.auditLogs.create({
+        data: {
+          userId: null,
+          action: "server.scheduled-tasks.run",
+          targetType: "server",
+          targetId: run.serverId,
+          details: {
+            taskId: run.taskId,
+            name: run.name,
+            type: run.type,
+            status: run.status,
+            scheduledFor: run.scheduledFor.toISOString(),
+            durationMs: run.durationMs,
+            ...(run.details && {
+              result: run.details as Prisma.InputJsonObject,
+            }),
+          },
+          error: run.error,
+        },
+      }),
+    ]);
   }
 }

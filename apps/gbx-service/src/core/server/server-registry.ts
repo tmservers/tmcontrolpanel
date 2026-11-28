@@ -114,6 +114,9 @@ export class ServerRegistry {
       case "server.plugins.updated":
         await this.runtimes.get(serverId)?.refreshPlugins();
         return;
+      case "server.tasks.updated":
+        await this.runtimes.get(serverId)?.refreshTasks();
+        return;
     }
   }
 

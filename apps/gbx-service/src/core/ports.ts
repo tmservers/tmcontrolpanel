@@ -5,6 +5,7 @@ import type {
   NotificationDto,
   PlayerInfo,
   PluginManifest,
+  ScheduledTaskStatus,
   ThemeData,
 } from "@tmcontrolpanel/shared";
 
@@ -323,3 +324,41 @@ export const systemClock: Clock = {
   clearTimeout: (handle) => clearTimeout(handle as NodeJS.Timeout),
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 };
+
+export interface ScheduledTaskRecord {
+  id: string;
+  serverId: string;
+  name: string;
+  type: string;
+  params: unknown;
+  cron: string | null;
+  intervalMinutes: number | null;
+  timezone: string;
+  nextRunAt: Date | null;
+}
+
+export interface ScheduledTaskRunRecord {
+  taskId: string;
+  serverId: string;
+  name: string;
+  type: string;
+  status: ScheduledTaskStatus;
+  scheduledFor: Date;
+  startedAt: Date;
+  durationMs: number;
+  error: string | null;
+  details: Record<string, unknown> | null;
+}
+
+export interface ScheduledTaskRepository {
+  // Enabled, not deleted tasks of one server
+  listEnabled(serverId: string): Promise<ScheduledTaskRecord[]>;
+  // Moves nextRunAt from `expected` to `next`; false when another worker or an edit got there first
+  claim(
+    taskId: string,
+    expected: Date | null,
+    next: Date | null,
+  ): Promise<boolean>;
+  // Stores the last-run columns and writes the audit entry
+  recordRun(run: ScheduledTaskRunRecord): Promise<void>;
+}

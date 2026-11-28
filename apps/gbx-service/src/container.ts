@@ -25,6 +25,7 @@ import {
   PrismaPluginPackageRepository,
   PrismaPluginStorageRepository,
   PrismaRecordRepository,
+  PrismaScheduledTaskRepository,
   PrismaServerRepository,
 } from "./infra/db/prisma-repositories";
 import { waitForSchema } from "./infra/db/schema";
@@ -185,6 +186,7 @@ export async function createContainer(
         )
       : undefined,
     archive,
+    scheduledTasks: new PrismaScheduledTaskRepository(db),
   };
 
   const registry = new ServerRegistry({

@@ -1,4 +1,4 @@
-export type TourId = "admin";
+export type TourId = "welcome";
 
 export interface TourStep {
   id: string;
@@ -8,14 +8,21 @@ export interface TourStep {
   sidebar?: boolean;
   title: string;
   body: string | ((ctx: TourContext) => string);
+  // Extra condition on top of the anchor being on screen
+  when?: (ctx: TourContext) => boolean;
 }
 
 export interface TourContext {
   hasServers: boolean;
+  canAddServer: boolean;
+  canUseHetzner: boolean;
+  login: string;
 }
 
+const canCreate = (ctx: TourContext) => ctx.canAddServer || ctx.canUseHetzner;
+
 export const tours: Record<TourId, TourStep[]> = {
-  admin: [
+  welcome: [
     {
       id: "welcome",
       title: "Welcome to TMControlPanel",
@@ -32,7 +39,19 @@ export const tours: Record<TourId, TourStep[]> = {
       id: "get-started",
       target: "get-started",
       title: "Add your first server",
-      body: "Rent a Hetzner Cloud server with Quick setup, or connect a dedicated server you already run through its XML-RPC port.",
+      body: ({ canAddServer, canUseHetzner }) =>
+        canAddServer && canUseHetzner
+          ? "Rent a Hetzner Cloud server with Quick setup, or connect a dedicated server you already run through its XML-RPC port."
+          : canUseHetzner
+            ? "Rent a Hetzner Cloud server with Quick setup. It's running in the panel within about 5 minutes."
+            : "Connect a dedicated server you already run through its XML-RPC port.",
+    },
+    {
+      id: "no-access",
+      title: "No servers yet",
+      body: ({ login }) =>
+        `You don't have access to any servers yet. Ask a panel admin to add you, using your login: ${login}`,
+      when: (ctx) => !ctx.hasServers && !canCreate(ctx),
     },
     {
       id: "server-nav",
@@ -46,6 +65,7 @@ export const tours: Record<TourId, TourStep[]> = {
       target: "dashboard-servers",
       title: "Server overview",
       body: "Every server you can reach, with its online status. Click one to open it.",
+      when: (ctx) => ctx.hasServers,
     },
     {
       id: "plugins",
@@ -59,7 +79,7 @@ export const tours: Record<TourId, TourStep[]> = {
       target: "nav-admin-users",
       sidebar: true,
       title: "Users",
-      body: "Everyone who has signed in at least once. Make someone a panel admin, change their permissions or disable their account.",
+      body: "Everyone who has signed in at least once, with their permissions. Accounts can be disabled here too.",
     },
     {
       id: "groups",
@@ -106,10 +126,12 @@ export const tours: Record<TourId, TourStep[]> = {
     {
       id: "done",
       title: "You're all set",
-      body: ({ hasServers }) =>
-        hasServers
+      body: (ctx) =>
+        ctx.hasServers
           ? "Pick a server in the switcher to manage it. You can restart this guide from your account menu."
-          : "Next up: add your first server with Quick setup or Add server on the dashboard.",
+          : canCreate(ctx)
+            ? "Next up: add your first server from the dashboard."
+            : "Once an admin gives you access, your servers show up in the sidebar. You can restart this guide from your account menu.",
     },
   ],
 };
@@ -150,7 +172,10 @@ export function markTourDone(
 // Indices of the steps to show, decided once when the tour starts
 export function planSteps(
   steps: TourStep[],
+  ctx: TourContext,
   isAvailable: (step: TourStep) => boolean,
 ): number[] {
-  return steps.flatMap((step, i) => (isAvailable(step) ? [i] : []));
+  return steps.flatMap((step, i) =>
+    (step.when?.(ctx) ?? true) && isAvailable(step) ? [i] : [],
+  );
 }

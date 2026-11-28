@@ -118,12 +118,10 @@ export function SiteUser() {
                   Settings
                 </Link>
               </DropdownMenuItem>
-              {session?.user.admin && (
-                <DropdownMenuItem onSelect={() => startTour("admin")}>
-                  <IconHelpCircle />
-                  Show guide
-                </DropdownMenuItem>
-              )}
+              <DropdownMenuItem onSelect={() => startTour("welcome")}>
+                <IconHelpCircle />
+                Show guide
+              </DropdownMenuItem>
               <ThemeToggle />
             </DropdownMenuGroup>
             <DropdownMenuSeparator />

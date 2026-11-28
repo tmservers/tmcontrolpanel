@@ -9,9 +9,11 @@ import {
   tours,
   type TourId,
   type TourStep,
+  type TourContext as TourStepContext,
 } from "@/lib/tour";
+import { hasPermissionSync } from "@/lib/utils";
 import { useServers } from "@/providers/servers-provider";
-import { routes } from "@/routes";
+import { routePermissions, routes } from "@/routes";
 import { useSession } from "next-auth/react";
 import { usePathname } from "next/navigation";
 import {
@@ -19,6 +21,7 @@ import {
   useCallback,
   useContext,
   useEffect,
+  useMemo,
   useRef,
   useState,
 } from "react";
@@ -60,6 +63,25 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
   const autostarted = useRef(false);
   const userId = session?.user.id;
 
+  const ctx = useMemo<TourStepContext>(
+    () => ({
+      hasServers: servers.length > 0,
+      canAddServer: hasPermissionSync(
+        session,
+        routePermissions.admin.servers.create,
+      ),
+      canUseHetzner: hasPermissionSync(
+        session,
+        routePermissions.admin.hetzner.create,
+      ),
+      login: session?.user.login ?? "",
+    }),
+    [servers.length, session],
+  );
+  // start() plans after a delay; read the context as it is by then
+  const ctxRef = useRef(ctx);
+  ctxRef.current = ctx;
+
   const step = tourId && pos >= 0 ? tours[tourId][plan[pos]] : undefined;
 
   const start = useCallback(
@@ -77,7 +99,7 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
         delay = SIDEBAR_SETTLE_MS;
       }
       setTimeout(() => {
-        setPlan(planSteps(tours[id], isAvailable));
+        setPlan(planSteps(tours[id], ctxRef.current, isAvailable));
         setPos(0);
       }, delay);
     },
@@ -106,13 +128,13 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
     if (step?.target && isMobile) setOpenMobile(!!step.sidebar);
   }, [step, isMobile, setOpenMobile]);
 
-  // First visit of a panel admin: start on the dashboard once servers are known
+  // First visit: start on the dashboard once servers are known
   useEffect(() => {
-    if (autostarted.current || !userId || !session?.user.admin) return;
+    if (autostarted.current || !userId) return;
     if (serversLoading || pathname !== routes.dashboard) return;
     autostarted.current = true;
-    if (!isTourDone(localStorage, "admin", userId)) start("admin");
-  }, [userId, session?.user.admin, serversLoading, pathname, start]);
+    if (!isTourDone(localStorage, "welcome", userId)) start("welcome");
+  }, [userId, serversLoading, pathname, start]);
 
   return (
     <TourContext.Provider value={{ start }}>
@@ -120,7 +142,7 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
       {step && (
         <TourOverlay
           step={step}
-          body={stepBody(step, { hasServers: servers.length > 0 })}
+          body={stepBody(step, ctx)}
           position={pos + 1}
           total={plan.length}
           onNext={next}

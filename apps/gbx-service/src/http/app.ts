@@ -1,5 +1,8 @@
 import websocket from "@fastify/websocket";
-import type { MetricsOverview } from "@tmcontrolpanel/shared";
+import type {
+  MetricsOverview,
+  WebhookTestResult,
+} from "@tmcontrolpanel/shared";
 import Fastify, {
   LogController,
   type FastifyBaseLogger,
@@ -21,6 +24,12 @@ export interface AppOptions {
   allowedOrigins?: string[];
   heartbeatMs?: number;
   wsMaxLifetimeMs?: number;
+  webhooks?: {
+    test(
+      webhookId: string,
+      server?: { id: string; name: string | null },
+    ): Promise<WebhookTestResult>;
+  };
   // Serves GET /metrics behind this token; left out, the route doesn't exist
   metrics?: { token: string; collect: CollectMetrics };
   // Backs GET /internal/metrics for the panel
@@ -80,6 +89,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   await app.register(internalRoutes, {
     gateway: options.gateway,
     serviceToken: options.serviceToken,
+    webhooks: options.webhooks,
     metricsOverview: options.metricsOverview,
   });
   await app.register(wsRoutes, {

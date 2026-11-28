@@ -8,6 +8,7 @@ import type * as Roles from "@/services/database/roles";
 import type * as ServerPlugins from "@/services/database/server-plugins";
 import type * as Servers from "@/services/database/servers";
 import type * as Users from "@/services/database/users";
+import type * as Webhooks from "@/services/database/webhooks";
 import { apiGet } from "./http";
 
 // The database returns Date objects, so every call turns the timestamps back into Dates
@@ -99,3 +100,28 @@ export const getGroupApiKeys = (
     ...dates,
     signal,
   });
+
+export const getServerWebhooks = (
+  serverId: string,
+  signal?: AbortSignal,
+): ReturnType<typeof Webhooks.getServerWebhooks> =>
+  apiGet(`${server(serverId)}/webhooks`, undefined, { ...dates, signal });
+
+export const getGroupWebhooks = (
+  groupId: string,
+  signal?: AbortSignal,
+): ReturnType<typeof Webhooks.getGroupWebhooks> =>
+  apiGet(`/api/groups/${encodeURIComponent(groupId)}/webhooks`, undefined, {
+    ...dates,
+    signal,
+  });
+
+export const getWebhookDeliveries = (
+  webhookId: string,
+  signal?: AbortSignal,
+): ReturnType<typeof Webhooks.getWebhookDeliveries> =>
+  apiGet(
+    `/api/webhooks/${encodeURIComponent(webhookId)}/deliveries`,
+    undefined,
+    { ...dates, signal },
+  );

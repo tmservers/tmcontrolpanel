@@ -240,6 +240,7 @@ async function listen(
     serviceToken: config.GBX_SERVICE_TOKEN,
     tickets: base.tickets,
     allowedOrigins: config.WS_ALLOWED_ORIGINS,
+    webhooks: base.webhookTester,
     metrics: config.METRICS_TOKEN
       ? { token: config.METRICS_TOKEN, collect }
       : undefined,

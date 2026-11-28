@@ -35,6 +35,7 @@ import {
   IconSettings,
   IconStopwatch,
   IconUsers,
+  IconWebhook,
 } from "@tabler/icons-react";
 import { ServerInfo } from "@tmcontrolpanel/shared";
 import { Session } from "next-auth";
@@ -211,6 +212,19 @@ export function getServerGroup(
         auth: hasPermissionSync(
           session,
           routePermissions.servers.apiKeys,
+          server.id,
+        ),
+        needsConnection: false,
+      },
+      {
+        name: "Webhooks",
+        url: generatePath(routes.servers.webhooks, {
+          id: server.id,
+        }),
+        icon: IconWebhook,
+        auth: hasPermissionSync(
+          session,
+          routePermissions.servers.webhooks,
           server.id,
         ),
         needsConnection: false,

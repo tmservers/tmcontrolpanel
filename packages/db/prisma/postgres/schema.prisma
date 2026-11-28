@@ -60,6 +60,7 @@ model Users {
   codriverRules       CodriverAccessRules[]
   codriverRequests    CodriverRequests[]
   apiKeys             ApiKeys[]
+  webhooks            Webhooks[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -108,6 +109,7 @@ model Groups {
   groupServers GroupServers[]
   groupMembers GroupMember[]
   apiKeys      ApiKeys[]
+  webhooks     Webhooks[]
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -205,6 +207,8 @@ model Servers {
   codriverSettings CodriverSettings?
   codriverRequests CodriverRequests[]
   apiKeys          ApiKeys[]
+  webhooks         Webhooks[]
+  webhookDeliveries WebhookDeliveries[]
   uiModules        ServerUiModules[]
 
   createdAt DateTime  @default(now())
@@ -610,4 +614,62 @@ model ApiKeys {
   @@index([groupId])
   @@index([createdById])
   @@map("api_keys")
+}
+
+// Outbound webhook of a server or a group (exactly one is set; the app enforces it)
+model Webhooks {
+  id          String    @id @default(uuid())
+  name        String
+  // "discord" (embed) or "generic" (signed JSON)
+  type        String    @db.VarChar(16)
+  url         String
+  // url and secret (HMAC key) are encrypted with SECRETS_KEY, like server credentials
+  secret      String?
+  events      String[]  @default([])
+  enabled     Boolean   @default(true)
+  serverId    String?
+  server      Servers?  @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  groupId     String?
+  group       Groups?   @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  createdById String?
+  createdBy   Users?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  deliveries WebhookDeliveries[]
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@index([serverId])
+  @@index([groupId])
+  @@index([deletedAt])
+  @@map("webhooks")
+}
+
+// One event sent to one webhook, with its retry state; doubles as the delivery log
+model WebhookDeliveries {
+  id             String    @id @default(uuid())
+  webhookId      String
+  webhook        Webhooks  @relation(fields: [webhookId], references: [id], onDelete: Cascade)
+  // Server the event came from; only the worker holding its lease sends it
+  serverId       String
+  server         Servers   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  eventId        String    @db.VarChar(64)
+  event          String    @db.VarChar(64)
+  payload        Json
+  // pending, sending, success or failed
+  status         String    @db.VarChar(16)
+  attempts       Int       @default(0)
+  nextAttemptAt  DateTime?
+  responseStatus Int?
+  error          String?   @db.VarChar(1000)
+  durationMs     Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([webhookId, createdAt])
+  @@index([status, nextAttemptAt])
+  @@index([serverId])
+  @@map("webhook_deliveries")
 }

@@ -2,6 +2,7 @@ import type {
   ChatConfig,
   PointsBody,
   UiModuleOverride,
+  WebhookEventType,
 } from "@tmcontrolpanel/shared";
 import { AppError, errorMessage } from "../errors";
 import { isPassthroughAllowed } from "../gbx/allowlist";
@@ -73,6 +74,13 @@ export const runtimeOps = {
   ) => ({
     handled: await r.runPluginCommand(a.pluginId, a.command, a.args, a.login),
   }),
+  emitEvent: async (
+    r: ServerRuntime,
+    a: { type: WebhookEventType; data: Record<string, unknown> },
+  ) => {
+    r.emitPanelEvent(a.type, a.data);
+    return null;
+  },
   disablePlugin: async (
     r: ServerRuntime,
     a: { pluginId: string; name: string; reason: string },

@@ -98,6 +98,8 @@ const envSchema = z
       .default("")
       .transform((dir) => dir.trim() || join(tmpdir(), "tmcp-events")),
     EVENT_ARCHIVE_SPOOL_MB: z.coerce.number().int().positive().default(1024),
+    // Hosts webhooks may reach even when they resolve to a private address; "*" allows all
+    WEBHOOK_ALLOWED_PRIVATE_HOSTS: csv,
     EVENT_ARCHIVE_SKIP_REPLIES: z
       .enum(["", "true", "false"])
       .default("")

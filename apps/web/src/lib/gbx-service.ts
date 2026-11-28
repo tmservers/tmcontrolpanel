@@ -11,6 +11,7 @@ import {
   type GbxCallBody,
   type MapsChangeResult,
   type MetricsOverview,
+  type PanelEventBody,
   type PluginCommandBody,
   type PluginEventBody,
   type PointsBody,
@@ -19,6 +20,8 @@ import {
   type UiModuleOverride,
   type UiModulesApplyResult,
   type UiModulesState,
+  type WebhookTestBody,
+  type WebhookTestResult,
 } from "@tmcontrolpanel/shared";
 import "server-only";
 import config from "./config";
@@ -127,6 +130,20 @@ export const gbxService = {
     request<null>("POST", internalPaths.reloadPlugins(serverId), undefined, {
       timeoutMs: LONG_TIMEOUT_MS,
     }),
+
+  // Publishes a panel event (webhooks) through the server's owning worker
+  emitEvent: (serverId: string, event: PanelEventBody) =>
+    request<null>(
+      "POST",
+      `/internal/servers/${encodeURIComponent(serverId)}/events`,
+      event,
+    ),
+  testWebhook: (webhookId: string, server?: WebhookTestBody["server"]) =>
+    request<WebhookTestResult>(
+      "POST",
+      `/internal/webhooks/${encodeURIComponent(webhookId)}/test`,
+      { server } satisfies WebhookTestBody,
+    ),
 
   // Delivered to the server's plugins as "<source>:<name>"
   emitPluginEvent: (serverId: string, event: PluginEventBody) =>

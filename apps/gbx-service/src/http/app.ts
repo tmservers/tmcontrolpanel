@@ -7,6 +7,7 @@ import Fastify, {
 import type { ServerGateway } from "../core/cluster/gateway";
 import type { Logger } from "../core/logger";
 import { errorHandler } from "./errors";
+import { instrumentHttp, metricsRoute, type CollectMetrics } from "./metrics";
 import { internalRoutes } from "./routes/internal";
 import type { TicketVerifier } from "./ws/ticket-verifier";
 import { wsRoutes } from "./ws/ws-routes";
@@ -19,6 +20,8 @@ export interface AppOptions {
   allowedOrigins?: string[];
   heartbeatMs?: number;
   wsMaxLifetimeMs?: number;
+  // Serves GET /metrics behind this token; left out, the route doesn't exist
+  metrics?: { token: string; collect: CollectMetrics };
 }
 
 // Builds the HTTP/WS app without listening, so tests can inject requests or bind port 0
@@ -43,6 +46,7 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
   );
 
   app.setErrorHandler(errorHandler);
+  instrumentHttp(app);
   app.setNotFoundHandler((request, reply) =>
     reply.status(404).send({
       error: { code: "NotFound", message: `Route ${request.url} not found` },
@@ -66,6 +70,9 @@ export async function buildApp(options: AppOptions): Promise<FastifyInstance> {
       .status(ok ? 200 : 503)
       .send({ status: ok ? "ok" : "unavailable" });
   });
+
+  if (options.metrics?.token)
+    metricsRoute(app, options.metrics.token, options.metrics.collect);
 
   await app.register(internalRoutes, {
     gateway: options.gateway,

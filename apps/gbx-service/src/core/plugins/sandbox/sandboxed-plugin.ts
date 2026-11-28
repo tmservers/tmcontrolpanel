@@ -13,6 +13,7 @@ import {
   type PluginConfig,
 } from "@tmcontrolpanel/shared";
 import type { PluginPackage } from "@tmcontrolpanel/shared/plugin-package";
+import { metrics } from "../../metrics";
 import type {
   Clock,
   InstalledPackageRef,
@@ -56,6 +57,16 @@ export interface SandboxDependencies {
   clock: Clock;
   limits?: SandboxLimits;
 }
+
+const pluginErrors = metrics.counter(
+  "tmcp_plugin_errors_total",
+  "Sandboxed plugin errors, by plugin and kind (error, timeout, fault)",
+);
+const sandboxDuration = metrics.histogram(
+  "tmcp_plugin_sandbox_duration_seconds",
+  "Time spent executing sandboxed plugin code per entry, by plugin",
+  [0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1],
+);
 
 class HostError extends Error {
   constructor(name: string, message: string) {
@@ -299,6 +310,7 @@ export class SandboxedPlugin implements PluginInstance {
   private fault(reason: string): void {
     if (this.faulted) return;
     this.faulted = true;
+    this.countError("fault");
     this.ctx.log.warn({ reason }, "Turning off sandboxed plugin");
     this.teardown();
     // Not awaited: turning it off unloads it, which waits for the current load to finish
@@ -312,6 +324,7 @@ export class SandboxedPlugin implements PluginInstance {
   private handleFailure(error: unknown, where: string): void {
     // The VM survives an interrupt, so a slow entry only warns; the CPU budget stops runaway plugins
     if (error instanceof SandboxFault && error.kind === "timeout") {
+      this.countError("timeout");
       const reason = `${error.message} (${where})`;
       this.ctx.log.warn({ reason }, "Sandboxed plugin entry timed out");
       void this.ctx
@@ -322,6 +335,7 @@ export class SandboxedPlugin implements PluginInstance {
     } else if (error instanceof SandboxFault) {
       this.fault(`${error.message} (${where})`);
     } else {
+      this.countError("error");
       this.ctx.log.error(
         { err: describeError(error), where },
         "Sandbox call failed",
@@ -329,7 +343,12 @@ export class SandboxedPlugin implements PluginInstance {
     }
   }
 
+  private countError(kind: "error" | "timeout" | "fault"): void {
+    pluginErrors.inc({ plugin: this.pkg.manifest.slug, kind });
+  }
+
   private countCpu(ms: number): void {
+    sandboxDuration.observe(ms / 1000, { plugin: this.pkg.manifest.slug });
     if (this.cpu.add(ms) > this.limits.cpuPerMinuteMs) this.overCpu = true;
   }
 
@@ -515,6 +534,7 @@ export class SandboxedPlugin implements PluginInstance {
     },
 
     error: (where: unknown, error: unknown) => {
+      this.countError("error");
       const count = this.errors.add();
       if (count <= 20)
         this.ctx.log.warn({ where, err: error }, "Plugin code threw");

@@ -117,6 +117,8 @@ export class SpoolEventArchive implements EventArchive {
   private closed = false;
   private flushing: Promise<void> | null = null;
   private shipping: Promise<void> | null = null;
+  // Spool directory size at the last ship; the directory is shared by the workers of a node
+  private spoolBytes = 0;
   private stats = {
     events: 0,
     dropped: 0,
@@ -178,6 +180,15 @@ export class SpoolEventArchive implements EventArchive {
     await Promise.race([ship(), timeout]);
     clearTimeout(timer);
     this.logStats();
+  }
+
+  metricsSnapshot() {
+    return {
+      spoolBytes: this.spoolBytes,
+      events: this.stats.events,
+      dropped: this.stats.dropped,
+      uploaded: this.stats.uploaded,
+    };
   }
 
   flush(seal = false): Promise<void> {
@@ -317,6 +328,7 @@ export class SpoolEventArchive implements EventArchive {
         await unlink(join(dir, name)).catch(() => undefined);
       }
     }
+    this.spoolBytes = total;
     this.setFull(total);
 
     // Oldest first. Once a put fails, the rest is only compressed, to keep the spool small.

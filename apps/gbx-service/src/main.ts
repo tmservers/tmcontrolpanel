@@ -14,9 +14,16 @@ import { clusterKeys, type ControlMessage } from "./core/cluster/protocol";
 import { runExclusive, SingletonJob } from "./core/cluster/singleton";
 import { WorkerSupervisor } from "./core/cluster/supervisor";
 import { AppError } from "./core/errors";
+import {
+  mergeFamilies,
+  metrics,
+  registerProcessMetrics,
+  type MetricFamily,
+} from "./core/metrics";
 import type { MarketplaceWatcher } from "./core/plugins/marketplace-watcher";
 import { systemClock } from "./core/ports";
 import { buildApp } from "./http/app";
+import { listenMetrics, type CollectMetrics } from "./http/metrics";
 import { subscribeToLifecycleEvents } from "./infra/redis/lifecycle-subscriber";
 
 // Flags withdrawn plugin versions before servers load their plugins, without holding up startup
@@ -60,11 +67,14 @@ async function startSingleProcess(config: Config) {
   await container.installFirstPartyPlugins();
   await checkMarketplace(marketplace, container);
   await registry.startAll();
-  const app = await listen(config, container, gateway);
+  const collect = async () => metrics.collect();
+  const app = await listen(config, container, gateway, collect);
+  const stopMetrics = await serveMetrics(config, collect);
   marketplace?.start(false);
 
   return async () => {
     marketplace?.stop();
+    await stopMetrics();
     await app.close();
     await unsubscribe().catch(() => undefined);
     await container.close();
@@ -134,7 +144,9 @@ async function startFront(config: Config) {
     }
   });
 
-  const app = await listen(config, base, gateway);
+  const collect = frontMetrics(supervisor);
+  const app = await listen(config, base, gateway, collect);
+  const stopMetrics = await serveMetrics(config, collect);
   const marketplaceJob = marketplace
     ? new SingletonJob(
         cluster,
@@ -154,6 +166,7 @@ async function startFront(config: Config) {
   );
 
   return async () => {
+    await stopMetrics();
     await app.close();
     await marketplaceJob?.stop();
     await stopControl().catch(() => undefined);
@@ -163,13 +176,54 @@ async function startFront(config: Config) {
   };
 }
 
-async function listen(config: Config, base: Base, gateway: ServerGateway) {
+// The front's own metrics plus a snapshot from each local worker, collected over IPC
+function frontMetrics(supervisor: WorkerSupervisor): CollectMetrics {
+  const up = metrics.gauge(
+    "tmcp_metrics_worker_up",
+    "Whether a local worker answered the last metrics scrape, by worker slot",
+  );
+  metrics.gauge(
+    "tmcp_cluster_workers_live",
+    "Worker processes running on this node",
+    () => supervisor.liveCount(),
+  );
+  return async () => {
+    const workers = await supervisor.collectMetrics();
+    const snapshots: MetricFamily[][] = [];
+    for (const { slot, families } of workers) {
+      up.set(families ? 1 : 0, { worker: String(slot) });
+      if (families) snapshots.push(families);
+    }
+    return mergeFamilies([metrics.collect(), ...snapshots]);
+  };
+}
+
+// Optional metrics-only listener without auth, for an internal interface
+async function serveMetrics(config: Config, collect: CollectMetrics) {
+  if (!config.METRICS_PORT) return async () => undefined;
+  const server = await listenMetrics(
+    config.METRICS_HOST,
+    config.METRICS_PORT,
+    collect,
+  );
+  return () => new Promise<void>((resolve) => server.close(() => resolve()));
+}
+
+async function listen(
+  config: Config,
+  base: Base,
+  gateway: ServerGateway,
+  collect: CollectMetrics,
+) {
   const app = await buildApp({
     gateway,
     log: base.log,
     serviceToken: config.GBX_SERVICE_TOKEN,
     tickets: base.tickets,
     allowedOrigins: config.WS_ALLOWED_ORIGINS,
+    metrics: config.METRICS_TOKEN
+      ? { token: config.METRICS_TOKEN, collect }
+      : undefined,
   });
   await app.listen({ host: config.HOST, port: config.PORT });
   return app;
@@ -193,6 +247,11 @@ async function main() {
 
   // Process-level messages go through pino too, so they land in the same JSON log stream
   const log = pino({ level: config.LOG_LEVEL }).child({ process: "main" });
+  registerProcessMetrics();
+  metrics.setDefaultLabels({
+    node: config.GBX_NODE_ID,
+    worker: config.GBX_WORKERS === 0 ? "main" : "front",
+  });
   process.on("unhandledRejection", (reason) => {
     log.error({ err: reason }, "Unhandled promise rejection");
     Sentry.captureException(reason);

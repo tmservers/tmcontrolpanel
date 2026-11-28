@@ -1,9 +1,6 @@
 import {
-  isTourDone,
-  markTourDone,
   planSteps,
   stepBody,
-  tourStorageKey,
   tours,
   type TourContext,
   type TourStep,
@@ -74,50 +71,6 @@ describe("welcome tour context", () => {
     expect(
       stepBody(step("get-started"), context({ canUseHetzner: false })),
     ).not.toContain("Quick setup");
-  });
-});
-
-describe("tour completion storage", () => {
-  it("stores completion per user and tour", () => {
-    const values = new Map<string, string>();
-    const storage = {
-      getItem: (key: string) => values.get(key) ?? null,
-      setItem: (key: string, value: string) => {
-        values.set(key, value);
-      },
-    };
-    expect(isTourDone(storage, "welcome", "u1")).toBe(false);
-    markTourDone(storage, "welcome", "u1");
-    expect(isTourDone(storage, "welcome", "u1")).toBe(true);
-    expect(tourStorageKey("welcome", "u1")).not.toBe(
-      tourStorageKey("welcome", "u2"),
-    );
-    expect(isTourDone(storage, "welcome", "u2")).toBe(false);
-  });
-
-  it("treats storage errors as completed and ignores write errors", () => {
-    expect(
-      isTourDone(
-        {
-          getItem: () => {
-            throw new Error("blocked");
-          },
-        },
-        "welcome",
-        "u1",
-      ),
-    ).toBe(true);
-    expect(() =>
-      markTourDone(
-        {
-          setItem: () => {
-            throw new Error("blocked");
-          },
-        },
-        "welcome",
-        "u1",
-      ),
-    ).not.toThrow();
   });
 });
 

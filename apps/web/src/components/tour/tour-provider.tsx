@@ -1,9 +1,8 @@
 "use client";
 
+import { completeGuide } from "@/actions/database/guide";
 import { useSidebar } from "@/components/ui/sidebar";
 import {
-  isTourDone,
-  markTourDone,
   planSteps,
   stepBody,
   tours,
@@ -25,6 +24,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { toast } from "sonner";
 import {
   findTourTarget,
   isTourTargetVisible,
@@ -61,7 +61,6 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
   const [plan, setPlan] = useState<number[]>([]);
   const [pos, setPos] = useState(-1);
   const autostarted = useRef(false);
-  const userId = session?.user.id;
 
   const ctx = useMemo<TourStepContext>(
     () => ({
@@ -107,12 +106,23 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
   );
 
   const close = useCallback(() => {
-    if (tourId && userId) markTourDone(localStorage, tourId, userId);
+    if (tourId && !session?.user.guideCompleted) {
+      // Saved on the account, so the guide doesn't return on other browsers
+      void completeGuide().then((res) => {
+        if (res.error) toast.error("Couldn't save that you finished the guide");
+      });
+    }
     setTourId(null);
     setPos(-1);
     if (isMobile) setOpenMobile(false);
     setPinned(false);
-  }, [tourId, userId, isMobile, setOpenMobile, setPinned]);
+  }, [
+    tourId,
+    session?.user.guideCompleted,
+    isMobile,
+    setOpenMobile,
+    setPinned,
+  ]);
 
   const next = useCallback(() => {
     if (pos + 1 >= plan.length) close();
@@ -130,11 +140,11 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
 
   // First visit: start on the dashboard once servers are known
   useEffect(() => {
-    if (autostarted.current || !userId) return;
+    if (autostarted.current || !session) return;
     if (serversLoading || pathname !== routes.dashboard) return;
     autostarted.current = true;
-    if (!isTourDone(localStorage, "welcome", userId)) start("welcome");
-  }, [userId, serversLoading, pathname, start]);
+    if (!session.user.guideCompleted) start("welcome");
+  }, [session, serversLoading, pathname, start]);
 
   return (
     <TourContext.Provider value={{ start }}>

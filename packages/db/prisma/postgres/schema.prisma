@@ -45,6 +45,8 @@ model Users {
   ubiUid        String?
   permissions   String[] @default([])
   authenticated Boolean  @default(false)
+  // Set once the user finishes or dismisses the first-visit guide
+  guideCompletedAt DateTime?
   deletedAt DateTime?
 
   notifications Notifications[]

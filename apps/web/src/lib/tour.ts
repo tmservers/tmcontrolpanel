@@ -140,35 +140,6 @@ export function stepBody(step: TourStep, ctx: TourContext): string {
   return typeof step.body === "function" ? step.body(ctx) : step.body;
 }
 
-export function tourStorageKey(tourId: TourId, userId: string): string {
-  return `tmcp:tour:${tourId}:${userId}`;
-}
-
-export function isTourDone(
-  storage: Pick<Storage, "getItem">,
-  tourId: TourId,
-  userId: string,
-): boolean {
-  try {
-    return storage.getItem(tourStorageKey(tourId, userId)) === "done";
-  } catch {
-    // Storage blocked: don't nag on every visit
-    return true;
-  }
-}
-
-export function markTourDone(
-  storage: Pick<Storage, "setItem">,
-  tourId: TourId,
-  userId: string,
-): void {
-  try {
-    storage.setItem(tourStorageKey(tourId, userId), "done");
-  } catch {
-    // Storage blocked or full; the tour just shows again next time
-  }
-}
-
 // Indices of the steps to show, decided once when the tour starts
 export function planSteps(
   steps: TourStep[],

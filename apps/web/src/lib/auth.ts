@@ -121,6 +121,7 @@ export const authOptions: NextAuthOptions = {
         adminGroups: token.adminGroups,
         projects: token.projects,
         servers: token.servers,
+        guideCompleted: token.guideCompleted,
       };
 
       return session;
@@ -195,6 +196,7 @@ export const authOptions: NextAuthOptions = {
       token.id = dbUser.id;
       token.admin = dbUser.admin;
       token.ubiId = dbUser.ubiUid || undefined;
+      token.guideCompleted = !!dbUser.guideCompletedAt;
       token.permissions = getList<string>(dbUser.permissions);
 
       token.groups = dbUser.groupMembers

@@ -1,15 +1,19 @@
 import { describe, expect, it, vi } from "vitest";
-import { runScheduledAction } from "../../src/core/server/scheduled-actions";
+import {
+  runScheduledAction,
+  type ScheduledActionTarget,
+} from "../../src/core/server/scheduled-actions";
 
 function target(connected = true) {
-  return {
-    gbx: { call: vi.fn(async () => true) },
+  const t = {
+    gbx: { call: vi.fn(async (..._args: unknown[]) => true as any) },
     commands: {
-      loadMatchSettings: vi.fn(async () => undefined),
-      sendChat: vi.fn(async () => undefined),
+      loadMatchSettings: vi.fn(async (_filename: string) => undefined),
+      sendChat: vi.fn(async (_message: string) => undefined),
     },
     connected: () => connected,
   };
+  return t satisfies ScheduledActionTarget;
 }
 
 const at = new Date("2026-11-28T04:05:00Z");

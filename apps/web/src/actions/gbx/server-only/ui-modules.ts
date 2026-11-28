@@ -65,7 +65,7 @@ export async function saveUiModulesAs(
     () => [
       actor.userId,
       serverId,
-      "server.game.uimodules.edit",
+      "server.plugins.hud.edit",
       { script, modules } as unknown as Prisma.InputJsonValue,
     ],
   );
@@ -89,12 +89,7 @@ export async function resetUiModulesAs(
     ids.length === 0 ? [] : saved.filter((o) => !ids.includes(o.id));
   await withAudit(
     (tx) => storeLayout(tx, serverId, script, remaining),
-    () => [
-      actor.userId,
-      serverId,
-      "server.game.uimodules.reset",
-      { script, ids },
-    ],
+    () => [actor.userId, serverId, "server.plugins.hud.reset", { script, ids }],
   );
 
   return tryApply(serverId, () =>

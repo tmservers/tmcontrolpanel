@@ -1,8 +1,12 @@
 import { internalPaths } from "@tmcontrolpanel/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { AppError } from "../../src/core/errors";
+import { buildApp } from "../../src/http/app";
+import { TicketVerifier } from "../../src/http/ws/ticket-verifier";
+import { FakeClock } from "../fakes/clock";
 import { serverRecord } from "../fakes/harness";
-import { createApp, SERVICE_TOKEN } from "./app-fixture";
+import { silentLogger } from "../fakes/logger";
+import { createApp, SERVICE_TOKEN, TICKET_SECRET } from "./app-fixture";
 
 let close: (() => Promise<void>) | null = null;
 afterEach(async () => {
@@ -616,5 +620,52 @@ describe("cluster routes in single mode", () => {
       expect(response.statusCode).toBe(400);
       expect(response.json().error.code).toBe("BadRequest");
     }
+  });
+});
+
+describe("metrics overview route", () => {
+  const overview = {
+    nodes: [{ nodeId: "node-a", collectedAt: 1, families: [] }],
+  };
+
+  async function metricsApp(metricsOverview?: () => Promise<typeof overview>) {
+    const { gateway } = await setup();
+    const app = await buildApp({
+      gateway,
+      log: silentLogger,
+      serviceToken: SERVICE_TOKEN,
+      tickets: new TicketVerifier(TICKET_SECRET, new FakeClock()),
+      metricsOverview,
+    });
+    const closeFixture = close!;
+    close = async () => {
+      await app.close();
+      await closeFixture();
+    };
+    return app;
+  }
+  const authorization = `Bearer ${SERVICE_TOKEN}`;
+  const url = "/internal/metrics";
+
+  it("returns the overview to the service token only", async () => {
+    const app = await metricsApp(async () => overview);
+    const ok = await app.inject({
+      method: "GET",
+      url,
+      headers: { authorization },
+    });
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json()).toEqual({ data: overview });
+    expect((await app.inject({ method: "GET", url })).statusCode).toBe(401);
+  });
+
+  it("does not exist without a metrics source", async () => {
+    const app = await metricsApp();
+    const res = await app.inject({
+      method: "GET",
+      url,
+      headers: { authorization },
+    });
+    expect(res.statusCode).toBe(404);
   });
 });

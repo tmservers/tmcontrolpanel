@@ -68,6 +68,18 @@ const envSchema = z
       .union([z.literal(""), z.string().url()])
       .default(DEFAULT_MARKETPLACE_INDEX_URL),
     MARKETPLACE_CHECK_MINUTES: z.coerce.number().int().min(0).default(30),
+    // Prometheus: bearer token for /metrics on PORT, and/or a separate unauthenticated listener
+    METRICS_TOKEN: z.string().default(""),
+    // Compose passes an empty string when unset
+    METRICS_PORT: z.preprocess(
+      (value) => (value === "" ? undefined : value),
+      z.coerce.number().int().positive().optional(),
+    ),
+    // Empty would make Node bind every interface, so it falls back to loopback
+    METRICS_HOST: z
+      .string()
+      .default("")
+      .transform((host) => host.trim() || "127.0.0.1"),
     SENTRY_DSN: z.string().optional(),
     SENTRY_ENVIRONMENT: z.string().optional(),
     TEMPLATES_DIR: z.string().optional(),
@@ -86,6 +98,8 @@ const envSchema = z
       .default("")
       .transform((dir) => dir.trim() || join(tmpdir(), "tmcp-events")),
     EVENT_ARCHIVE_SPOOL_MB: z.coerce.number().int().positive().default(1024),
+    // Hosts webhooks may reach even when they resolve to a private address; "*" allows all
+    WEBHOOK_ALLOWED_PRIVATE_HOSTS: csv,
     EVENT_ARCHIVE_SKIP_REPLIES: z
       .enum(["", "true", "false"])
       .default("")
@@ -102,6 +116,13 @@ const envSchema = z
           message: `${key} must be set when ${archive[0]} is set`,
         });
       }
+    }
+    if (env.METRICS_TOKEN && env.METRICS_TOKEN.length < MIN_SECRET_LENGTH) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["METRICS_TOKEN"],
+        message: `METRICS_TOKEN must be at least ${MIN_SECRET_LENGTH} characters when set`,
+      });
     }
     if (
       env.PANEL_INTERNAL_URL &&

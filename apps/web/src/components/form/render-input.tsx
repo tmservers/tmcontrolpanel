@@ -23,6 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui/select";
+import { Switch } from "../ui/switch";
 
 interface RenderInputProps<TControl extends FieldValues> {
   field: ControllerRenderProps<TControl>;
@@ -152,6 +153,20 @@ export default function RenderInput<TControl extends FieldValues>({
       return (
         <div className={cn("flex items-center gap-2", className)}>
           <Checkbox
+            id={name}
+            disabled={isDisabled || isLoading}
+            checked={field.value}
+            onCheckedChange={field.onChange}
+          />
+          <label htmlFor={name} className="text-sm">
+            {placeholder || label}
+          </label>
+        </div>
+      );
+    case "switch":
+      return (
+        <div className={cn("flex items-center gap-2", className)}>
+          <Switch
             id={name}
             disabled={isDisabled || isLoading}
             checked={field.value}

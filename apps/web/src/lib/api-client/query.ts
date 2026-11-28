@@ -24,6 +24,7 @@ export const queryKeys = {
   localMaps: (serverId: string) => ["servers", serverId, "local-maps"] as const,
   scripts: (serverId: string) => ["servers", serverId, "scripts"] as const,
   settings: (serverId: string) => ["servers", serverId, "settings"] as const,
+  uiModules: (serverId: string) => ["servers", serverId, "ui-modules"] as const,
   serverPlugin: (serverId: string) =>
     ["servers", serverId, "server-plugin"] as const,
   ecmApiKey: (serverId: string) =>
@@ -33,6 +34,11 @@ export const queryKeys = {
   groupApiKeys: (groupId: string) => ["groups", groupId, "api-keys"] as const,
   scheduledTasks: (serverId: string) =>
     ["servers", serverId, "scheduled-tasks"] as const,
+  serverWebhooks: (serverId: string) =>
+    ["servers", serverId, "webhooks"] as const,
+  groupWebhooks: (groupId: string) => ["groups", groupId, "webhooks"] as const,
+  webhookDeliveries: (webhookId: string) =>
+    ["webhooks", webhookId, "deliveries"] as const,
   codriverServer: (serverId: string) =>
     ["servers", serverId, "codriver"] as const,
   codriverChat: (serverId: string) =>
@@ -40,6 +46,7 @@ export const queryKeys = {
   codriverUsage: (serverId?: string) =>
     ["codriver", "usage", serverId ?? "panel"] as const,
   codriverPanel: ["codriver", "panel"] as const,
+  adminMetrics: ["admin", "metrics"] as const,
   codriverAccess: (serverId: string, login: string) =>
     ["codriver", "access", serverId, login] as const,
   map: (uid: string) => ["maps", uid] as const,

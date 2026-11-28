@@ -1,5 +1,11 @@
 import type { Logger } from "../logger";
+import { metrics } from "../metrics";
 import type { Clock } from "../ports";
+
+const connectionErrors = metrics.counter(
+  "tmcp_gbx_connection_errors_total",
+  "Failed attempts to connect to a dedicated server",
+);
 
 export type SupervisorState =
   | "idle"
@@ -100,6 +106,7 @@ export class ConnectionSupervisor {
       this._reconnectAt = null;
       return true;
     } catch (error) {
+      connectionErrors.inc();
       this.options.log.warn(
         {
           err: error,

@@ -47,7 +47,12 @@ export default async function Navbar() {
     routePermissions.admin.apiKeys.view,
   );
 
+  const canViewMetrics = await hasPermission(
+    routePermissions.admin.metrics.view,
+  );
+
   const canViewAdmin =
+    canViewMetrics ||
     canViewApiKeys ||
     canViewCodriver ||
     canViewUsers ||
@@ -77,6 +82,7 @@ export default async function Navbar() {
           canViewAuditLogs={canViewAuditLogs}
           canViewCodriver={canViewCodriver}
           canViewApiKeys={canViewApiKeys}
+          canViewMetrics={canViewMetrics}
         />
       )}
       <NavFooter />

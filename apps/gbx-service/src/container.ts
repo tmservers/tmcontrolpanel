@@ -1,17 +1,21 @@
-import { createPrismaClient } from "@tmcontrolpanel/db";
+import { createPrismaClient, type DbClient } from "@tmcontrolpanel/db";
 import pino from "pino";
 import type { Config } from "./config";
+import type { Logger } from "./core/logger";
 import { TemplateRenderer } from "./core/manialink/template-renderer";
+import { metrics } from "./core/metrics";
 import { installFirstPartyPlugins } from "./core/plugins/first-party";
 import { MarketplaceWatcher } from "./core/plugins/marketplace-watcher";
 import { PackageLoader } from "./core/plugins/sandbox/package-loader";
 import { systemClock } from "./core/ports";
+import { registerServerMetrics } from "./core/server/server-metrics";
 import { ServerRegistry } from "./core/server/server-registry";
 import {
   ServerRuntime,
   type RuntimeDependencies,
 } from "./core/server/server-runtime";
 import { controllerLabel } from "./core/version";
+import { WebhookDispatcher } from "./core/webhooks/webhook-dispatcher";
 import { TicketVerifier } from "./http/ws/ticket-verifier";
 import { R2ObjectStore } from "./infra/archive/r2-store";
 import { SpoolEventArchive } from "./infra/archive/spool-archive";
@@ -27,23 +31,42 @@ import {
   PrismaRecordRepository,
   PrismaScheduledTaskRepository,
   PrismaServerRepository,
+  PrismaUiModuleRepository,
 } from "./infra/db/prisma-repositories";
+import { PrismaWebhookRepository } from "./infra/db/prisma-webhook-repository";
 import { waitForSchema } from "./infra/db/schema";
 import { PrismaSystemCommandServices } from "./infra/db/system-command-services";
 import { loadFirstPartyPackages } from "./infra/first-party-packages";
 import { EvotmGbxSession } from "./infra/gbx/evotm-session";
 import { HttpCodriverClient } from "./infra/http/codriver-client";
 import { HttpsPluginClient } from "./infra/http/plugin-http-client";
+import { HttpWebhookSender } from "./infra/http/webhook-sender";
 import { HttpMarketplaceIndexSource } from "./infra/marketplace/index-source";
 import { NadeoClient } from "./infra/nadeo/nadeo-client";
 import { RedisCache } from "./infra/redis/cache";
 import { RedisClusterStore } from "./infra/redis/cluster-store";
+import { RedisConnectionStateStore } from "./infra/redis/connection-state-store";
 import { RedisJukeboxStore } from "./infra/redis/jukebox-store";
 import { RedisRateLimiter } from "./infra/redis/rate-limiter";
 import { createRedis } from "./infra/redis/redis";
 import { loadSandboxAssets } from "./infra/sandbox-assets";
 import { sentryErrorReporter } from "./infra/sentry-reporter";
 import { loadTemplateSources } from "./infra/templates";
+
+function createWebhooks(
+  config: Config,
+  db: DbClient,
+  log: Logger,
+  ownedServerIds: () => string[],
+) {
+  return new WebhookDispatcher({
+    repo: new PrismaWebhookRepository(db),
+    sender: new HttpWebhookSender(config.WEBHOOK_ALLOWED_PRIVATE_HOSTS),
+    clock: systemClock,
+    log: log.child({ module: "webhooks" }),
+    ownedServerIds,
+  });
+}
 
 // Connections every process needs: the front, each worker and the single-process mode
 export function createBase(config: Config, name = "service") {
@@ -57,6 +80,8 @@ export function createBase(config: Config, name = "service") {
     db,
     redis,
     subscriber,
+    // Test sends from the panel; they belong to no server, so any process may make them
+    webhookTester: createWebhooks(config, db, log, () => []),
     cluster: new RedisClusterStore(redis, subscriber),
     tickets: new TicketVerifier(config.WS_TICKET_SECRET, systemClock),
     waitForSchema: () => waitForSchema(db, log),
@@ -98,6 +123,30 @@ export function createMarketplace(
   });
 }
 
+function registerArchiveMetrics(archive: SpoolEventArchive) {
+  const stats = () => archive.metricsSnapshot();
+  metrics.gauge(
+    "tmcp_event_archive_spool_bytes",
+    "Event spool directory size in bytes, shared by the workers of a node",
+    () => stats().spoolBytes,
+  );
+  metrics.collectedCounter(
+    "tmcp_event_archive_events_total",
+    "Events written to the archive spool",
+    () => stats().events,
+  );
+  metrics.collectedCounter(
+    "tmcp_event_archive_dropped_events_total",
+    "Events dropped because the spool was full or unwritable",
+    () => stats().dropped,
+  );
+  metrics.collectedCounter(
+    "tmcp_event_archive_uploaded_bytes_total",
+    "Compressed bytes uploaded to the archive bucket",
+    () => stats().uploaded,
+  );
+}
+
 // Recording is optional, so a spool that cannot be used must not stop the game servers
 async function createArchive(config: Config, base: Base) {
   if (!config.EVENT_ARCHIVE_ENDPOINT) return undefined;
@@ -118,6 +167,7 @@ async function createArchive(config: Config, base: Base) {
   });
   try {
     await archive.start();
+    registerArchiveMetrics(archive);
     return archive;
   } catch (error) {
     log.error({ err: error }, "Event archive is off: the spool is unusable");
@@ -157,6 +207,10 @@ export async function createContainer(
   });
 
   const archive = await createArchive(config, base);
+  // Retries only the servers this process holds the lease of
+  const webhooks = createWebhooks(config, db, log, () =>
+    registry.list().map((runtime) => runtime.serverId),
+  );
 
   const runtimeDeps: RuntimeDependencies = {
     log,
@@ -187,6 +241,9 @@ export async function createContainer(
       : undefined,
     archive,
     scheduledTasks: new PrismaScheduledTaskRepository(db),
+    events: webhooks,
+    connectionStates: new RedisConnectionStateStore(redis),
+    uiModules: new PrismaUiModuleRepository(db),
   };
 
   const registry = new ServerRegistry({
@@ -195,13 +252,18 @@ export async function createContainer(
     log: log.child({ module: "registry" }),
     enabledServerIds: config.GBX_SERVICE_ENABLED_SERVERS,
   });
+  registerServerMetrics(registry);
+
+  webhooks.start();
 
   return {
     ...base,
     registry,
     servers,
+    webhooks,
     async close() {
       await registry.shutdown();
+      await webhooks.stop();
       await archive?.close();
       await base.close();
     },

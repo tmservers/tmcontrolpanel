@@ -18,6 +18,7 @@ export const routes = {
     codriver: "/server/:id/codriver",
     apiKeys: "/server/:id/api-keys",
     scheduledTasks: "/server/:id/scheduled-tasks",
+    webhooks: "/server/:id/webhooks",
   },
   admin: {
     users: "/admin/users",
@@ -29,6 +30,7 @@ export const routes = {
     auditLogs: "/admin/audit-logs",
     codriver: "/admin/codriver",
     apiKeys: "/admin/api-keys",
+    metrics: "/admin/metrics",
   },
   plugins: {
     index: "/plugins",
@@ -133,6 +135,7 @@ export const routePermissions = {
     ],
     apiKeys: ["servers:id:admin", "group:servers:id:admin"],
     scheduledTasks: ["servers:id:admin", "group:servers:id:admin"],
+    webhooks: ["servers:id:admin", "group:servers:id:admin"],
   },
   admin: {
     users: {
@@ -152,6 +155,7 @@ export const routePermissions = {
       delete: ["groups:delete", "groups:id:admin"],
       // Only the group's own admins; groups:edit alone does not hand out keys
       apiKeys: ["groups:id:admin"],
+      webhooks: ["groups:id:admin"],
     },
     servers: {
       view: [
@@ -202,6 +206,9 @@ export const routePermissions = {
     apiKeys: {
       view: ["api-keys:view", "api-keys:revoke"],
       revoke: ["api-keys:revoke"],
+    },
+    metrics: {
+      view: ["metrics:view"],
     },
     auditLogs: {
       view: [
@@ -386,6 +393,17 @@ export const breadCrumbs: {
     ],
   },
   {
+    path: routes.servers.webhooks,
+    breadCrumbs: [
+      {
+        label: "Server",
+      },
+      {
+        label: "Webhooks",
+      },
+    ],
+  },
+  {
     path: routes.admin.users,
     breadCrumbs: [
       {
@@ -463,6 +481,17 @@ export const breadCrumbs: {
       },
       {
         label: "Audit Logs",
+      },
+    ],
+  },
+  {
+    path: routes.admin.metrics,
+    breadCrumbs: [
+      {
+        label: "Admin",
+      },
+      {
+        label: "Metrics",
       },
     ],
   },

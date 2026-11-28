@@ -17,6 +17,7 @@ export const routes = {
     advanced: "/server/:id/advanced",
     codriver: "/server/:id/codriver",
     apiKeys: "/server/:id/api-keys",
+    webhooks: "/server/:id/webhooks",
   },
   admin: {
     users: "/admin/users",
@@ -131,6 +132,7 @@ export const routePermissions = {
       "group:servers:id:admin",
     ],
     apiKeys: ["servers:id:admin", "group:servers:id:admin"],
+    webhooks: ["servers:id:admin", "group:servers:id:admin"],
   },
   admin: {
     users: {
@@ -150,6 +152,7 @@ export const routePermissions = {
       delete: ["groups:delete", "groups:id:admin"],
       // Only the group's own admins; groups:edit alone does not hand out keys
       apiKeys: ["groups:id:admin"],
+      webhooks: ["groups:id:admin"],
     },
     servers: {
       view: [
@@ -369,6 +372,17 @@ export const breadCrumbs: {
       },
       {
         label: "API Keys",
+      },
+    ],
+  },
+  {
+    path: routes.servers.webhooks,
+    breadCrumbs: [
+      {
+        label: "Server",
+      },
+      {
+        label: "Webhooks",
       },
     ],
   },

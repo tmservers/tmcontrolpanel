@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/shell/page-header";
 import { PaginationTable } from "@/components/table/pagination-table";
 import { hasPermission } from "@/lib/auth";
 import { routePermissions, routes } from "@/routes";
@@ -12,6 +13,10 @@ export default async function AdminAuditLogsPage() {
 
   return (
     <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Audit Logs"
+        description="A record of who changed what in the panel and on your servers."
+      />
       <PaginationTable
         createColumns={createColumns}
         endpoint="/api/audit-logs"

@@ -77,7 +77,6 @@ export function ServerWebhooks({ serverId }: { serverId: string }) {
   return (
     <div className="flex flex-col gap-8">
       <div className="flex flex-col gap-2">
-        <h2 className="text-lg font-semibold">Webhooks</h2>
         <WebhookTable
           webhooks={query.data?.own ?? []}
           isLoading={query.isPending}

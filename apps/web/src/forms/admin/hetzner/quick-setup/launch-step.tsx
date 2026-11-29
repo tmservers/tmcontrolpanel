@@ -119,7 +119,7 @@ export default function LaunchStep({
                   id: projectId,
                 })}
                 onClick={onClose}
-                className="text-primary underline underline-offset-4"
+                className="text-primary-text underline underline-offset-4"
               >
                 Check the server in your Hetzner project
               </Link>

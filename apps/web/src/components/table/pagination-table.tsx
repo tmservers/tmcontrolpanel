@@ -132,7 +132,7 @@ export function PaginationTable<TData, TValue, TArgs, TActionArgs>({
       )}
 
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-xs/relaxed text-destructive">
           Failed to load results: {error.message}
         </p>
       )}

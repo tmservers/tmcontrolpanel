@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/shell/page-header";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import AdvancedActionsForm from "@/forms/server/advanced/advanced-actions-form";
@@ -24,6 +25,10 @@ export default async function ServerAdvancedPage({
 
   return (
     <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Advanced"
+        description="Server actions that need care, and a generator for mode script settings."
+      />
       <Tabs defaultValue="advanced-actions" className="w-full">
         <TabsList className="w-full">
           <TabsTrigger value="advanced-actions">Advanced Actions</TabsTrigger>

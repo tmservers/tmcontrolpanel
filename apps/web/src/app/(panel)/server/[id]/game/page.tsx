@@ -1,5 +1,6 @@
 import MapCarousel from "@/components/maps/map-carousel";
 import ServerUnavailable from "@/components/servers/server-unavailable";
+import { PageHeader } from "@/components/shell/page-header";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import MatchSettingsForm from "@/forms/server/game/match-settings-form";
@@ -88,6 +89,10 @@ export default async function ServerGamePage({
 
   return (
     <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Game"
+        description="The map rotation and the mode script settings of the running match."
+      />
       <Tabs defaultValue="map" className="w-full">
         <TabsList className="w-full">
           <TabsTrigger value="map">Map Rotation</TabsTrigger>

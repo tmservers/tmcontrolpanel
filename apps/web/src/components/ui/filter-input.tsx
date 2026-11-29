@@ -61,7 +61,7 @@ export const FilterInput = React.forwardRef<HTMLInputElement, FilterInputProps>(
               onFocus={() => setIsPopoverOpen(true)}
               type="text"
               placeholder={placeholder || "Search..."}
-              className={"w-full pr-10 text-sm"}
+              className="w-full pr-8"
               {...props}
             />
           </div>
@@ -77,7 +77,9 @@ export const FilterInput = React.forwardRef<HTMLInputElement, FilterInputProps>(
               .toLowerCase()
               .includes((isControlled ? value : rawInput).toLowerCase()),
           ).length === 0 ? (
-            <div className="p-2 text-sm px-2 py-1 ">No results found</div>
+            <div className="px-2 py-1.5 text-xs/relaxed text-muted-foreground">
+              No results found
+            </div>
           ) : (
             options
               .filter((r) =>

@@ -29,6 +29,7 @@ import {
   IconDownload,
   IconPlus,
   IconTrash,
+  IconUpload,
   IconX,
 } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
@@ -479,13 +480,20 @@ export function PluginConfigForm({
       );
     } else if (field.type === "boolean") {
       control = (
-        <div className="flex items-center gap-2">
+        <div className="flex items-start gap-2">
           <Checkbox
             id={inputId}
             checked={value === true}
             onCheckedChange={(checked) => update(checked === true)}
           />
-          <Label htmlFor={inputId}>{label}</Label>
+          <div className="flex flex-col gap-0.5">
+            <Label htmlFor={inputId}>{label}</Label>
+            {field.description && (
+              <p className="text-xs/relaxed text-muted-foreground">
+                {field.description}
+              </p>
+            )}
+          </div>
         </div>
       );
     } else if (field.type === "string" && field.widget === "user") {
@@ -705,8 +713,10 @@ export function PluginConfigForm({
               )}
             </Label>
           )}
-        {field.description && (
-          <p className="text-xs text-muted-foreground">{field.description}</p>
+        {field.description && field.type !== "boolean" && (
+          <p className="text-xs/relaxed text-muted-foreground">
+            {field.description}
+          </p>
         )}
         {rowAction && field.type !== "object" ? (
           <div className="flex items-start gap-2">
@@ -775,11 +785,7 @@ export function PluginConfigForm({
         ) : (
           renderObject(schema, values, [])
         )}
-        <div className="flex flex-wrap justify-between gap-2">
-          <Button type="button" variant="outline" onClick={onClose}>
-            <IconX />
-            Close
-          </Button>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
           <div className="flex flex-wrap gap-2">
             {onExport && (
               <Button
@@ -788,7 +794,7 @@ export function PluginConfigForm({
                 onClick={() => void onExport()}
               >
                 <IconDownload />
-                Export Config
+                Export
               </Button>
             )}
             <FileUploadButton
@@ -798,8 +804,14 @@ export function PluginConfigForm({
                 event.target.value = "";
               }}
             >
-              Import Config
+              <IconUpload />
+              Import
             </FileUploadButton>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="ghost" onClick={onClose}>
+              Close
+            </Button>
             <Button type="submit" disabled={saving}>
               <IconDeviceFloppy />
               Save

@@ -51,8 +51,8 @@ export default function ServerStep({
       ) : (
         <div role="status" className="flex flex-col gap-3">
           <span className="sr-only">Loading Hetzner options</span>
-          <Skeleton className="h-9 w-full" />
-          <Skeleton className="h-9 w-full" />
+          <Skeleton className="h-7 w-full" />
+          <Skeleton className="h-7 w-full" />
           <Skeleton className="h-12 w-full" />
         </div>
       )}

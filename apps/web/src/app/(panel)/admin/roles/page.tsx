@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/shell/page-header";
 import { PaginationTable } from "@/components/table/pagination-table";
 import { hasPermission } from "@/lib/auth";
 import { routePermissions, routes } from "@/routes";
@@ -15,6 +16,10 @@ export default async function AdminRolesPage() {
 
   return (
     <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Roles"
+        description="Permission sets you can give users on a server or group."
+      />
       <PaginationTable
         createColumns={createColumns}
         endpoint="/api/roles"

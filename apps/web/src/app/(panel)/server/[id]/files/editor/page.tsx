@@ -1,7 +1,7 @@
-import { getFile } from "@/services/filemanager";
 import FilesBreadcrumbs from "@/components/filemanager/breadcrumbs";
 import TextEditor from "@/components/filemanager/text-editor";
 import { arrayBufferToBase64, pathToBreadcrumbs } from "@/lib/utils";
+import { getFile } from "@/services/filemanager";
 import Image from "next/image";
 
 export default async function EditorPage({
@@ -30,7 +30,7 @@ export default async function EditorPage({
         <FilesBreadcrumbs
           crumbs={pathToBreadcrumbs(path).slice(1)}
           serverId={id}
-          className="h-9 flex items-center"
+          className="h-7 flex items-center"
         />
 
         <div className="flex items-center justify-center h-full pt-4">

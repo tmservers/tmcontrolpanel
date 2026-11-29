@@ -47,11 +47,6 @@ export default function ScheduledTasksPanel({
 
   return (
     <div className="flex flex-col gap-2">
-      <h2 className="text-lg font-semibold">Scheduled tasks</h2>
-      <p className="text-sm text-muted-foreground">
-        Tasks run in the GBX service. A run that is more than 5 minutes late is
-        skipped and marked as missed, and each run is recorded in the audit log.
-      </p>
       <DataTable<ScheduledTaskRow, unknown>
         columns={columns}
         data={query.data ?? []}

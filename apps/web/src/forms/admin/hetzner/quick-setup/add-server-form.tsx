@@ -115,7 +115,7 @@ export default function AddServerForm({
           </Button>
           <Button
             type="submit"
-            className="h-auto min-h-9 whitespace-normal sm:ml-auto"
+            className="h-auto min-h-7 whitespace-normal sm:ml-auto"
             disabled={isSubmitting}
           >
             {isSubmitting ? (

@@ -117,13 +117,13 @@ export function FileDropzone({
             "data-[invalid]:border-destructive aria-disabled:pointer-events-none aria-disabled:opacity-50",
           )}
         >
-          <div className="flex size-10 items-center justify-center rounded-full bg-muted text-muted-foreground">
-            <IconUpload className="size-5" />
+          <div className="flex size-8 items-center justify-center rounded-full bg-muted text-muted-foreground">
+            <IconUpload className="size-4" />
           </div>
-          <p className="text-sm">
+          <p className="text-xs/relaxed">
             {label ?? (
               <>
-                <span className="font-medium text-primary">
+                <span className="font-medium text-primary-text">
                   Click to browse
                 </span>{" "}
                 or drag {multiple ? "files" : "a file"} here
@@ -145,9 +145,9 @@ export function FileDropzone({
               key={`${file.name}-${file.size}-${file.lastModified}`}
               className="flex items-center gap-3 rounded-lg border bg-card px-3 py-2"
             >
-              <IconFile className="size-5 shrink-0 text-muted-foreground" />
+              <IconFile className="size-4 shrink-0 text-muted-foreground" />
               <div className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate text-sm font-medium">
+                <span className="truncate text-xs/relaxed font-medium">
                   {file.name}
                 </span>
                 <span className="text-xs text-muted-foreground">

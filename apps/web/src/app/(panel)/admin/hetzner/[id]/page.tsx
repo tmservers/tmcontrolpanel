@@ -1,4 +1,5 @@
 import ServerTypesPricing from "@/components/hetzner/pricing/server-types";
+import { PageHeader } from "@/components/shell/page-header";
 import { PaginationTable } from "@/components/table/pagination-table";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -44,6 +45,10 @@ export default async function ProjectPage({
 
   return (
     <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Hetzner Project"
+        description="Servers, networks and volumes in this Hetzner Cloud project, with current pricing."
+      />
       {rateLimit && (
         <div className="flex justify-end">
           <div className="flex flex-col gap-1">

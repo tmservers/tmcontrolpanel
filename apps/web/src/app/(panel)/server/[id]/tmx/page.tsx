@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/shell/page-header";
 import MappacksTab from "@/components/tmx/tabs/mappacks-tab";
 import MapsTab from "@/components/tmx/tabs/maps-tab";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -34,6 +35,10 @@ export default async function ServerTMXPage({
 
   return (
     <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Trackmania Exchange"
+        description="Search Trackmania Exchange and add maps or map packs to this server."
+      />
       <Tabs defaultValue="maps" className="w-full">
         <TabsList className="w-full">
           <TabsTrigger value="maps">Maps</TabsTrigger>

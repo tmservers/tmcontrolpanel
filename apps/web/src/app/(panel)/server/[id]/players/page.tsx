@@ -2,6 +2,7 @@ import BanlistList from "@/components/players/banlist-list";
 import BlacklistList from "@/components/players/blacklist-list";
 import GuestlistList from "@/components/players/guestlist-list";
 import PlayerList from "@/components/players/player-list";
+import { PageHeader } from "@/components/shell/page-header";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { hasPermission } from "@/lib/auth";
 import { routePermissions, routes } from "@/routes";
@@ -22,6 +23,10 @@ export default async function ServerPlayersPage({
 
   return (
     <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Players"
+        description="Manage the ban list, blacklist and guest list."
+      />
       <Tabs defaultValue="players" className="w-full">
         <TabsList className="w-full">
           <TabsTrigger value="players">Players</TabsTrigger>

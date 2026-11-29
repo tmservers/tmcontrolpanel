@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/shell/page-header";
 import { ServerWebhooks } from "@/components/webhooks/webhooks-panel";
 import { hasPermission } from "@/lib/auth";
 import { routePermissions, routes } from "@/routes";
@@ -17,6 +18,10 @@ export default async function ServerWebhooksPage({
 
   return (
     <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Webhooks"
+        description="Send server events to other services as HTTP requests."
+      />
       <ServerWebhooks serverId={id} />
     </div>
   );

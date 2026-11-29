@@ -1,5 +1,6 @@
 import Jukebox from "@/components/maps/jukebox";
 import ServerMaps from "@/components/maps/server-maps";
+import { PageHeader } from "@/components/shell/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { hasPermission } from "@/lib/auth";
 import { getLogger } from "@/lib/logger";
@@ -51,6 +52,10 @@ export default async function ServerMapsPage({
 
   return (
     <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Maps"
+        description="The maps on this server and the jukebox queue."
+      />
       <Tabs defaultValue="maps" className="w-full">
         <TabsList className="w-full">
           <TabsTrigger value="maps">Server Maps</TabsTrigger>

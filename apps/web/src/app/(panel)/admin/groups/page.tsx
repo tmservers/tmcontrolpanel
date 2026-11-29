@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/shell/page-header";
 import { PaginationTable } from "@/components/table/pagination-table";
 import { hasPermission } from "@/lib/auth";
 import { routePermissions, routes } from "@/routes";
@@ -15,6 +16,10 @@ export default async function AdminGroupsPage() {
 
   return (
     <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Groups"
+        description="Bundle servers together and choose which users can manage them."
+      />
       <PaginationTable
         createColumns={createColumns}
         endpoint="/api/groups"

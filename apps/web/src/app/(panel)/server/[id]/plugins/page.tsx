@@ -1,5 +1,6 @@
 import InstalledPlugins from "@/components/plugins/installed-plugins";
 import HudLayout from "@/components/servers/plugins/hud-layout";
+import { PageHeader } from "@/components/shell/page-header";
 import ServerThemeForm from "@/components/theme/server-theme-form";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -46,6 +47,10 @@ export default async function ServerPluginsPage({
 
   return (
     <div className="flex flex-col gap-6 h-full">
+      <PageHeader
+        title="Plugins"
+        description="Plugins installed on this server, the HUD layout and the server theme."
+      />
       <Tabs defaultValue="plugins" className="w-full">
         <TabsList className="w-full">
           <TabsTrigger value="plugins">Plugins</TabsTrigger>

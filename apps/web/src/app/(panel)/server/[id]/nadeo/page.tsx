@@ -3,6 +3,7 @@ import ClubsTab from "@/components/nadeo/tabs/clubs-tab";
 import SeasonalTab from "@/components/nadeo/tabs/seasonal-tab";
 import ShortsTab from "@/components/nadeo/tabs/shorts-tab";
 import TotdTab from "@/components/nadeo/tabs/totd-tab";
+import { PageHeader } from "@/components/shell/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { hasPermission } from "@/lib/auth";
 import { getLogger } from "@/lib/logger";
@@ -49,6 +50,10 @@ export default async function ServerNadeoPage({
 
   return (
     <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Nadeo"
+        description="Add maps from official campaigns, Track of the Day and clubs."
+      />
       <Tabs defaultValue="totd" className="w-full">
         <TabsList className="w-full">
           <TabsTrigger value="totd">Track of the Day</TabsTrigger>

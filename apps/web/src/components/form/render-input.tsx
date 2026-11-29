@@ -80,6 +80,8 @@ export default function RenderInput<TControl extends FieldValues>({
           placeholder={placeholder}
           disabled={isDisabled || isLoading}
           {...field}
+          // RHF fields are always controlled; values may load after the first render.
+          value={field.value ?? ""}
           onChange={(e) =>
             type === "number"
               ? field.onChange(e.target.value ? e.target.valueAsNumber : "")
@@ -101,6 +103,7 @@ export default function RenderInput<TControl extends FieldValues>({
             placeholder={placeholder}
             disabled={isDisabled || isLoading}
             {...field}
+            value={field.value ?? ""}
             className={"pr-10"}
             error={!!error}
             autoFocus={autoFocus}
@@ -158,7 +161,7 @@ export default function RenderInput<TControl extends FieldValues>({
             checked={field.value}
             onCheckedChange={field.onChange}
           />
-          <label htmlFor={name} className="text-sm">
+          <label htmlFor={name} className="text-xs/relaxed">
             {placeholder || label}
           </label>
         </div>
@@ -172,7 +175,7 @@ export default function RenderInput<TControl extends FieldValues>({
             checked={field.value}
             onCheckedChange={field.onChange}
           />
-          <label htmlFor={name} className="text-sm">
+          <label htmlFor={name} className="text-xs/relaxed">
             {placeholder || label}
           </label>
         </div>
@@ -198,7 +201,10 @@ export default function RenderInput<TControl extends FieldValues>({
                   }
                 }}
               />
-              <label htmlFor={`${name}-${option.value}`} className="text-sm">
+              <label
+                htmlFor={`${name}-${option.value}`}
+                className="text-xs/relaxed"
+              >
                 {option.label}
               </label>
             </div>
@@ -255,6 +261,7 @@ export default function RenderInput<TControl extends FieldValues>({
           placeholder={placeholder}
           disabled={isDisabled || isLoading}
           {...field}
+          value={field.value ?? ""}
           error={!!error}
           className={className}
           autoFocus={autoFocus}

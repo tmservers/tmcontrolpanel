@@ -1,15 +1,22 @@
 import { Toaster } from "@/components/ui/sonner";
+import { TooltipProvider } from "@/components/ui/tooltip";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_TITLE, SITE_URL } from "@/lib/site";
+import { cn } from "@/lib/utils";
 import PlausibleProvider from "@/providers/plausible-provider";
 import { QueryProvider } from "@/providers/query-provider";
 import { SessionWrapper } from "@/providers/session-wrapper";
 import { ThemeProvider } from "@/providers/theme-provider";
 import type { Metadata } from "next";
-import { Geist, Geist_Mono } from "next/font/google";
+import { Geist_Mono, IBM_Plex_Sans, Source_Sans_3 } from "next/font/google";
 import "./globals.css";
 
-const geistSans = Geist({
-  variable: "--font-geist-sans",
+const sourceSans3 = Source_Sans_3({
+  variable: "--font-sans",
+  subsets: ["latin"],
+});
+
+const ibmPlexSansHeading = IBM_Plex_Sans({
+  variable: "--font-heading",
   subsets: ["latin"],
 });
 
@@ -67,9 +74,17 @@ export default function RootLayout({
   children: React.ReactNode;
 }>) {
   return (
-    <html lang="en" suppressHydrationWarning>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={cn(
+        "font-sans",
+        sourceSans3.variable,
+        ibmPlexSansHeading.variable,
+      )}
+    >
       <body
-        className={`${geistSans.variable} ${geistMono.variable} antialiased overflow-x-hidden`}
+        className={`${geistMono.variable} antialiased overflow-x-hidden`}
         suppressHydrationWarning
       >
         <PlausibleProvider apiHost={process.env.PLAUSIBLE_API_HOST}>
@@ -81,7 +96,7 @@ export default function RootLayout({
                 enableSystem
                 disableTransitionOnChange
               >
-                {children}
+                <TooltipProvider>{children}</TooltipProvider>
                 <Toaster />
               </ThemeProvider>
             </QueryProvider>

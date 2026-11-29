@@ -95,7 +95,7 @@ export default function NewProjectForm({
                 href="https://console.hetzner.com/projects"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="text-primary underline underline-offset-4"
+                className="text-primary-text underline underline-offset-4"
               >
                 Hetzner Cloud Console
               </a>{" "}
@@ -129,7 +129,7 @@ export default function NewProjectForm({
               <span className="text-muted-foreground">Checking token...</span>
             )}
             {valid && (
-              <span className="text-primary">
+              <span className="text-primary-text">
                 Token works. {validation.data.locations} locations are
                 available.
               </span>

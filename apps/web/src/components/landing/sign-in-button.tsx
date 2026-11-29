@@ -1,7 +1,6 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
-import { cn } from "@/lib/utils";
 import { IconKey, IconLoader2 } from "@tabler/icons-react";
 import { signIn } from "next-auth/react";
 import { useState } from "react";
@@ -38,7 +37,7 @@ export default function SignInButton({
   return (
     <Button
       size={size}
-      className={cn("font-semibold", className)}
+      className={className}
       onClick={handleClick}
       disabled={redirecting}
       aria-busy={redirecting}

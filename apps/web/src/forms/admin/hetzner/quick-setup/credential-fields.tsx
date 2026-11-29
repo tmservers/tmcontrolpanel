@@ -22,7 +22,7 @@ export default function CredentialFields({
             href="https://www.trackmania.com/player/dedicated-servers"
             target="_blank"
             rel="noopener noreferrer"
-            className="text-primary underline underline-offset-4"
+            className="text-primary-text underline underline-offset-4"
           >
             Trackmania dedicated servers page
           </a>

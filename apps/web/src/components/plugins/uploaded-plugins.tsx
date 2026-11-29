@@ -99,7 +99,9 @@ function UploadDialog() {
           disabled={busy}
           label={
             <>
-              <span className="font-medium text-primary">Click to browse</span>{" "}
+              <span className="font-medium text-primary-text">
+                Click to browse
+              </span>{" "}
               or drag a plugin zip here
             </>
           }

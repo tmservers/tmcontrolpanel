@@ -167,7 +167,7 @@ export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
           )}
         >
           <Check
-            className="size-4 shrink-0 text-green-600"
+            className="size-3.5 shrink-0 text-primary-text"
             aria-hidden="true"
           />
           <TmText
@@ -183,7 +183,7 @@ export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
             aria-label={`Change selected user ${stripTmTags(selectedLabel ?? "")}`}
             variant="ghost"
             size="sm"
-            className="px-2 text-xs"
+            className="-mr-1.5"
             onClick={() => {
               setFocusInput(true);
               edit(stripTmTags(selectedLabel ?? ""));
@@ -223,7 +223,7 @@ export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
                   .filter(Boolean)
                   .join(" ")}
                 placeholder={placeholder || "Search by name or login..."}
-                className={cn("w-full pr-10 text-sm", className)}
+                className={cn("w-full pr-8", className)}
                 onChange={(event) => edit(event.target.value)}
                 onFocus={() => {
                   if (query.trim()) setOpen(true);
@@ -273,9 +273,9 @@ export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
                 }}
               >
                 {searching ? (
-                  <LoaderCircle className="size-4 animate-spin" />
+                  <LoaderCircle className="size-3.5 animate-spin" />
                 ) : (
-                  <Search className="size-4" />
+                  <Search className="size-3.5" />
                 )}
               </Button>
             </div>
@@ -287,15 +287,21 @@ export const SearchInput = React.forwardRef<HTMLInputElement, SearchInputProps>(
             onCloseAutoFocus={(event) => event.preventDefault()}
           >
             {pending ? (
-              <div role="status" className="p-2 text-sm text-muted-foreground">
+              <div
+                role="status"
+                className="px-2 py-1.5 text-xs/relaxed text-muted-foreground"
+              >
                 Searching...
               </div>
             ) : failed ? (
-              <div role="status" className="p-2 text-sm">
+              <div role="status" className="px-2 py-1.5 text-xs/relaxed">
                 Search failed. Try again.
               </div>
             ) : !visibleResults.length ? (
-              <div role="status" className="p-2 text-sm text-muted-foreground">
+              <div
+                role="status"
+                className="px-2 py-1.5 text-xs/relaxed text-muted-foreground"
+              >
                 No users found. Check the name or login.
               </div>
             ) : (

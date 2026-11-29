@@ -63,12 +63,14 @@ export default function CreateApiKeyForm({
         <FormElement
           name="name"
           label="Name"
+          rootClassName="max-w-full"
           placeholder="What will use this key?"
           isRequired
         />
         <FormElement
           name="scopes"
           label="Scopes"
+          rootClassName="max-w-full"
           placeholder="Select what the key may do"
           type="multi-select"
           isRequired
@@ -80,6 +82,7 @@ export default function CreateApiKeyForm({
         <FormElement
           name="expiresIn"
           label="Expires"
+          rootClassName="max-w-full"
           type="select"
           options={API_KEY_EXPIRY_OPTIONS.map((option) => ({ ...option }))}
         />

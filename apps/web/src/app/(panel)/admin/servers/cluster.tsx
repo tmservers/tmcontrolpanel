@@ -247,38 +247,41 @@ export default function AdminClusterPage({
           {Array.from(new Set(workers.map((w) => w.nodeId))).map((node) => (
             <div key={node} className="rounded border p-4">
               <h3 className="font-semibold">{node}</h3>
-              {workers
-                .filter((w) => w.nodeId === node)
-                .map((w) => (
-                  <div
-                    key={w.id}
-                    className="flex flex-wrap items-center gap-4 py-2"
-                  >
-                    <span>{w.id}</span>
-                    <span>PID: {w.pid ?? "—"}</span>
-                    <span>
-                      Uptime:{" "}
-                      {w.startedAt === null
-                        ? "—"
-                        : formatDuration(Date.now() - w.startedAt)}
-                    </span>
-                    <span>{w.servers.length} servers</span>
-                    <Button
-                      disabled={!canManage || pending}
-                      variant="outline"
-                      onClick={() =>
-                        setConfirmation({
-                          title: "Restart worker",
-                          description:
-                            "Gracefully restart this worker process. Its servers will reconnect.",
-                          action: () => cluster.restartWorker(w.id),
-                        })
-                      }
+              <div className="mt-2 grid gap-2 lg:grid-cols-2">
+                {workers
+                  .filter((w) => w.nodeId === node)
+                  .map((w) => (
+                    <div
+                      key={w.id}
+                      className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded border p-3"
                     >
-                      Restart
-                    </Button>
-                  </div>
-                ))}
+                      <span>{w.id}</span>
+                      <span>PID: {w.pid ?? "—"}</span>
+                      <span>
+                        Uptime:{" "}
+                        {w.startedAt === null
+                          ? "—"
+                          : formatDuration(Date.now() - w.startedAt)}
+                      </span>
+                      <span>{w.servers.length} servers</span>
+                      <Button
+                        disabled={!canManage || pending}
+                        variant="outline"
+                        className="ml-auto"
+                        onClick={() =>
+                          setConfirmation({
+                            title: "Restart worker",
+                            description:
+                              "Gracefully restart this worker process. Its servers will reconnect.",
+                            action: () => cluster.restartWorker(w.id),
+                          })
+                        }
+                      >
+                        Restart
+                      </Button>
+                    </div>
+                  ))}
+              </div>
             </div>
           ))}
         </section>

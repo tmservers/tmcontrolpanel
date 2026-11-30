@@ -13,6 +13,7 @@ import {
   type PluginConfig,
 } from "@tmcontrolpanel/shared";
 import type { PluginPackage } from "@tmcontrolpanel/shared/plugin-package";
+import { metrics } from "../../metrics";
 import type {
   Clock,
   InstalledPackageRef,
@@ -57,6 +58,16 @@ export interface SandboxDependencies {
   limits?: SandboxLimits;
 }
 
+const pluginErrors = metrics.counter(
+  "tmcp_plugin_errors_total",
+  "Sandboxed plugin errors, by plugin and kind (error, timeout, fault)",
+);
+const sandboxDuration = metrics.histogram(
+  "tmcp_plugin_sandbox_duration_seconds",
+  "Time spent executing sandboxed plugin code per entry, by plugin",
+  [0.0005, 0.001, 0.0025, 0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1],
+);
+
 class HostError extends Error {
   constructor(name: string, message: string) {
     super(message);
@@ -79,6 +90,8 @@ const LIVE_FIELDS = [
   "roundNumber",
   "isReverseCup",
 ] as const;
+// Tells the guest to reuse the copy it got earlier in the same entry
+const LIVE_UNCHANGED = { __tmcpUnchanged: true };
 const PAGE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const ACTION_NAME = /^[A-Za-z0-9_\-.{}]{1,100}$/;
 const STORAGE_KEY = /^[\x21-\x7e]+$/;
@@ -142,6 +155,8 @@ export function sandboxedDefinition(
 // One sandboxed plugin on one server: a QuickJS instance plus the host side of every call
 export class SandboxedPlugin implements PluginInstance {
   private vm: QuickJsVm | null = null;
+  // Entry in which each live field was last sent, so repeat reads skip serializing all players
+  private readonly liveSent = new Map<string, number>();
   private faulted = false;
   private overCpu = false;
   private readonly limits: SandboxLimits;
@@ -295,6 +310,7 @@ export class SandboxedPlugin implements PluginInstance {
   private fault(reason: string): void {
     if (this.faulted) return;
     this.faulted = true;
+    this.countError("fault");
     this.ctx.log.warn({ reason }, "Turning off sandboxed plugin");
     this.teardown();
     // Not awaited: turning it off unloads it, which waits for the current load to finish
@@ -306,9 +322,20 @@ export class SandboxedPlugin implements PluginInstance {
   }
 
   private handleFailure(error: unknown, where: string): void {
-    if (error instanceof SandboxFault) {
+    // The VM survives an interrupt, so a slow entry only warns; the CPU budget stops runaway plugins
+    if (error instanceof SandboxFault && error.kind === "timeout") {
+      this.countError("timeout");
+      const reason = `${error.message} (${where})`;
+      this.ctx.log.warn({ reason }, "Sandboxed plugin entry timed out");
+      void this.ctx
+        .warn(reason)
+        .catch((err) =>
+          this.ctx.log.error({ err }, "Failed to warn about a plugin"),
+        );
+    } else if (error instanceof SandboxFault) {
       this.fault(`${error.message} (${where})`);
     } else {
+      this.countError("error");
       this.ctx.log.error(
         { err: describeError(error), where },
         "Sandbox call failed",
@@ -316,7 +343,12 @@ export class SandboxedPlugin implements PluginInstance {
     }
   }
 
+  private countError(kind: "error" | "timeout" | "fault"): void {
+    pluginErrors.inc({ plugin: this.pkg.manifest.slug, kind });
+  }
+
   private countCpu(ms: number): void {
+    sandboxDuration.observe(ms / 1000, { plugin: this.pkg.manifest.slug });
     if (this.cpu.add(ms) > this.limits.cpuPerMinuteMs) this.overCpu = true;
   }
 
@@ -502,6 +534,7 @@ export class SandboxedPlugin implements PluginInstance {
     },
 
     error: (where: unknown, error: unknown) => {
+      this.countError("error");
       const count = this.errors.add();
       if (count <= 20)
         this.ctx.log.warn({ where, err: error }, "Plugin code threw");
@@ -662,10 +695,15 @@ export class SandboxedPlugin implements PluginInstance {
       this.timers.delete(Number(id));
     },
 
-    live: (field: unknown) => {
+    live: (field: unknown, cached: unknown) => {
       if (!LIVE_FIELDS.includes(field as never))
         throw invalid(`Unknown live field "${String(field)}"`);
-      return this.ctx.live[field as (typeof LIVE_FIELDS)[number]];
+      const key = field as (typeof LIVE_FIELDS)[number];
+      const entry = this.vm?.entry ?? -1;
+      if (cached === true && this.liveSent.get(key) === entry)
+        return LIVE_UNCHANGED;
+      this.liveSent.set(key, entry);
+      return this.ctx.live[key];
     },
 
     "live.findPlayer": (login: unknown) =>

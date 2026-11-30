@@ -233,6 +233,29 @@ export default function SettingsForm({ serverId }: { serverId: string }) {
             description="Enable the help command for plugins."
             type="checkbox"
           />
+
+          <FormElement
+            name={"recordEvents"}
+            label="Record Events"
+            description="Store every event the server sends, including chat. Needs an event archive set up by the operator."
+            type="checkbox"
+          />
+
+          <FormElement
+            name={"chatLogEnabled"}
+            label="Chat Log"
+            description="Keep player chat so moderators can search it on the Players page. Commands are not stored."
+            type="checkbox"
+          />
+
+          <FormElement
+            name={"chatLogRetentionDays"}
+            label="Chat Log Retention"
+            description="Days to keep chat messages (1-365). Older messages are deleted, also after the chat log is turned off."
+            placeholder="30"
+            className="w-26"
+            type="number"
+          />
         </div>
 
         <Button

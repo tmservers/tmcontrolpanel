@@ -8,6 +8,7 @@ import {
   gbxMulticallBodySchema,
   mapsBodySchema,
   matchSettingsBodySchema,
+  panelEventBodySchema,
   pauseBodySchema,
   pluginCommandBodySchema,
   pluginEventBodySchema,
@@ -15,7 +16,13 @@ import {
   scriptNameBodySchema,
   scriptSettingsBodySchema,
   serverLifecycleEventSchema,
+  uiModulesApplyBodySchema,
+  uiModulesResetBodySchema,
+  webhookTestBodySchema,
   type ApiSuccess,
+  type MetricsOverview,
+  type WebhookTestBody,
+  type WebhookTestResult,
 } from "@tmcontrolpanel/shared";
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
@@ -26,6 +33,7 @@ import { parse } from "../errors";
 import { requireServiceToken } from "../service-auth";
 
 const serverParams = z.object({ id: z.string().min(1) });
+const webhookParams = z.object({ webhookId: z.string().min(1) });
 const playerParams = serverParams.extend({ login: z.string().min(1) });
 const teamParams = serverParams.extend({
   teamId: z.coerce.number().int().min(0),
@@ -44,10 +52,24 @@ function assertAllowed(method: string) {
 
 export async function internalRoutes(
   app: FastifyInstance,
-  opts: { gateway: ServerGateway; serviceToken: string },
+  opts: {
+    gateway: ServerGateway;
+    serviceToken: string;
+    webhooks?: {
+      test(
+        webhookId: string,
+        server?: WebhookTestBody["server"],
+      ): Promise<WebhookTestResult>;
+    };
+    metricsOverview?: () => Promise<MetricsOverview>;
+  },
 ) {
   const { gateway } = opts;
   app.addHook("onRequest", requireServiceToken(opts.serviceToken));
+  // Metrics of every node for the panel's admin page, independent of METRICS_TOKEN
+  const { metricsOverview } = opts;
+  if (metricsOverview)
+    app.get("/internal/metrics", async () => ok(await metricsOverview()));
   app.get("/internal/cluster", async () => ok(await gateway.overview()));
   app.post("/internal/cluster/servers/:id/move", async (req) => {
     const { id } = parse(serverParams, req.params);
@@ -168,6 +190,20 @@ export async function internalRoutes(
     const args = parse(pauseBodySchema, req.body);
     return ok(await gateway.call(id, "pause", args));
   });
+  app.get("/internal/servers/:id/ui-modules", async (req) => {
+    const { id } = parse(serverParams, req.params);
+    return ok(await gateway.call(id, "uiModules"));
+  });
+  app.put("/internal/servers/:id/ui-modules", async (req) => {
+    const { id } = parse(serverParams, req.params);
+    const args = parse(uiModulesApplyBodySchema, req.body);
+    return ok(await gateway.call(id, "uiModulesApply", args));
+  });
+  app.post("/internal/servers/:id/ui-modules/reset", async (req) => {
+    const { id } = parse(serverParams, req.params);
+    const args = parse(uiModulesResetBodySchema, req.body);
+    return ok(await gateway.call(id, "uiModulesReset", args));
+  });
   app.post("/internal/servers/:id/maps", async (req) => {
     const { id } = parse(serverParams, req.params);
     const args = parse(mapsBodySchema, req.body);
@@ -192,6 +228,19 @@ export async function internalRoutes(
     const { id, teamId } = parse(teamParams, req.params);
     const { type, points } = parse(pointsBodySchema, req.body);
     return ok(await gateway.call(id, "teamPoints", { teamId, type, points }));
+  });
+  // Publishes an event for a server through its owning worker (webhooks)
+  app.post("/internal/servers/:id/events", async (req) => {
+    const { id } = parse(serverParams, req.params);
+    const body = parse(panelEventBodySchema, req.body);
+    return ok(await gateway.call(id, "emitEvent", body));
+  });
+  app.post("/internal/webhooks/:webhookId/test", async (req) => {
+    const { webhookId } = parse(webhookParams, req.params);
+    const { server } = parse(webhookTestBodySchema, req.body ?? {});
+    if (!opts.webhooks)
+      throw new AppError("BadRequest", "Webhooks are not available here");
+    return ok(await opts.webhooks.test(webhookId, server));
   });
   app.post("/internal/server-events", async (req) => {
     await gateway.handleLifecycleEvent(

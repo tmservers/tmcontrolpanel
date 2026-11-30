@@ -374,7 +374,7 @@ export default function LandingPage({
                 href={`${DOCS_URL}/plugin-sdk.md`}
                 target="_blank"
                 rel="noreferrer"
-                className="text-sm font-medium text-primary hover:underline"
+                className="text-sm font-medium text-primary-text hover:underline"
               >
                 Build your own with the plugin SDK
               </a>

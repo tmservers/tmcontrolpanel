@@ -4,8 +4,12 @@ import {
   type CommandResult,
   type LiveSnapshot,
   type PluginCustomEvent,
+  type ScheduledTaskRunEvent,
   type ServerClient,
+  type WebhookEventData,
+  type WebhookEventType,
 } from "@tmcontrolpanel/shared";
+import { ChatLogRecorder } from "../chat/chat-log-recorder";
 import { ChatService } from "../chat/chat-service";
 import {
   CODRIVER_HELP,
@@ -34,14 +38,19 @@ import { ActionRouter } from "../manialink/action-router";
 import { ActionGroup } from "../manialink/components/action-group";
 import { ManialinkService } from "../manialink/manialink-service";
 import type { TemplateRenderer } from "../manialink/template-renderer";
+import { GroupBanGuard } from "../moderation/group-ban-guard";
 import { createPluginContext } from "../plugins/plugin-context";
 import { PluginHost } from "../plugins/plugin-host";
 import type { PackageLoader } from "../plugins/sandbox/package-loader";
 import type { PluginDefinition } from "../plugins/sdk";
 import {
   noopErrorReporter,
+  type ChatLogRepository,
   type Clock,
+  type ConnectionStateStore,
   type ErrorReporter,
+  type EventArchive,
+  type GroupBanRepository,
   type JukeboxStore,
   type MapMetadataProvider,
   type MapRepository,
@@ -50,11 +59,15 @@ import {
   type NotificationRepository,
   type PlayerRepository,
   type RecordRepository,
+  type ScheduledTaskRepository,
   type ServerFileLister,
   type ServerRecord,
   type ServerRepository,
+  type UiModuleRepository,
   type UserRepository,
 } from "../ports";
+import { ServerNotifier } from "../webhooks/server-notifier";
+import type { PanelEventEmitter } from "../webhooks/webhook-dispatcher";
 import { ConnectionSupervisor } from "./connection-supervisor";
 import { GameEventHandler } from "./game-event-handler";
 import { Jukebox } from "./jukebox";
@@ -62,9 +75,12 @@ import { LiveSync } from "./live-sync";
 import { MapCatalog } from "./map-catalog";
 import { MapList } from "./map-list";
 import { MatchRecorder } from "./match-recorder";
+import { runScheduledAction } from "./scheduled-actions";
 import { ServerAdmins } from "./server-admins";
 import { ServerCommands } from "./server-commands";
 import type { ServerEventMap } from "./server-events";
+import { TaskScheduler } from "./task-scheduler";
+import { UiModules } from "./ui-modules";
 
 // Shared, server-independent dependencies; one set per process
 export interface RuntimeDependencies {
@@ -99,6 +115,21 @@ export interface RuntimeDependencies {
   systemCommands?: SystemCommandServices;
   // Forwards /co to the panel; without it /co says Codriver is not set up
   codriver?: CodriverClient;
+  // Keeps the raw callbacks of servers that have recording on
+  archive?: EventArchive;
+  // Scheduled tasks are off without it
+  scheduledTasks?: ScheduledTaskRepository;
+  // Hook point for task-run events, e.g. webhooks
+  onTaskRun?: (event: ScheduledTaskRunEvent) => void | Promise<void>;
+  // Webhook events; only runtimes that hold the server's lease exist, so only they emit
+  events?: PanelEventEmitter;
+  connectionStates?: ConnectionStateStore;
+  // Saved HUD layouts; without it nothing is reapplied
+  uiModules?: UiModuleRepository;
+  // Group bans are not enforced without it
+  groupBans?: GroupBanRepository;
+  // Stored player chat; without it chat is never kept
+  chatLog?: ChatLogRepository;
 }
 
 const API_VERSION = "2023-04-24";
@@ -120,6 +151,7 @@ function sameTarget(a: ConnectionTarget, b: ConnectionTarget): boolean {
 const NOTICE_PREFIX = "$<$0c6TMControlPanel$>: ";
 // A goodbye message must not hold up a handover
 const NOTICE_TIMEOUT_MS = 1000;
+const PLUGIN_WARNING_INTERVAL_MS = 10 * 60_000;
 
 // Everything TMControlPanel runs for one dedicated server
 export class ServerRuntime {
@@ -129,6 +161,7 @@ export class ServerRuntime {
   readonly commands: ServerCommands;
   readonly manialinks: ManialinkService;
   readonly plugins: PluginHost;
+  readonly uiModules: UiModules;
 
   private readonly log: Logger;
   private readonly chatCommands: CommandRouter;
@@ -137,9 +170,19 @@ export class ServerRuntime {
   private readonly liveSync: LiveSync;
   private readonly handler: GameEventHandler;
   private readonly supervisor: ConnectionSupervisor;
+  private readonly scheduler: TaskScheduler | null;
+  private readonly banGuard: GroupBanGuard | null;
+  private readonly chatLog: ChatLogRecorder | null;
   private session: GbxSession | null = null;
   private connected = false;
+  private readonly pluginWarnings = new Map<
+    string,
+    { at: number; suppressed: number }
+  >();
   private connectedAt: number | null = null;
+  private disposing = false;
+  private readonly notifier: ServerNotifier | null;
+  private recordEvents = false;
   private name: string | null = null;
   // Details of the last connection attempt, whether or not it succeeded
   private attemptedTarget: ConnectionTarget | null = null;
@@ -157,7 +200,26 @@ export class ServerRuntime {
     this.events = new TypedEventBus<ServerEventMap>(log);
     const bus = this.events;
 
-    const gbx = new ActiveConnection(() => this.session);
+    const notifier = deps.events
+      ? new ServerNotifier({
+          serverId,
+          serverName: () => this.name,
+          bus,
+          state,
+          events: deps.events,
+          connections: deps.connectionStates,
+          disposing: () => this.disposing,
+          log,
+        })
+      : null;
+    this.notifier = notifier;
+
+    const gbx = new ActiveConnection(
+      () => this.session,
+      notifier
+        ? (method, params) => notifier.gbxCall(method, params)
+        : undefined,
+    );
     this.gbx = gbx;
 
     const chat = new ChatService(gbx, state, log);
@@ -191,7 +253,11 @@ export class ServerRuntime {
       matches: deps.matches,
       records: deps.records,
       users: deps.users,
+      syncMap: () => this.liveSync.syncMap(),
       log,
+      onServerRecord: notifier
+        ? (record) => notifier.serverRecord(record)
+        : undefined,
     });
     this.liveSync = new LiveSync({
       gbx,
@@ -202,7 +268,15 @@ export class ServerRuntime {
       recorder,
       log,
     });
-    this.commands = new ServerCommands({ gbx, state, bus, chat, mapList, log });
+    this.commands = new ServerCommands({
+      gbx,
+      state,
+      bus,
+      chat,
+      mapList,
+      recorder,
+      log,
+    });
 
     const systemCommands = new SystemCommands({
       serverId,
@@ -283,12 +357,16 @@ export class ServerRuntime {
             errors: deps.errors ?? noopErrorReporter,
             disablePlugin: (pluginId, name, reason) =>
               this.disablePlugin(pluginId, name, reason),
+            warnPlugin: (pluginId, name, reason) =>
+              this.warnPlugin(pluginId, name, reason),
           },
           definition,
           record,
         ),
       log,
       async (record) => (deps.packages ? deps.packages.resolve(record) : null),
+      (pluginId, error) =>
+        notifier?.pluginCrashed(pluginId, errorMessage(error)),
     );
 
     this.handler = new GameEventHandler({
@@ -321,6 +399,72 @@ export class ServerRuntime {
       this.manialinks.onPlayerDisconnect(login);
     });
     bus.on("modeChange", () => this.syncPlugins(false));
+
+    this.banGuard = deps.groupBans
+      ? new GroupBanGuard({
+          serverId,
+          repo: deps.groupBans,
+          gbx,
+          clock,
+          log: log.child({ module: "group-bans" }),
+        })
+      : null;
+    bus.on("playerConnect", (player) =>
+      this.banGuard?.checkPlayer(player.login),
+    );
+    // Players already on the server when the controller connects
+    bus.on("playerList", (players) =>
+      this.banGuard?.checkPlayers(players.map((player) => player.login)),
+    );
+
+    this.chatLog = deps.chatLog
+      ? new ChatLogRecorder({
+          serverId,
+          repo: deps.chatLog,
+          clock,
+          log: log.child({ module: "chat-log" }),
+        })
+      : null;
+    // Uid 0 is the server's own echo; panel messages are recorded with their sender instead
+    bus.on("playerChat", (chat) => {
+      if (chat.PlayerUid !== 0) {
+        this.chatLog?.record(chat.Login, chat.Name, chat.Text);
+      }
+    });
+
+    this.scheduler = deps.scheduledTasks
+      ? new TaskScheduler({
+          serverId,
+          tasks: deps.scheduledTasks,
+          clock,
+          log: log.child({ module: "tasks" }),
+          execute: (action, scheduledFor) =>
+            runScheduledAction(
+              {
+                gbx,
+                commands: this.commands,
+                connected: () => this.connected,
+              },
+              action,
+              scheduledFor,
+            ),
+          onRun: deps.onTaskRun,
+        })
+      : null;
+    this.uiModules = new UiModules({
+      serverId,
+      gbx,
+      clock,
+      log,
+      repository: deps.uiModules,
+    });
+    // The mode resets its UI modules when it reloads, so the saved layout goes back on
+    bus.on("connect", () => this.uiModules.reapply());
+    bus.on("modeChange", () => {
+      this.uiModules.forgetApiVersion();
+      return this.uiModules.reapply();
+    });
+    bus.on("startMap", () => this.uiModules.reapply());
 
     this.supervisor = new ConnectionSupervisor({
       connect: () => this.connectOnce(),
@@ -363,6 +507,8 @@ export class ServerRuntime {
   }
 
   start(): Promise<boolean> {
+    // Runs from the moment this worker owns the server; tasks fail while it's offline
+    this.scheduler?.start();
     return this.supervisor.start();
   }
 
@@ -382,7 +528,19 @@ export class ServerRuntime {
     await this.closeSession(reason);
   }
 
+  recordPanelChat(
+    login: string,
+    nickName: string,
+    message: string,
+    recipient?: string,
+  ): void {
+    this.chatLog?.record(login, nickName, message, recipient);
+  }
+
   async dispose(reason?: string): Promise<void> {
+    this.scheduler?.stop();
+    await this.chatLog?.stop();
+    this.disposing = true;
     this.supervisor.stop();
     await this.closeSession(reason);
     this.events.clear();
@@ -452,6 +610,16 @@ export class ServerRuntime {
     queueMicrotask(() => this.events.emit("pluginEvent", copy));
   }
 
+  // Publishes a panel event (webhooks) for this server; the entry point for other features
+  emitPanelEvent(type: WebhookEventType, data: Record<string, unknown>): void {
+    this.deps.events?.emit(
+      this.serverId,
+      this.name,
+      type,
+      data as WebhookEventData[typeof type],
+    );
+  }
+
   async reloadPlugins(): Promise<void> {
     this.assertConnected();
     await this.plugins.reload(this.state.plugins, this.state.liveInfo.type);
@@ -464,6 +632,7 @@ export class ServerRuntime {
     reason: string,
   ): Promise<void> {
     await this.deps.servers.setPluginEnabled(this.serverId, pluginId, false);
+    this.notifier?.pluginDisabled(name, reason);
     try {
       const notifications = await this.deps.notifications.createForServerAdmins(
         {
@@ -483,7 +652,54 @@ export class ServerRuntime {
     await this.refreshPlugins();
   }
 
+  // A plugin hit a soft limit: tell the admins, at most once per plugin every 10 minutes
+  async warnPlugin(
+    pluginId: string,
+    name: string,
+    reason: string,
+  ): Promise<void> {
+    const now = this.deps.clock.now();
+    const last = this.pluginWarnings.get(pluginId);
+    if (last && now - last.at < PLUGIN_WARNING_INTERVAL_MS) {
+      last.suppressed += 1;
+      return;
+    }
+    const suppressed = last?.suppressed ?? 0;
+    this.pluginWarnings.set(pluginId, { at: now, suppressed: 0 });
+    try {
+      const notifications = await this.deps.notifications.createForServerAdmins(
+        {
+          serverId: this.serverId,
+          type: "pluginWarning",
+          message: `Plugin ${name} is running slowly on ${this.name ?? "the server"}`,
+          description:
+            suppressed > 0
+              ? `${reason}. ${suppressed} more since the last warning.`
+              : reason,
+        },
+      );
+      this.events.emit("adminCommand", notifications);
+    } catch (error) {
+      this.log.error(
+        { err: error, pluginId: name },
+        "Failed to warn admins about a plugin",
+      );
+    }
+  }
+
   // server_plugins changed in the database
+  // group_bans changed: kick connected players that are banned now
+  async refreshBans(): Promise<void> {
+    if (!this.connected || !this.banGuard) return;
+    await this.banGuard.checkPlayers(
+      this.state.activePlayers.map((player) => player.login),
+    );
+  }
+
+  refreshTasks(): Promise<void> {
+    return this.scheduler?.refresh() ?? Promise.resolve();
+  }
+
   async refreshPlugins(): Promise<void> {
     this.state.plugins = await this.deps.servers.findPlugins(this.serverId);
     if (this.connected) await this.syncPlugins(true);
@@ -497,6 +713,8 @@ export class ServerRuntime {
 
     this.name = record.name;
     this.state.enableHelpCommand = record.enableHelpCommand;
+    this.setRecording(record.recordEvents);
+    this.chatLog?.configure(record.chatLog);
     await this.refreshChatConfig(record.chat);
     await this.refreshTheme(record.theme, record.themeData);
 
@@ -585,6 +803,8 @@ export class ServerRuntime {
     }
     this.name = server.name;
     this.attemptedTarget = server;
+    // Before connecting, so retention also runs for a server that stays offline
+    this.chatLog?.configure(server.chatLog);
 
     // A fresh session per attempt, so listeners never pile up across reconnects
     const session = this.deps.sessionFactory();
@@ -614,6 +834,7 @@ export class ServerRuntime {
       await this.initialize(server, session);
     } catch (error) {
       this.log.error({ err: error }, "Failed to initialize GBX session");
+      this.markRecording("Disconnected");
       this.session = null;
       await session.disconnect().catch(() => undefined);
       throw error;
@@ -637,6 +858,10 @@ export class ServerRuntime {
     server: ServerRecord,
     session: GbxSession,
   ): Promise<void> {
+    this.recordEvents = server.recordEvents;
+    this.markRecording("Connected");
+    this.archiveCallbacks(session);
+
     await session.call("SetApiVersion", API_VERSION);
     await session.call("EnableCallbacks", true);
     await session.callScript("XmlRpc.EnableCallbacks", "true");
@@ -646,6 +871,7 @@ export class ServerRuntime {
     );
 
     this.state.reset();
+    this.uiModules.resetSession();
     this.manialinks.clear();
 
     await session.call("ChatEnableManualRouting", server.chat.manualRouting);
@@ -673,7 +899,30 @@ export class ServerRuntime {
     for (const [method, data] of held) this.onCallback(method, data);
   }
 
+  // Attached before callbacks are enabled, so the archive also gets the ones that come during setup
+  private archiveCallbacks(session: GbxSession): void {
+    const { archive } = this.deps;
+    if (!archive) return;
+    session.onCallback((method, data) => {
+      if (this.recordEvents && session === this.session)
+        archive.record(this.serverId, method, data);
+    });
+  }
+
+  private setRecording(enabled: boolean): void {
+    if (enabled === this.recordEvents) return;
+    if (!enabled) this.markRecording("Disconnected");
+    this.recordEvents = enabled;
+    if (enabled) this.markRecording("Connected");
+  }
+
+  private markRecording(state: "Connected" | "Disconnected"): void {
+    if (this.recordEvents && this.session)
+      this.deps.archive?.mark(this.serverId, `TMControlPanel.${state}`, {});
+  }
+
   private onCallback(method: string, data: unknown): void {
+    this.uiModules.handleCallback(method, data);
     // Raw, for plugins that need a callback the runtime doesn't handle
     if (this.events.listenerCount("gbxCallback") > 0) {
       this.events.emit("gbxCallback", toGbxCallback(method, data));
@@ -690,6 +939,7 @@ export class ServerRuntime {
 
   private async onSessionLost(session: GbxSession): Promise<void> {
     if (session !== this.session) return;
+    this.markRecording("Disconnected");
     this.session = null;
 
     if (!this.connected) return;
@@ -718,6 +968,7 @@ export class ServerRuntime {
       this.events.emit("disconnect");
     }
 
+    this.markRecording("Disconnected");
     this.session = null;
     this.manialinks.clear();
     try {

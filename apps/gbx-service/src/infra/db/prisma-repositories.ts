@@ -2,14 +2,20 @@ import type { DbClient, Maps, Notifications, Prisma } from "@tmcontrolpanel/db";
 import {
   resolveServerTheme,
   resolveTheme,
+  uiModuleOverridesSchema,
   type NotificationDto,
   type PlayerInfo,
   type PluginManifest,
+  type UiModuleOverride,
 } from "@tmcontrolpanel/shared";
 import { decryptServerCredential } from "@tmcontrolpanel/shared/server-credentials";
 import type {
+  ActiveGroupBan,
+  ChatLogEntry,
+  ChatLogRepository,
   FirstPartyInstall,
   FirstPartyRepository,
+  GroupBanRepository,
   LocalRecord,
   MapMetadata,
   MapRecord,
@@ -25,9 +31,13 @@ import type {
   PluginYank,
   RecordInput,
   RecordRepository,
+  ScheduledTaskRecord,
+  ScheduledTaskRepository,
+  ScheduledTaskRunRecord,
   ServerPluginRecord,
   ServerRecord,
   ServerRepository,
+  UiModuleRepository,
   UserRepository,
   YankedInstall,
 } from "../../core/ports";
@@ -145,6 +155,11 @@ export class PrismaServerRepository implements ServerRepository {
         process.env.SECRETS_KEY ?? "",
       ),
       enableHelpCommand: server.enableHelpCommand,
+      recordEvents: server.recordEvents,
+      chatLog: {
+        enabled: server.chatLogEnabled,
+        retentionDays: server.chatLogRetentionDays,
+      },
       theme: resolveTheme(server.theme, groupThemes),
       themeData: resolveServerTheme(server.theme, groupThemes),
       chat: {
@@ -189,6 +204,21 @@ export class PrismaServerRepository implements ServerRepository {
       where: { serverId, pluginId },
       data: { enabled },
     });
+  }
+}
+
+export class PrismaUiModuleRepository implements UiModuleRepository {
+  constructor(private readonly db: DbClient) {}
+
+  // A row that no longer matches the schema is ignored rather than sent to the game
+  async find(serverId: string, script: string): Promise<UiModuleOverride[]> {
+    const row = await this.db.serverUiModules.findUnique({
+      where: { serverId_script: { serverId, script } },
+      select: { modules: true },
+    });
+    if (!row) return [];
+    const parsed = uiModuleOverridesSchema.safeParse(row.modules);
+    return parsed.success ? parsed.data : [];
   }
 }
 
@@ -478,6 +508,17 @@ export class PrismaRecordRepository implements RecordRepository {
     });
   }
 
+  async detachFinishes(
+    matchId: string,
+    round: number,
+    login?: string,
+  ): Promise<void> {
+    await this.db.records.updateMany({
+      where: { matchId, round, login, time: { gt: 0 } },
+      data: { matchId: null },
+    });
+  }
+
   async findLocalRecord(
     serverId: string,
     mapUid: string,
@@ -678,5 +719,139 @@ export class PrismaFirstPartyRepository implements FirstPartyRepository {
 
       return result;
     });
+  }
+}
+
+export class PrismaScheduledTaskRepository implements ScheduledTaskRepository {
+  constructor(private readonly db: DbClient) {}
+
+  async listEnabled(serverId: string): Promise<ScheduledTaskRecord[]> {
+    return this.db.scheduledTasks.findMany({
+      where: { serverId, enabled: true, deletedAt: null },
+      select: {
+        id: true,
+        serverId: true,
+        name: true,
+        type: true,
+        params: true,
+        cron: true,
+        intervalMinutes: true,
+        timezone: true,
+        nextRunAt: true,
+      },
+    });
+  }
+
+  async claim(
+    taskId: string,
+    expected: Date | null,
+    next: Date | null,
+  ): Promise<boolean> {
+    const { count } = await this.db.scheduledTasks.updateMany({
+      where: {
+        id: taskId,
+        nextRunAt: expected,
+        enabled: true,
+        deletedAt: null,
+      },
+      data: { nextRunAt: next },
+    });
+    return count === 1;
+  }
+
+  async recordRun(run: ScheduledTaskRunRecord): Promise<void> {
+    await this.db.$transaction([
+      this.db.scheduledTasks.updateMany({
+        where: { id: run.taskId },
+        data: {
+          lastRunAt: run.startedAt,
+          lastStatus: run.status,
+          lastError: run.error,
+          lastDurationMs: run.durationMs,
+        },
+      }),
+      // Same shape the panel writes, so runs show up in the server's audit log
+      this.db.auditLogs.create({
+        data: {
+          userId: null,
+          action: "server.scheduled-tasks.run",
+          targetType: "server",
+          targetId: run.serverId,
+          details: {
+            taskId: run.taskId,
+            name: run.name,
+            type: run.type,
+            status: run.status,
+            scheduledFor: run.scheduledFor.toISOString(),
+            durationMs: run.durationMs,
+            ...(run.details && {
+              result: run.details as Prisma.InputJsonObject,
+            }),
+          },
+          error: run.error,
+        },
+      }),
+    ]);
+  }
+}
+
+export class PrismaGroupBanRepository implements GroupBanRepository {
+  constructor(private readonly db: DbClient) {}
+
+  async findActive(
+    serverId: string,
+    login: string,
+    now: Date,
+  ): Promise<ActiveGroupBan | null> {
+    const bans = await this.findBannedLogins(serverId, [login], now);
+    return bans.get(login) ?? null;
+  }
+
+  async findBannedLogins(
+    serverId: string,
+    logins: string[],
+    now: Date,
+  ): Promise<Map<string, ActiveGroupBan>> {
+    const rows = await this.db.groupBans.findMany({
+      where: {
+        login: { in: logins },
+        group: { deletedAt: null, groupServers: { some: { serverId } } },
+        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+      },
+      select: {
+        login: true,
+        reason: true,
+        expiresAt: true,
+        group: { select: { name: true } },
+      },
+      orderBy: { createdAt: "asc" },
+    });
+    const bans = new Map<string, ActiveGroupBan>();
+    for (const row of rows) {
+      if (bans.has(row.login)) continue;
+      bans.set(row.login, {
+        groupName: row.group.name,
+        reason: row.reason,
+        expiresAt: row.expiresAt,
+      });
+    }
+    return bans;
+  }
+}
+
+export class PrismaChatLogRepository implements ChatLogRepository {
+  constructor(private readonly db: DbClient) {}
+
+  async append(serverId: string, entries: ChatLogEntry[]): Promise<void> {
+    await this.db.chatMessages.createMany({
+      data: entries.map((entry) => ({ serverId, ...entry })),
+    });
+  }
+
+  async prune(serverId: string, before: Date): Promise<number> {
+    const { count } = await this.db.chatMessages.deleteMany({
+      where: { serverId, createdAt: { lt: before } },
+    });
+    return count;
   }
 }

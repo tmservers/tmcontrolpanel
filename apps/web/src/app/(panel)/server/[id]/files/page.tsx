@@ -1,5 +1,6 @@
-import { getRoute } from "@/services/filemanager";
 import Browser from "@/components/filemanager/browser";
+import { PageHeader } from "@/components/shell/page-header";
+import { getRoute } from "@/services/filemanager";
 
 export default async function ServerFilesPage({
   params,
@@ -21,5 +22,16 @@ export default async function ServerFilesPage({
     );
   }
 
-  return <Browser data={data} serverId={id} path={path || "/UserData"} />;
+  return (
+    <div className="flex h-full flex-col gap-6">
+      <PageHeader
+        title="Files"
+        description="Browse, upload and edit the dedicated server's files."
+      />
+      {/* The browser fills the rest of the page so the whole area is a drop zone */}
+      <div className="min-h-0 flex-1">
+        <Browser data={data} serverId={id} path={path || "/UserData"} />
+      </div>
+    </div>
+  );
 }

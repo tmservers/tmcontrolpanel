@@ -38,7 +38,12 @@ export async function getServerSettingsAs(
   const [server, settings] = await Promise.all([
     getClient().servers.findUnique({
       where: { id: serverId },
-      select: { enableHelpCommand: true },
+      select: {
+        enableHelpCommand: true,
+        recordEvents: true,
+        chatLogEnabled: true,
+        chatLogRetentionDays: true,
+      },
     }),
     client.multicall([
       ["GetServerOptions"],
@@ -94,6 +99,9 @@ export async function getServerSettingsAs(
       uploadRate: systemInfo.ConnectionUploadRate,
       profileSkins: !profileSkinsDisabled,
       enableHelpCommand: server?.enableHelpCommand ?? false,
+      recordEvents: server?.recordEvents ?? false,
+      chatLogEnabled: server?.chatLogEnabled ?? false,
+      chatLogRetentionDays: server?.chatLogRetentionDays ?? 30,
     };
 
     return serverSettings;

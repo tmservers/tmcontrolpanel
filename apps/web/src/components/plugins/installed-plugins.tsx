@@ -117,7 +117,7 @@ function ConfigDialog({
           Configure
         </Button>
       </DialogTrigger>
-      <DialogContent className="w-[calc(100vw-2rem)] max-w-lg max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{plugin.name} settings</DialogTitle>
           <DialogDescription>

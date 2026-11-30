@@ -64,6 +64,8 @@ export function PaginationTable<TData, TValue, TArgs, TActionArgs>({
   const [searchInput, setSearchInput] = useState("");
   const [globalFilter, setGlobalFilter] = useState("");
 
+  const queryFilterKey = JSON.stringify(queryFilters);
+
   const { data, totalCount, loading, error, refetch } = usePaginationAPI<TData>(
     endpoint,
     pagination,
@@ -77,7 +79,7 @@ export function PaginationTable<TData, TValue, TArgs, TActionArgs>({
       ...prev,
       pageIndex: 0,
     }));
-  }, [globalFilter]);
+  }, [globalFilter, queryFilterKey]);
 
   useEffect(() => {
     const timeout = setTimeout(() => {
@@ -132,7 +134,7 @@ export function PaginationTable<TData, TValue, TArgs, TActionArgs>({
       )}
 
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-xs/relaxed text-destructive">
           Failed to load results: {error.message}
         </p>
       )}

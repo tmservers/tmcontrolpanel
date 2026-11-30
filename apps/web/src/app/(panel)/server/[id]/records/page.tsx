@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/shell/page-header";
 import { PaginationTable } from "@/components/table/pagination-table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { createRecordsActions } from "./actions";
@@ -13,6 +14,10 @@ export default async function ServerRecordsPage({
 
   return (
     <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Records"
+        description="Recorded match results and map records from this server."
+      />
       <Tabs defaultValue="matches" className="w-full">
         <TabsList className="w-full">
           <TabsTrigger value="matches">Matches</TabsTrigger>

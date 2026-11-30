@@ -1,6 +1,6 @@
 {
   "name": "tmcontrolpanel",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "private": true,
   "workspaces": [
     "apps/*",
@@ -28,7 +28,6 @@
     "rotate:encryption-keys": "bun scripts/rotate-encryption-keys.ts"
   },
   "overrides": {
-    "@radix-ui/react-focus-scope": "1.1.7",
     "fast-uri": "^3.1.8",
     "follow-redirects": "^1.16.1",
     "form-data": "^4.0.6",

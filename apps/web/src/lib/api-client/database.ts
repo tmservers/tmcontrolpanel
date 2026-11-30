@@ -1,13 +1,17 @@
 import type * as ApiKeys from "@/services/database/api-keys";
+import type * as ChatMessages from "@/services/database/chat-messages";
 import type * as Ecircuitmania from "@/services/database/ecircuitmania";
+import type * as GroupBans from "@/services/database/group-bans";
 import type * as Maps from "@/services/database/maps";
 import type * as Matches from "@/services/database/matches";
 import type * as Notifications from "@/services/database/notifications";
 import type * as Records from "@/services/database/records";
 import type * as Roles from "@/services/database/roles";
+import type * as ScheduledTasks from "@/services/database/scheduled-tasks";
 import type * as ServerPlugins from "@/services/database/server-plugins";
 import type * as Servers from "@/services/database/servers";
 import type * as Users from "@/services/database/users";
+import type * as Webhooks from "@/services/database/webhooks";
 import { apiGet } from "./http";
 
 // The database returns Date objects, so every call turns the timestamps back into Dates
@@ -99,3 +103,53 @@ export const getGroupApiKeys = (
     ...dates,
     signal,
   });
+
+export const exportGroupBans = (
+  groupId: string,
+): ReturnType<typeof GroupBans.exportGroupBans> =>
+  apiGet(`/api/groups/${encodeURIComponent(groupId)}/bans/export`);
+
+export const getScheduledTasks = (
+  serverId: string,
+  signal?: AbortSignal,
+): ReturnType<typeof ScheduledTasks.getScheduledTasks> =>
+  apiGet(`${server(serverId)}/scheduled-tasks`, undefined, {
+    ...dates,
+    signal,
+  });
+
+export const getServerWebhooks = (
+  serverId: string,
+  signal?: AbortSignal,
+): ReturnType<typeof Webhooks.getServerWebhooks> =>
+  apiGet(`${server(serverId)}/webhooks`, undefined, { ...dates, signal });
+
+export const getGroupWebhooks = (
+  groupId: string,
+  signal?: AbortSignal,
+): ReturnType<typeof Webhooks.getGroupWebhooks> =>
+  apiGet(`/api/groups/${encodeURIComponent(groupId)}/webhooks`, undefined, {
+    ...dates,
+    signal,
+  });
+
+export const getWebhookDeliveries = (
+  webhookId: string,
+  signal?: AbortSignal,
+): ReturnType<typeof Webhooks.getWebhookDeliveries> =>
+  apiGet(
+    `/api/webhooks/${encodeURIComponent(webhookId)}/deliveries`,
+    undefined,
+    { ...dates, signal },
+  );
+
+export const getRecentPlayerChat = (
+  serverId: string,
+  login: string,
+  signal?: AbortSignal,
+): ReturnType<typeof ChatMessages.getRecentPlayerChat> =>
+  apiGet(
+    `${server(serverId)}/players/${encodeURIComponent(login)}/chat`,
+    undefined,
+    { ...dates, signal },
+  );

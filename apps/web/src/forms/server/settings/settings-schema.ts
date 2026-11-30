@@ -44,6 +44,14 @@ export const ServerSettingsSchema = z.object({
   profileSkins: z.boolean(),
 
   enableHelpCommand: z.boolean().optional(),
+  recordEvents: z.boolean().optional(),
+  chatLogEnabled: z.boolean().optional(),
+  chatLogRetentionDays: z.coerce
+    .number()
+    .int()
+    .min(1, "Keep chat for at least 1 day")
+    .max(365, "Keep chat for at most 365 days")
+    .optional(),
 });
 
 export type ServerSettingsSchemaType = z.infer<typeof ServerSettingsSchema>;

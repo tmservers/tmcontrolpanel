@@ -6,6 +6,7 @@ import {
 } from "@tmcontrolpanel/shared";
 import { AppError, errorMessage } from "../errors";
 import type { Logger } from "../logger";
+import { metrics } from "../metrics";
 import type { Clock } from "../ports";
 import type { ServerRegistry } from "../server/server-registry";
 import type { ServerRuntime } from "../server/server-runtime";
@@ -65,6 +66,15 @@ const takeover: Record<
   },
 };
 
+const leasesAcquired = metrics.counter(
+  "tmcp_cluster_lease_acquired_total",
+  "Server leases this worker acquired",
+);
+const leasesLost = metrics.counter(
+  "tmcp_cluster_lease_lost_total",
+  "Server leases this worker gave up or lost, by reason",
+);
+
 const isHandoverReason = (value: unknown): value is HandoverReason =>
   typeof value === "string" && value in goodbye && value !== "removed";
 
@@ -108,6 +118,11 @@ export class WorkerNode {
       claimIntervalMs: options.claimIntervalMs,
       rebalanceIntervalMs: options.rebalanceIntervalMs,
     });
+    metrics.gauge(
+      "tmcp_cluster_leases_owned",
+      "Server leases this worker holds",
+      () => this.ownership.ownedIds().length,
+    );
 
     registry.events.on("connect", (serverId) =>
       this.statusChanged(serverId, { event: "connect", serverId }),
@@ -190,10 +205,17 @@ export class WorkerNode {
       case "server.plugins.updated":
         await runtime?.refreshPlugins();
         return;
+      case "server.tasks.updated":
+        await runtime?.refreshTasks();
+        return;
+      case "server.bans.updated":
+        await runtime?.refreshBans();
+        return;
     }
   }
 
   private onOwned(serverId: string) {
+    leasesAcquired.inc();
     const runtime = this.options.registry.add(serverId);
     if (!runtime) return;
 
@@ -263,6 +285,7 @@ export class WorkerNode {
   }
 
   private async onLost(serverId: string, reason: LossReason) {
+    leasesLost.inc({ reason });
     const { store } = this.options;
     const handover = this.handoverReason(serverId, reason);
     this.detach.get(serverId)?.();

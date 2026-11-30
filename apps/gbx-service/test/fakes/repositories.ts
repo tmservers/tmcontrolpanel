@@ -245,6 +245,19 @@ export class InMemoryRecordRepository implements RecordRepository {
     this.saved.push(record);
   }
 
+  async detachFinishes(matchId: string, round: number, login?: string) {
+    for (const record of this.saved) {
+      if (
+        record.matchId === matchId &&
+        record.round === round &&
+        record.time > 0 &&
+        (login === undefined || record.login === login)
+      ) {
+        record.matchId = null;
+      }
+    }
+  }
+
   async findLocalRecord() {
     return this.localRecord;
   }

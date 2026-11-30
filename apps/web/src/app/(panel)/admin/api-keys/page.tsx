@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/shell/page-header";
 import { PaginationTable } from "@/components/table/pagination-table";
 import { hasPermission } from "@/lib/auth";
 import { routePermissions, routes } from "@/routes";
@@ -14,6 +15,10 @@ export default async function AdminApiKeysPage() {
 
   return (
     <div className="flex flex-col gap-6">
+      <PageHeader
+        title="API Keys"
+        description="Keys that let external tools use the public API, across every server and group."
+      />
       <PaginationTable
         createColumns={canRevoke ? createColumns : createReadOnlyColumns}
         endpoint="/api/api-keys"

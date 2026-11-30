@@ -1,0 +1,81 @@
+import { describe, expect, it, vi } from "vitest";
+import { TypedEventBus } from "../../../src/core/events";
+import { LiveState } from "../../../src/core/live/live-state";
+import type { ServerEventMap } from "../../../src/core/server/server-events";
+import { ServerNotifier } from "../../../src/core/webhooks/server-notifier";
+import { silentLogger } from "../../fakes/logger";
+
+function setup() {
+  const bus = new TypedEventBus<ServerEventMap>();
+  const state = new LiveState();
+  state.liveInfo.type = "timeattack";
+  const emit = vi.fn();
+  let disposing = false;
+  const notifier = new ServerNotifier({
+    serverId: "s1",
+    serverName: () => "Server",
+    bus,
+    state,
+    events: { emit },
+    disposing: () => disposing,
+    log: silentLogger,
+    connections: {
+      swap: vi.fn(async (_id, next) => (next === "up" ? null : "up")),
+    },
+  });
+  return {
+    bus,
+    state,
+    emit,
+    notifier,
+    disposing: (value: boolean) => {
+      disposing = value;
+    },
+  };
+}
+
+describe("ServerNotifier", () => {
+  it("emits connected only after a state change and suppresses disposal disconnects", async () => {
+    const ctx = setup();
+    ctx.bus.emit("connect");
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(ctx.emit).toHaveBeenCalledWith(
+      "s1",
+      "Server",
+      "server.connected",
+      {},
+    );
+    ctx.disposing(true);
+    ctx.bus.emit("disconnect");
+    await new Promise((resolve) => setImmediate(resolve));
+    expect(ctx.emit).toHaveBeenCalledTimes(1);
+  });
+
+  it("sorts EndMatch standings and maps successful kick and ban calls", () => {
+    const ctx = setup();
+    ctx.bus.emit("scores", {
+      section: "EndMatch",
+      players: [
+        { rank: 2, login: "b", name: "Bee", matchpoints: 4, bestracetime: 0 },
+        { rank: 1, login: "a", name: "A", matchpoints: 5, bestracetime: 1234 },
+      ],
+      useteams: false,
+      winnerteam: -1,
+      winnerplayer: "a",
+      teams: [],
+    } as never);
+    expect(ctx.emit.mock.calls[0][2]).toBe("match.finished");
+    expect(
+      (ctx.emit.mock.calls[0][3] as any).standings.map((p: any) => p.login),
+    ).toEqual(["a", "b"]);
+    ctx.notifier.gbxCall("Kick", ["login", "reason"]);
+    ctx.notifier.gbxCall("BanAndBlackList", ["bad", "rule"]);
+    ctx.notifier.gbxCall("SetGameMode", ["x"]);
+    expect(
+      ctx.emit.mock.calls.slice(1).map((call) => [call[2], call[3]]),
+    ).toEqual([
+      ["player.kicked", { login: "login", reason: "reason" }],
+      ["player.banned", { login: "bad", reason: "rule", blacklisted: true }],
+    ]);
+  });
+});

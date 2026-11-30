@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/shell/page-header";
 import { PaginationTable } from "@/components/table/pagination-table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { auth, hasPermission } from "@/lib/auth";
@@ -15,6 +16,9 @@ export default async function AdminServersPage() {
   }
 
   const canCreate = await hasPermission(routePermissions.admin.servers.create);
+  const canQuickSetup = await hasPermission(
+    routePermissions.admin.hetzner.create,
+  );
   const canViewClients = (await auth())?.user.admin === true;
 
   const { data: recentlyCreatedServers } =
@@ -22,6 +26,10 @@ export default async function AdminServersPage() {
 
   return (
     <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Servers"
+        description="Every dedicated server the panel connects to, and the GBX workers holding their connections."
+      />
       {canViewClients ? (
         <Tabs defaultValue="servers" className="w-full">
           <TabsList className="w-full">
@@ -35,7 +43,7 @@ export default async function AdminServersPage() {
               endpoint="/api/servers"
               actions={createActions}
               actionsAllowed={canCreate}
-              actionsArgs={{ recentlyCreatedServers }}
+              actionsArgs={{ recentlyCreatedServers, canQuickSetup }}
               filter
             />
           </TabsContent>
@@ -52,7 +60,7 @@ export default async function AdminServersPage() {
           endpoint="/api/servers"
           actions={createActions}
           actionsAllowed={canCreate}
-          actionsArgs={{ recentlyCreatedServers }}
+          actionsArgs={{ recentlyCreatedServers, canQuickSetup }}
           filter
         />
       )}

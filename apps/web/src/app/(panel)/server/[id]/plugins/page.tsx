@@ -1,4 +1,6 @@
 import InstalledPlugins from "@/components/plugins/installed-plugins";
+import HudLayout from "@/components/servers/plugins/hud-layout";
+import { PageHeader } from "@/components/shell/page-header";
 import ServerThemeForm from "@/components/theme/server-theme-form";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -45,12 +47,17 @@ export default async function ServerPluginsPage({
 
   return (
     <div className="flex flex-col gap-6 h-full">
+      <PageHeader
+        title="Plugins"
+        description="Plugins installed on this server, the HUD layout and the server theme."
+      />
       <Tabs defaultValue="plugins" className="w-full">
         <TabsList className="w-full">
           <TabsTrigger value="plugins">Plugins</TabsTrigger>
           <TabsTrigger value="server-plugins">Server Plugins</TabsTrigger>
           <TabsTrigger value="chat">Chat</TabsTrigger>
           <TabsTrigger value="theme">Theme</TabsTrigger>
+          <TabsTrigger value="hud">HUD Layout</TabsTrigger>
         </TabsList>
 
         <TabsContent value="plugins" className="flex flex-col gap-6">
@@ -88,6 +95,12 @@ export default async function ServerPluginsPage({
             ) : (
               <p className="text-destructive">Failed to load the theme.</p>
             )}
+          </Card>
+        </TabsContent>
+
+        <TabsContent value="hud" className="flex flex-col gap-6">
+          <Card className="p-6">
+            <HudLayout serverId={id} />
           </Card>
         </TabsContent>
       </Tabs>

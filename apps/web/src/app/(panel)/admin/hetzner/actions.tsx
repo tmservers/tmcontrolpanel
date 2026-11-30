@@ -7,12 +7,14 @@ import { IconPlus } from "@tabler/icons-react";
 
 export const createActions = (refetch: () => void) => {
   return (
-    <Modal closeOnBackdropClick={false}>
-      <AddProjectModal onSubmit={refetch} />
-      <Button collapse="sm">
-        <IconPlus />
-        Add Project
-      </Button>
-    </Modal>
+    <div className="flex gap-2">
+      <Modal closeOnBackdropClick={false}>
+        <AddProjectModal onSubmit={refetch} />
+        <Button collapse="sm">
+          <IconPlus />
+          Add Project
+        </Button>
+      </Modal>
+    </div>
   );
 };

@@ -5,7 +5,11 @@ import type {
   NotificationDto,
   PlayerInfo,
   PluginManifest,
+  ScheduledTaskStatus,
   ThemeData,
+  UiModuleOverride,
+  WebhookPayload,
+  WebhookType,
 } from "@tmcontrolpanel/shared";
 
 // Persistence and external-service ports used by the core. Implemented in infra/, faked in tests.
@@ -19,6 +23,10 @@ export interface ServerRecord {
   password: string;
   chat: ChatConfig;
   enableHelpCommand: boolean;
+  // Store every raw callback in the event archive, when one is configured
+  recordEvents: boolean;
+  // Keep player chat in the database, pruned after chatLogRetentionDays
+  chatLog: ChatLogSettings;
   // Resolved from the server, its groups and the default
   theme: ManialinkTheme;
   // The same settings as a preset; the Default preset when absent
@@ -47,6 +55,18 @@ export interface InstalledPackageRef {
   yanked?: boolean;
 }
 
+// Stores raw server callbacks. Both methods are synchronous, never throw and never wait on I/O.
+export interface EventArchive {
+  record(serverId: string, method: string, data: unknown): void;
+  // A line of our own, such as a connect marker, so gaps in the recording are visible
+  mark(serverId: string, name: string, payload: object): void;
+}
+
+export interface ObjectStore {
+  // Overwrites an existing object; rejects when it was not stored
+  put(key: string, body: Uint8Array): Promise<void>;
+}
+
 export interface ServerRepository {
   // Non-deleted servers only
   listActiveIds(): Promise<string[]>;
@@ -62,6 +82,11 @@ export interface ServerRepository {
     pluginId: string,
     enabled: boolean,
   ): Promise<void>;
+}
+
+// Saved HUD layouts, written by the panel
+export interface UiModuleRepository {
+  find(serverId: string, script: string): Promise<UiModuleOverride[]>;
 }
 
 export interface PluginPackageRepository {
@@ -231,6 +256,8 @@ export interface LocalRecord {
 export interface RecordRepository {
   // Upserts on (matchId, login, round) when both are set, inserts otherwise
   save(record: RecordInput): Promise<void>;
+  // Takes a round's finishes out of the match, so a replay cannot overwrite them
+  detachFinishes(matchId: string, round: number, login?: string): Promise<void>;
   // Best time on this server and on servers sharing records through a group
   findLocalRecord(
     serverId: string,
@@ -313,3 +340,153 @@ export const systemClock: Clock = {
   clearTimeout: (handle) => clearTimeout(handle as NodeJS.Timeout),
   sleep: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
 };
+
+export interface ScheduledTaskRecord {
+  id: string;
+  serverId: string;
+  name: string;
+  type: string;
+  params: unknown;
+  cron: string | null;
+  intervalMinutes: number | null;
+  timezone: string;
+  nextRunAt: Date | null;
+}
+
+export interface ScheduledTaskRunRecord {
+  taskId: string;
+  serverId: string;
+  name: string;
+  type: string;
+  status: ScheduledTaskStatus;
+  scheduledFor: Date;
+  startedAt: Date;
+  durationMs: number;
+  error: string | null;
+  details: Record<string, unknown> | null;
+}
+
+export interface ScheduledTaskRepository {
+  // Enabled, not deleted tasks of one server
+  listEnabled(serverId: string): Promise<ScheduledTaskRecord[]>;
+  // Moves nextRunAt from `expected` to `next`; false when another worker or an edit got there first
+  claim(
+    taskId: string,
+    expected: Date | null,
+    next: Date | null,
+  ): Promise<boolean>;
+  // Stores the last-run columns and writes the audit entry
+  recordRun(run: ScheduledTaskRunRecord): Promise<void>;
+}
+
+export interface WebhookTarget {
+  id: string;
+  type: WebhookType;
+  url: string;
+  secret: string | null;
+  events: string[];
+  enabled: boolean;
+}
+
+export interface WebhookDeliveryJob {
+  id: string;
+  webhookId: string;
+  serverId: string;
+  attempts: number;
+  payload: WebhookPayload;
+}
+
+export interface WebhookAttemptResult {
+  status: "success" | "pending" | "failed";
+  attempts: number;
+  nextAttemptAt: Date | null;
+  responseStatus: number | null;
+  error: string | null;
+  durationMs: number;
+}
+
+export interface ActiveGroupBan {
+  groupName: string;
+  reason: string;
+  expiresAt: Date | null;
+}
+
+// Bans of the groups a server is in
+export interface GroupBanRepository {
+  // The ban that applies to the login on this server right now, if any
+  findActive(
+    serverId: string,
+    login: string,
+    now: Date,
+  ): Promise<ActiveGroupBan | null>;
+  // Logins among these that are banned on this server right now
+  findBannedLogins(
+    serverId: string,
+    logins: string[],
+    now: Date,
+  ): Promise<Map<string, ActiveGroupBan>>;
+}
+
+export interface ChatLogSettings {
+  enabled: boolean;
+  retentionDays: number;
+}
+
+export interface ChatLogEntry {
+  login: string;
+  nickName: string;
+  message: string;
+  // Set for a whisper to one player
+  recipient?: string;
+  createdAt: Date;
+}
+
+// Stored player chat of a server
+export interface ChatLogRepository {
+  append(serverId: string, entries: ChatLogEntry[]): Promise<void>;
+  // Deletes messages created before the cutoff; returns how many
+  prune(serverId: string, before: Date): Promise<number>;
+}
+
+// Webhook config and the delivery outbox
+export interface WebhookRepository {
+  // Enabled webhooks of the server and of the groups it is in
+  findTargets(serverId: string): Promise<WebhookTarget[]>;
+  // Also returns disabled webhooks, so the panel can test them
+  findById(webhookId: string): Promise<WebhookTarget | null>;
+  // Rows start as "sending", leased until leaseUntil so a sweep doesn't pick them up meanwhile
+  createDeliveries(
+    serverId: string,
+    payload: WebhookPayload,
+    webhookIds: string[],
+    leaseUntil: Date,
+  ): Promise<WebhookDeliveryJob[]>;
+  // Due rows (pending, or sending with an expired lease) of these servers, leased atomically
+  claimDue(
+    serverIds: string[],
+    now: Date,
+    leaseUntil: Date,
+    limit: number,
+  ): Promise<WebhookDeliveryJob[]>;
+  saveAttempt(id: string, result: WebhookAttemptResult): Promise<void>;
+  // Deletes log rows created before the cutoff; returns how many
+  prune(before: Date): Promise<number>;
+}
+
+export interface WebhookHttpRequest {
+  url: string;
+  headers: Record<string, string>;
+  body: string;
+  timeoutMs: number;
+}
+
+// POSTs to a webhook URL; refuses private addresses unless the operator allowed the host
+export interface WebhookSender {
+  send(request: WebhookHttpRequest): Promise<{ status: number; body: string }>;
+}
+
+// Last announced connection state per server, shared by all workers so a handover stays silent
+export interface ConnectionStateStore {
+  // Stores the state and returns the previous one, null when unknown
+  swap(serverId: string, state: "up" | "down"): Promise<string | null>;
+}

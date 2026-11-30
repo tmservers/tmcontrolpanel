@@ -1,11 +1,11 @@
 import { getHetznerServers } from "@/actions/hetzner/util";
 import { doServerActionWithAuth } from "@/lib/actions";
 import { getClient } from "@/lib/dbclient";
+import { accessibleServerIds } from "@/lib/server-access";
 import { getErrorMessage } from "@/lib/utils";
 import { HetznerServer } from "@/types/api/hetzner/servers";
 import { ServerError, ServerResponse } from "@/types/responses";
 import { HetznerProjectRole } from "@tmcontrolpanel/db";
-import { Session } from "next-auth";
 import "server-only";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
@@ -50,16 +50,6 @@ export interface DashboardAdminStats {
     createdAt: Date;
     user: { login: string; nickName: string } | null;
   }[];
-}
-
-// Servers the user can open, directly or through a group; null means all of them
-function accessibleServerIds(session: Session): string[] | null {
-  if (session.user.admin) return null;
-  const ids = new Set(session.user.servers.map((s) => s.id));
-  for (const group of session.user.groups) {
-    for (const server of group.servers) ids.add(server.id);
-  }
-  return [...ids];
 }
 
 // Only the fields the dashboard shows; labels carry credentials and stay behind

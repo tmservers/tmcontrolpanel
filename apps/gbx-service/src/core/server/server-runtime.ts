@@ -40,6 +40,7 @@ import { ActionGroup } from "../manialink/components/action-group";
 import { ManialinkService } from "../manialink/manialink-service";
 import type { TemplateRenderer } from "../manialink/template-renderer";
 import { GroupBanGuard } from "../moderation/group-ban-guard";
+import { PlayerSessionTracker } from "../players/player-session-tracker";
 import { createPluginContext } from "../plugins/plugin-context";
 import { PluginHost } from "../plugins/plugin-host";
 import type { PackageLoader } from "../plugins/sandbox/package-loader";
@@ -59,6 +60,7 @@ import {
   type NadeoRecordsProvider,
   type NotificationRepository,
   type PlayerRepository,
+  type PlayerSessionRepository,
   type RecordRepository,
   type ScheduledTaskRepository,
   type ServerFileLister,
@@ -131,6 +133,8 @@ export interface RuntimeDependencies {
   groupBans?: GroupBanRepository;
   // Stored player chat; without it chat is never kept
   chatLog?: ChatLogRepository;
+  // Player visits; without it playtime and first/last seen aren't recorded
+  playerSessions?: PlayerSessionRepository;
 }
 
 const API_VERSION = "2023-04-24";
@@ -175,6 +179,7 @@ export class ServerRuntime {
   private readonly scheduler: TaskScheduler | null;
   private readonly banGuard: GroupBanGuard | null;
   private readonly chatLog: ChatLogRecorder | null;
+  private readonly playerSessions: PlayerSessionTracker | null;
   private session: GbxSession | null = null;
   private connected = false;
   private readonly pluginWarnings = new Map<
@@ -456,6 +461,26 @@ export class ServerRuntime {
       }
     });
 
+    const sessions = deps.playerSessions
+      ? new PlayerSessionTracker({
+          serverId,
+          repo: deps.playerSessions,
+          clock,
+          log: log.child({ module: "player-sessions" }),
+        })
+      : null;
+    this.playerSessions = sessions;
+    bus.on("playerConnect", (player) =>
+      sessions?.connect({ login: player.login, nickName: player.nickName }),
+    );
+    bus.on("playerDisconnect", (login) => sessions?.disconnect(login));
+    bus.on("playerList", (players) =>
+      sessions?.sync(
+        players.map((p) => ({ login: p.login, nickName: p.nickName })),
+      ),
+    );
+    bus.on("disconnect", () => sessions?.connectionLost());
+
     this.scheduler = deps.scheduledTasks
       ? new TaskScheduler({
           serverId,
@@ -567,6 +592,7 @@ export class ServerRuntime {
     this.disposing = true;
     this.supervisor.stop();
     await this.closeSession(reason);
+    await this.playerSessions?.stop();
     this.events.clear();
   }
 

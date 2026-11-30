@@ -21,6 +21,7 @@ export const queryKeys = {
   players: (serverId: string) => ["servers", serverId, "players"] as const,
   playerChat: (serverId: string, login: string) =>
     ["servers", serverId, "players", login, "chat"] as const,
+  playerProfile: (login: string) => ["players", login, "profile"] as const,
   jukebox: (serverId: string) => ["servers", serverId, "jukebox"] as const,
   mapList: (serverId: string) => ["servers", serverId, "maps"] as const,
   localMaps: (serverId: string) => ["servers", serverId, "local-maps"] as const,

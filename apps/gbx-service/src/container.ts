@@ -27,6 +27,7 @@ import {
   PrismaMatchRepository,
   PrismaNotificationRepository,
   PrismaPlayerRepository,
+  PrismaPlayerSessionRepository,
   PrismaPluginCatalogRepository,
   PrismaPluginPackageRepository,
   PrismaPluginStorageRepository,
@@ -250,6 +251,7 @@ export async function createContainer(
     uiModules: new PrismaUiModuleRepository(db),
     groupBans: new PrismaGroupBanRepository(db),
     chatLog: new PrismaChatLogRepository(db),
+    playerSessions: new PrismaPlayerSessionRepository(db),
   };
 
   const registry = new ServerRegistry({

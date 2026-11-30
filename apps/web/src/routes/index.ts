@@ -36,6 +36,7 @@ export const routes = {
     index: "/plugins",
     detail: "/plugins/:slug",
   },
+  playerProfile: "/players/:login",
   apiDocs: "/api/v1/docs",
   settings: "/settings",
   login: "/login",
@@ -233,6 +234,17 @@ export const breadCrumbs: {
     breadCrumbs: [
       {
         label: "Dashboard",
+      },
+    ],
+  },
+  {
+    path: routes.playerProfile,
+    breadCrumbs: [
+      {
+        label: "Players",
+      },
+      {
+        label: "Profile",
       },
     ],
   },

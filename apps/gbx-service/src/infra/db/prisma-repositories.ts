@@ -23,7 +23,9 @@ import type {
   MatchRepository,
   NewMap,
   NotificationRepository,
+  OnlinePlayer,
   PlayerRepository,
+  PlayerSessionRepository,
   PluginCatalogRepository,
   PluginPackageRepository,
   PluginStorageRepository,
@@ -853,5 +855,106 @@ export class PrismaChatLogRepository implements ChatLogRepository {
       where: { serverId, createdAt: { lt: before } },
     });
     return count;
+  }
+}
+
+// VARCHAR(191) on MySQL
+const NICKNAME_MAX = 191;
+// Two missed heartbeats (5 min each) plus slack
+const STALE_SESSION_MS = 11 * 60_000;
+
+export class PrismaPlayerSessionRepository implements PlayerSessionRepository {
+  constructor(private readonly db: DbClient) {}
+
+  async open(serverId: string, player: OnlinePlayer, at: Date): Promise<void> {
+    await this.db.playerSessions.updateMany({
+      where: { serverId, login: player.login, endedAt: null },
+      data: { endedAt: at, lastSeenAt: at },
+    });
+    await this.db.playerSessions.create({
+      data: {
+        serverId,
+        login: player.login,
+        nickName: player.nickName.slice(0, NICKNAME_MAX),
+        connectedAt: at,
+        lastSeenAt: at,
+      },
+    });
+  }
+
+  // lastSeenAt <= at: a late write from a previous owner must not end sessions the new owner opened
+  async close(serverId: string, login: string, at: Date): Promise<void> {
+    await this.db.playerSessions.updateMany({
+      where: { serverId, login, endedAt: null, lastSeenAt: { lte: at } },
+      data: { lastSeenAt: at, endedAt: at },
+    });
+  }
+
+  async sync(
+    serverId: string,
+    online: OnlinePlayer[],
+    at: Date,
+  ): Promise<void> {
+    const sessions = await this.db.playerSessions.findMany({
+      where: { serverId, endedAt: null },
+      select: { id: true, login: true, lastSeenAt: true, connectedAt: true },
+      orderBy: { connectedAt: "desc" },
+    });
+    const onlineLogins = new Set(online.map((player) => player.login));
+    const freshSince = at.getTime() - STALE_SESSION_MS;
+    const kept = new Map<string, string>();
+    const ended: typeof sessions = [];
+    for (const session of sessions) {
+      // Newest first; a stale one is from before an outage and would count the downtime as playtime
+      const fresh = session.lastSeenAt.getTime() >= freshSince;
+      if (
+        fresh &&
+        onlineLogins.has(session.login) &&
+        !kept.has(session.login)
+      ) {
+        kept.set(session.login, session.id);
+      } else {
+        ended.push(session);
+      }
+    }
+
+    for (const session of ended) {
+      await this.db.playerSessions.update({
+        where: { id: session.id },
+        data: { endedAt: session.lastSeenAt },
+      });
+    }
+    if (kept.size > 0) {
+      await this.db.playerSessions.updateMany({
+        where: { id: { in: [...kept.values()] } },
+        data: { lastSeenAt: at },
+      });
+    }
+    const missing = online.filter((player) => !kept.has(player.login));
+    if (missing.length > 0) {
+      await this.db.playerSessions.createMany({
+        data: missing.map((player) => ({
+          serverId,
+          login: player.login,
+          nickName: player.nickName.slice(0, NICKNAME_MAX),
+          connectedAt: at,
+          lastSeenAt: at,
+        })),
+      });
+    }
+  }
+
+  async touch(serverId: string, at: Date): Promise<void> {
+    await this.db.playerSessions.updateMany({
+      where: { serverId, endedAt: null, lastSeenAt: { lte: at } },
+      data: { lastSeenAt: at },
+    });
+  }
+
+  async closeAll(serverId: string, at: Date): Promise<void> {
+    await this.db.playerSessions.updateMany({
+      where: { serverId, endedAt: null, lastSeenAt: { lte: at } },
+      data: { lastSeenAt: at, endedAt: at },
+    });
   }
 }

@@ -448,6 +448,23 @@ export interface ChatLogRepository {
   prune(serverId: string, before: Date): Promise<number>;
 }
 
+export interface OnlinePlayer {
+  login: string;
+  nickName: string;
+}
+
+// Player visits per server, for playtime and first/last seen
+export interface PlayerSessionRepository {
+  // Ends any open session of the login first
+  open(serverId: string, player: OnlinePlayer, at: Date): Promise<void>;
+  close(serverId: string, login: string, at: Date): Promise<void>;
+  // Ends open sessions of logins not in `online` at their lastSeenAt; opens one for each online login without one
+  sync(serverId: string, online: OnlinePlayer[], at: Date): Promise<void>;
+  // Moves lastSeenAt of every open session to `at`
+  touch(serverId: string, at: Date): Promise<void>;
+  closeAll(serverId: string, at: Date): Promise<void>;
+}
+
 // Webhook config and the delivery outbox
 export interface WebhookRepository {
   // Enabled webhooks of the server and of the groups it is in

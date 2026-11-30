@@ -33,6 +33,7 @@ The following features depend on this installation's configuration:
 - **Integrations and plugins:** Nadeo, Trackmania Exchange, Hetzner, result-submission services, and installed plugins may process information needed to perform enabled functions. Plugin access depends on the permissions granted by administrators.
 - **Event archive:** if enabled, raw dedicated server callbacks are stored in the operator's Cloudflare R2 bucket. They can include chat, logins, account IDs, and manialink form input.
 - **Chat log:** if enabled per server, player chat messages (server, login, nickname, message text, and timestamp) are stored in the panel database; slash commands are excluded and messages are limited to 1,000 characters. Server moderators and admins, directly or through a group, can read them. The default retention is 30 days and can be configured from 1 to 365 days.
+- **Player sessions:** when a player joins or leaves a server, the panel stores the server, login, nickname, and join, last-seen, and leave times. Player profiles use these sessions to show known nicknames, first and last seen, and playtime per server, combined with records, match results, moderation history, and stored chat. Users only see this information for servers they can open; moderation history and chat are shown only for servers and groups they moderate.
 
 ## Who can access information
 
@@ -42,7 +43,7 @@ Panel administrators and other authorized users can access information according
 
 Disabling an account or removing an item from view does not necessarily erase its underlying records. Some records are marked as deleted and remain stored until separately removed. Backups may retain earlier copies according to 30 days.
 
-Chat messages older than the server's configured retention period are deleted hourly, including after chat logging is turned off. Deleting a server also deletes its chat messages.
+Chat messages older than the server's configured retention period are deleted hourly, including after chat logging is turned off. Deleting a server also deletes its chat messages and player sessions. Player sessions are otherwise kept until removed.
 
 ## Your choices and requests
 

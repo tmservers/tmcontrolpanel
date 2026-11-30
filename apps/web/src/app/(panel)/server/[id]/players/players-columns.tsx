@@ -11,6 +11,7 @@ import {
 } from "@/actions/gbx/player";
 import BooleanDisplay from "@/components/boolean-display";
 import ConfirmModal from "@/components/modals/confirm-modal";
+import { PlayerProfileLink } from "@/components/players/player-profile-link";
 import { DataTableColumnHeader } from "@/components/table/data-table-column-header";
 import { Button } from "@/components/ui/button";
 import {
@@ -52,6 +53,7 @@ export const createColumns = (
     header: ({ column }) => (
       <DataTableColumnHeader column={column} title={"Login"} />
     ),
+    cell: ({ row }) => <PlayerProfileLink login={row.original.login} />,
   },
   {
     accessorKey: "teamId",

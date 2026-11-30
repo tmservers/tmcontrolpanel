@@ -25,6 +25,8 @@ export interface ServerRecord {
   enableHelpCommand: boolean;
   // Store every raw callback in the event archive, when one is configured
   recordEvents: boolean;
+  // Keep player chat in the database, pruned after chatLogRetentionDays
+  chatLog: ChatLogSettings;
   // Resolved from the server, its groups and the default
   theme: ManialinkTheme;
   // The same settings as a preset; the Default preset when absent
@@ -395,6 +397,27 @@ export interface WebhookAttemptResult {
   responseStatus: number | null;
   error: string | null;
   durationMs: number;
+}
+
+export interface ChatLogSettings {
+  enabled: boolean;
+  retentionDays: number;
+}
+
+export interface ChatLogEntry {
+  login: string;
+  nickName: string;
+  message: string;
+  // Set for a whisper to one player
+  recipient?: string;
+  createdAt: Date;
+}
+
+// Stored player chat of a server
+export interface ChatLogRepository {
+  append(serverId: string, entries: ChatLogEntry[]): Promise<void>;
+  // Deletes messages created before the cutoff; returns how many
+  prune(serverId: string, before: Date): Promise<number>;
 }
 
 // Webhook config and the delivery outbox

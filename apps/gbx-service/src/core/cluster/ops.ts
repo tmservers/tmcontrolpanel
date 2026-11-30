@@ -1,5 +1,6 @@
 import type {
   ChatConfig,
+  ChatMessageBody,
   PointsBody,
   UiModuleOverride,
   WebhookEventType,
@@ -105,8 +106,16 @@ export const runtimeOps = {
       ),
     );
   },
-  chat: async (r: ServerRuntime, a: { message: string; login?: string }) => {
+  chat: async (r: ServerRuntime, a: ChatMessageBody) => {
     await gbxOperation(() => r.commands.sendChat(a.message, a.login));
+    if (a.author) {
+      r.recordPanelChat(
+        a.author.login,
+        a.author.nickName,
+        a.author.message,
+        a.login,
+      );
+    }
     return null;
   },
   chatConfig: async (r: ServerRuntime, a: ChatConfig) =>

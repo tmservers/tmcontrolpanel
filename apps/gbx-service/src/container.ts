@@ -20,6 +20,7 @@ import { TicketVerifier } from "./http/ws/ticket-verifier";
 import { R2ObjectStore } from "./infra/archive/r2-store";
 import { SpoolEventArchive } from "./infra/archive/spool-archive";
 import {
+  PrismaChatLogRepository,
   PrismaFirstPartyRepository,
   PrismaMapRepository,
   PrismaMatchRepository,
@@ -244,6 +245,7 @@ export async function createContainer(
     events: webhooks,
     connectionStates: new RedisConnectionStateStore(redis),
     uiModules: new PrismaUiModuleRepository(db),
+    chatLog: new PrismaChatLogRepository(db),
   };
 
   const registry = new ServerRegistry({

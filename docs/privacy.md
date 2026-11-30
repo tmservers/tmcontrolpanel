@@ -1,6 +1,6 @@
 # Privacy
 
-Last updated: 25/11/2026
+Last updated: 30/11/2026
 
 This notice explains how TMControlPanel handles personal information when you use TMControlPanel or play on the Trackmania servers it manages. TMControlPanel is self-hosted software; the operator of this installation determines how it is configured and how information is used.
 
@@ -32,6 +32,7 @@ The following features depend on this installation's configuration:
 - **AI assistant:** if Codriver is enabled and used, requests and relevant game or server context are sent to the configured AI services. The panel can store request text, replies, tool actions, feedback, and usage information.
 - **Integrations and plugins:** Nadeo, Trackmania Exchange, Hetzner, result-submission services, and installed plugins may process information needed to perform enabled functions. Plugin access depends on the permissions granted by administrators.
 - **Event archive:** if enabled, raw dedicated server callbacks are stored in the operator's Cloudflare R2 bucket. They can include chat, logins, account IDs, and manialink form input.
+- **Chat log:** if enabled per server, player chat messages (server, login, nickname, message text, and timestamp) are stored in the panel database; slash commands are excluded and messages are limited to 1,000 characters. Server moderators and admins, directly or through a group, can read them. The default retention is 30 days and can be configured from 1 to 365 days.
 
 ## Who can access information
 
@@ -40,6 +41,8 @@ Panel administrators and other authorized users can access information according
 ## How long information is kept
 
 Disabling an account or removing an item from view does not necessarily erase its underlying records. Some records are marked as deleted and remain stored until separately removed. Backups may retain earlier copies according to 30 days.
+
+Chat messages older than the server's configured retention period are deleted hourly, including after chat logging is turned off. Deleting a server also deletes its chat messages.
 
 ## Your choices and requests
 

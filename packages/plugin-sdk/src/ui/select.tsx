@@ -149,6 +149,7 @@ Void TmcpSel_SetCustom(CMlFrame _Root, Boolean _Custom) {
   _Root.Controls[3].Hide();
   TmcpSel_Paint(_Root, False);
   Field.Visible = !_Custom;
+  Entry.Visible = _Custom;
   _Root.Controls[2].Visible = _Custom;
   if (_Custom) Entry.StartEdition();
   else Entry.SetText((Field.Controls[4] as CMlLabel).Value, False);
@@ -195,12 +196,8 @@ function DefaultSelect(props: SelectProps) {
   const dim = props.disabled ? 0.45 : undefined;
 
   return (
-    <frame
-      id={key}
-      pos={props.pos ?? [0, 0]}
-      size={[width, FIELD_HEIGHT + 4]}
-      z-index={30}
-    >
+    // No size: a sized frame clips, which would cut off the open list
+    <frame id={key} pos={props.pos ?? [0, 0]} z-index={30}>
       <Script.Functions id="tmcp-select">
         {selectFunctions({
           closedBg: color.contentAlt,
@@ -225,7 +222,7 @@ TmcpSel_Offset[${key}] = ${ms.int(offset)};
 `}</Script.Main>
       <Script.Events id="tmcp-select">{EVENTS}</Script.Events>
 
-      {/* The field sits above the entry; picking writes the entry, custom mode hides the field */}
+      {/* Picking writes the hidden entry; custom mode swaps the field for it (entry text ignores z-index) */}
       <frame size={[width, FIELD_HEIGHT]} z-index={2} hidden={startCustom}>
         <quad
           id={`${key}-toggle`}
@@ -280,6 +277,7 @@ TmcpSel_Offset[${key}] = ${ms.int(offset)};
         valuetype="Ml_String"
         valign="top"
         z-index={1}
+        hidden={!startCustom}
       />
       <label
         id={`${key}-back`}

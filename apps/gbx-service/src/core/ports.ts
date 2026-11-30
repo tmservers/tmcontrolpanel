@@ -311,6 +311,12 @@ export interface NadeoRecordsProvider {
   getAccountNames(accountIds: string[]): Promise<Record<string, string>>;
 }
 
+// File lists from a server's file manager, paths relative to the scripts or maps folder
+export interface ServerFileLister {
+  listScripts(serverId: string): Promise<string[]>;
+  listMaps(serverId: string): Promise<string[]>;
+}
+
 export interface Clock {
   now(): number;
   setTimeout(fn: () => void, ms: number): unknown;

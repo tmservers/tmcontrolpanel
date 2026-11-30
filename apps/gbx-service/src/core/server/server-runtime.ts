@@ -25,6 +25,7 @@ import {
 } from "../chat/system-commands";
 import { AppError, errorMessage } from "../errors";
 import { TypedEventBus } from "../events";
+import { GAME_HELP, GameWindows } from "../game/game-windows";
 import { ActiveConnection } from "../gbx/active-connection";
 import { parseCallback, toGbxCallback } from "../gbx/callbacks";
 import type {
@@ -60,6 +61,7 @@ import {
   type PlayerRepository,
   type RecordRepository,
   type ScheduledTaskRepository,
+  type ServerFileLister,
   type ServerRecord,
   type ServerRepository,
   type UiModuleRepository,
@@ -102,6 +104,8 @@ export interface RuntimeDependencies {
   jukebox: JukeboxStore;
   mapMetadata: MapMetadataProvider;
   nadeo: NadeoRecordsProvider;
+  // File manager lists for the files:read capability
+  files?: ServerFileLister;
   // Where plugins' captureException goes; reports are dropped without it
   errors?: ErrorReporter;
   connectTimeoutMs?: number;
@@ -164,6 +168,7 @@ export class ServerRuntime {
   private readonly chatCommands: CommandRouter;
   private readonly chat: ChatService;
   private readonly codriverWindows: CodriverWindows | null;
+  private readonly gameWindows: GameWindows;
   private readonly liveSync: LiveSync;
   private readonly handler: GameEventHandler;
   private readonly supervisor: ConnectionSupervisor;
@@ -301,6 +306,18 @@ export class ServerRuntime {
         })
       : null;
     this.codriverWindows = codriverWindows;
+    const gameWindows = new GameWindows({
+      serverId,
+      gbx,
+      actions,
+      actionGroup,
+      deps: manialinkDeps,
+      isAdmin: (login) => admins.isAdmin(login),
+      files: deps.files ?? null,
+      log,
+      now: () => clock.now(),
+    });
+    this.gameWindows = gameWindows;
     const codriver = new CodriverCommand({
       serverId,
       log,
@@ -316,10 +333,17 @@ export class ServerRuntime {
       log,
       (login, message) => chat.sendTo(login, message),
       () => ({ enabled: state.enableHelpCommand, provider: this.plugins }),
-      async (name, login, args) =>
-        (await codriver.dispatch(name, args, login)) ||
-        systemCommands.dispatch(name, login),
-      () => (deps.codriver ? CODRIVER_HELP : {}),
+      async (name, login, args) => {
+        if (name === "game") {
+          await gameWindows.open(login);
+          return true;
+        }
+        return (
+          (await codriver.dispatch(name, args, login)) ||
+          systemCommands.dispatch(name, login)
+        );
+      },
+      () => ({ ...GAME_HELP, ...(deps.codriver ? CODRIVER_HELP : {}) }),
     );
 
     this.chatCommands = commandRouter;
@@ -348,6 +372,7 @@ export class ServerRuntime {
             servers: deps.servers,
             notifications: deps.notifications,
             nadeo: deps.nadeo,
+            files: deps.files ?? null,
             clock,
             manialinks: this.manialinks,
             errors: deps.errors ?? noopErrorReporter,
@@ -392,9 +417,12 @@ export class ServerRuntime {
     bus.on("playerDisconnect", (login) => {
       admins.playerDisconnected(login);
       this.codriverWindows?.forget(login);
+      gameWindows.forget(login);
       this.manialinks.onPlayerDisconnect(login);
     });
     bus.on("modeChange", () => this.syncPlugins(false));
+    bus.on("modeChange", () => gameWindows.refresh());
+    bus.on("beginMap", () => gameWindows.refresh());
 
     this.banGuard = deps.groupBans
       ? new GroupBanGuard({
@@ -846,6 +874,7 @@ export class ServerRuntime {
     void this.notice(`Connected${about}.${note ? ` ${note}` : ""}`);
     // Pages were cleared for the new session; plugins add their buttons as they load
     this.codriverWindows?.showButton();
+    this.gameWindows.showButton();
 
     await this.syncPlugins(false);
   }
@@ -946,6 +975,7 @@ export class ServerRuntime {
     await this.plugins.unloadAll();
     this.manialinks.clear();
     this.codriverWindows?.reset();
+    this.gameWindows.reset();
     this.events.emit("disconnect");
     this.supervisor.handleConnectionLost();
   }
@@ -961,6 +991,7 @@ export class ServerRuntime {
       this.connected = false;
       this.connectedAt = null;
       this.codriverWindows?.reset();
+      this.gameWindows.reset();
       this.events.emit("disconnect");
     }
 

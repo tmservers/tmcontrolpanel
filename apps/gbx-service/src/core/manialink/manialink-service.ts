@@ -29,7 +29,7 @@ export class ManialinkService {
     login?: string,
     rerender?: () => string,
   ): void {
-    this.hide(id, login);
+    // Same id replaces the page in place; hiding first made it flicker
     const key = pageKey(id, login);
     if (rerender) this.renderers.set(key, rerender);
     else this.renderers.delete(key);

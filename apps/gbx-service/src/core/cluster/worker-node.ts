@@ -208,6 +208,9 @@ export class WorkerNode {
       case "server.tasks.updated":
         await runtime?.refreshTasks();
         return;
+      case "server.bans.updated":
+        await runtime?.refreshBans();
+        return;
     }
   }
 

@@ -10,8 +10,10 @@ import {
 } from "@tmcontrolpanel/shared";
 import { decryptServerCredential } from "@tmcontrolpanel/shared/server-credentials";
 import type {
+  ActiveGroupBan,
   FirstPartyInstall,
   FirstPartyRepository,
+  GroupBanRepository,
   LocalRecord,
   MapMetadata,
   MapRecord,
@@ -784,5 +786,49 @@ export class PrismaScheduledTaskRepository implements ScheduledTaskRepository {
         },
       }),
     ]);
+  }
+}
+
+export class PrismaGroupBanRepository implements GroupBanRepository {
+  constructor(private readonly db: DbClient) {}
+
+  async findActive(
+    serverId: string,
+    login: string,
+    now: Date,
+  ): Promise<ActiveGroupBan | null> {
+    const bans = await this.findBannedLogins(serverId, [login], now);
+    return bans.get(login) ?? null;
+  }
+
+  async findBannedLogins(
+    serverId: string,
+    logins: string[],
+    now: Date,
+  ): Promise<Map<string, ActiveGroupBan>> {
+    const rows = await this.db.groupBans.findMany({
+      where: {
+        login: { in: logins },
+        group: { deletedAt: null, groupServers: { some: { serverId } } },
+        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+      },
+      select: {
+        login: true,
+        reason: true,
+        expiresAt: true,
+        group: { select: { name: true } },
+      },
+      orderBy: { createdAt: "asc" },
+    });
+    const bans = new Map<string, ActiveGroupBan>();
+    for (const row of rows) {
+      if (bans.has(row.login)) continue;
+      bans.set(row.login, {
+        groupName: row.group.name,
+        reason: row.reason,
+        expiresAt: row.expiresAt,
+      });
+    }
+    return bans;
   }
 }

@@ -21,6 +21,7 @@ import { R2ObjectStore } from "./infra/archive/r2-store";
 import { SpoolEventArchive } from "./infra/archive/spool-archive";
 import {
   PrismaFirstPartyRepository,
+  PrismaGroupBanRepository,
   PrismaMapRepository,
   PrismaMatchRepository,
   PrismaNotificationRepository,
@@ -244,6 +245,7 @@ export async function createContainer(
     events: webhooks,
     connectionStates: new RedisConnectionStateStore(redis),
     uiModules: new PrismaUiModuleRepository(db),
+    groupBans: new PrismaGroupBanRepository(db),
   };
 
   const registry = new ServerRegistry({

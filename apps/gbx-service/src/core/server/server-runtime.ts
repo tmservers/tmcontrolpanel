@@ -37,6 +37,7 @@ import { ActionRouter } from "../manialink/action-router";
 import { ActionGroup } from "../manialink/components/action-group";
 import { ManialinkService } from "../manialink/manialink-service";
 import type { TemplateRenderer } from "../manialink/template-renderer";
+import { GroupBanGuard } from "../moderation/group-ban-guard";
 import { createPluginContext } from "../plugins/plugin-context";
 import { PluginHost } from "../plugins/plugin-host";
 import type { PackageLoader } from "../plugins/sandbox/package-loader";
@@ -47,6 +48,7 @@ import {
   type ConnectionStateStore,
   type ErrorReporter,
   type EventArchive,
+  type GroupBanRepository,
   type JukeboxStore,
   type MapMetadataProvider,
   type MapRepository,
@@ -119,6 +121,8 @@ export interface RuntimeDependencies {
   connectionStates?: ConnectionStateStore;
   // Saved HUD layouts; without it nothing is reapplied
   uiModules?: UiModuleRepository;
+  // Group bans are not enforced without it
+  groupBans?: GroupBanRepository;
 }
 
 const API_VERSION = "2023-04-24";
@@ -160,6 +164,7 @@ export class ServerRuntime {
   private readonly handler: GameEventHandler;
   private readonly supervisor: ConnectionSupervisor;
   private readonly scheduler: TaskScheduler | null;
+  private readonly banGuard: GroupBanGuard | null;
   private session: GbxSession | null = null;
   private connected = false;
   private readonly pluginWarnings = new Map<
@@ -385,6 +390,23 @@ export class ServerRuntime {
       this.manialinks.onPlayerDisconnect(login);
     });
     bus.on("modeChange", () => this.syncPlugins(false));
+
+    this.banGuard = deps.groupBans
+      ? new GroupBanGuard({
+          serverId,
+          repo: deps.groupBans,
+          gbx,
+          clock,
+          log: log.child({ module: "group-bans" }),
+        })
+      : null;
+    bus.on("playerConnect", (player) =>
+      this.banGuard?.checkPlayer(player.login),
+    );
+    // Players already on the server when the controller connects
+    bus.on("playerList", (players) =>
+      this.banGuard?.checkPlayers(players.map((player) => player.login)),
+    );
 
     this.scheduler = deps.scheduledTasks
       ? new TaskScheduler({
@@ -632,6 +654,14 @@ export class ServerRuntime {
   }
 
   // server_plugins changed in the database
+  // group_bans changed: kick connected players that are banned now
+  async refreshBans(): Promise<void> {
+    if (!this.connected || !this.banGuard) return;
+    await this.banGuard.checkPlayers(
+      this.state.activePlayers.map((player) => player.login),
+    );
+  }
+
   refreshTasks(): Promise<void> {
     return this.scheduler?.refresh() ?? Promise.resolve();
   }

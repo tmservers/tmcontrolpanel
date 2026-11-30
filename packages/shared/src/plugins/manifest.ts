@@ -25,7 +25,6 @@ export const FIRST_PARTY_PLUGIN_NAMES = [
   "ecm",
   "player-info",
   "match",
-  "game",
 ] as const;
 
 const RESERVED_SLUGS = new Set<string>([
@@ -38,6 +37,8 @@ const RESERVED_SLUGS = new Set<string>([
   "plugins",
   "core",
   "system",
+  // Built-in game window
+  "game",
   "server",
   // Codriver emits "codriver:*" events; a plugin with this slug could fake them
   "codriver",
@@ -58,6 +59,8 @@ export const NATIVE_COMMANDS = [
   // Codriver, the AI assistant
   "co",
   "ai",
+  // The built-in game window
+  "game",
 ] as const;
 
 export const PLUGIN_COMMAND = /^[a-z0-9][a-z0-9_-]{0,31}$/;

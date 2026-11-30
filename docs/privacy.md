@@ -11,7 +11,7 @@ For privacy questions or requests, contact marijn.regterschot@gmail.com.
 Depending on the features you use, we process:
 
 - **Account information:** your Trackmania account identifier, login, display name, Ubisoft identifier where available, and assigned roles, permissions, and group memberships. Sign-in takes place through Nadeo; you do not enter your Ubisoft password into this panel.
-- **Player and match information:** player logins and nicknames, in-game location information where supplied by the server, race times, checkpoints, scores, match results, and player moderation information. Gameplay information can be processed even if you do not sign in to the panel.
+- **Player and match information:** player logins and nicknames, in-game location information where supplied by the server, race times, checkpoints, scores, match results, and player moderation information. Group ban lists can share player logins, nicknames, reasons, and expiry dates across servers in a group, and group moderators can export them. Gameplay information can be processed even if you do not sign in to the panel.
 - **Content and administration activity:** files and settings you submit, notifications, and audit records of management actions, including the account involved, action, time, and relevant details.
 - **Technical information:** connection information, error reports, and service logs. Our hosting and network services may also process IP addresses, request details, and browser information.
 

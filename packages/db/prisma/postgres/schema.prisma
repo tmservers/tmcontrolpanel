@@ -61,6 +61,7 @@ model Users {
   codriverRequests    CodriverRequests[]
   apiKeys             ApiKeys[]
   webhooks            Webhooks[]
+  groupBans           GroupBans[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -110,6 +111,7 @@ model Groups {
   groupMembers GroupMember[]
   apiKeys      ApiKeys[]
   webhooks     Webhooks[]
+  bans         GroupBans[]
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -705,6 +707,27 @@ model ScheduledTasks {
 
   @@index([serverId, deletedAt])
   @@map("scheduled_tasks")
+}
+
+// A player banned on every server of a group; unbanning deletes the row, the audit log keeps history
+model GroupBans {
+  id          String    @id @default(uuid())
+  groupId     String
+  group       Groups    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  login       String
+  nickName    String    @default("")
+  reason      String    @default("") @db.VarChar(255)
+  // null: permanent
+  expiresAt   DateTime?
+  bannedById  String?
+  bannedBy    Users?    @relation(fields: [bannedById], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([groupId, login])
+  @@index([login])
+  @@map("group_bans")
 }
 
 model ChatMessages {

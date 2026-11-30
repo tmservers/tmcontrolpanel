@@ -117,6 +117,9 @@ export class ServerRegistry {
       case "server.tasks.updated":
         await this.runtimes.get(serverId)?.refreshTasks();
         return;
+      case "server.bans.updated":
+        await this.runtimes.get(serverId)?.refreshBans();
+        return;
     }
   }
 

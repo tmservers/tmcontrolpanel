@@ -156,6 +156,7 @@ export const routePermissions = {
       // Only the group's own admins; groups:edit alone does not hand out keys
       apiKeys: ["groups:id:admin"],
       webhooks: ["groups:id:admin"],
+      bans: ["groups:id:admin", "groups:id:moderator"],
     },
     servers: {
       view: [

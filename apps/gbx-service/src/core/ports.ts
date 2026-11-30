@@ -399,6 +399,28 @@ export interface WebhookAttemptResult {
   durationMs: number;
 }
 
+export interface ActiveGroupBan {
+  groupName: string;
+  reason: string;
+  expiresAt: Date | null;
+}
+
+// Bans of the groups a server is in
+export interface GroupBanRepository {
+  // The ban that applies to the login on this server right now, if any
+  findActive(
+    serverId: string,
+    login: string,
+    now: Date,
+  ): Promise<ActiveGroupBan | null>;
+  // Logins among these that are banned on this server right now
+  findBannedLogins(
+    serverId: string,
+    logins: string[],
+    now: Date,
+  ): Promise<Map<string, ActiveGroupBan>>;
+}
+
 export interface ChatLogSettings {
   enabled: boolean;
   retentionDays: number;

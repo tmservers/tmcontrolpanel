@@ -1,6 +1,7 @@
 import type * as ApiKeys from "@/services/database/api-keys";
 import type * as ChatMessages from "@/services/database/chat-messages";
 import type * as Ecircuitmania from "@/services/database/ecircuitmania";
+import type * as GroupBans from "@/services/database/group-bans";
 import type * as Maps from "@/services/database/maps";
 import type * as Matches from "@/services/database/matches";
 import type * as Notifications from "@/services/database/notifications";
@@ -102,6 +103,11 @@ export const getGroupApiKeys = (
     ...dates,
     signal,
   });
+
+export const exportGroupBans = (
+  groupId: string,
+): ReturnType<typeof GroupBans.exportGroupBans> =>
+  apiGet(`/api/groups/${encodeURIComponent(groupId)}/bans/export`);
 
 export const getScheduledTasks = (
   serverId: string,

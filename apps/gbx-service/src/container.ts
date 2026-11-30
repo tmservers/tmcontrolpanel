@@ -22,6 +22,7 @@ import { SpoolEventArchive } from "./infra/archive/spool-archive";
 import {
   PrismaChatLogRepository,
   PrismaFirstPartyRepository,
+  PrismaGroupBanRepository,
   PrismaMapRepository,
   PrismaMatchRepository,
   PrismaNotificationRepository,
@@ -245,6 +246,7 @@ export async function createContainer(
     events: webhooks,
     connectionStates: new RedisConnectionStateStore(redis),
     uiModules: new PrismaUiModuleRepository(db),
+    groupBans: new PrismaGroupBanRepository(db),
     chatLog: new PrismaChatLogRepository(db),
   };
 

@@ -113,6 +113,7 @@ export function serverRecord(
     password: "secret",
     enableHelpCommand: true,
     recordEvents: false,
+    chatLog: { enabled: false, retentionDays: 30 },
     theme: DEFAULT_THEME,
     chat: {
       manualRouting: false,

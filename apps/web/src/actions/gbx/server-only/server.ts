@@ -27,12 +27,27 @@ export async function saveServerSettingsAs(
   const client = getGbxClient(serverId);
   const db = getClient();
 
-  const { enableHelpCommand, recordEvents } = serverSettings;
-  if (enableHelpCommand !== undefined || recordEvents !== undefined) {
+  const {
+    enableHelpCommand,
+    recordEvents,
+    chatLogEnabled,
+    chatLogRetentionDays,
+  } = serverSettings;
+  if (
+    enableHelpCommand !== undefined ||
+    recordEvents !== undefined ||
+    chatLogEnabled !== undefined ||
+    chatLogRetentionDays !== undefined
+  ) {
     // Prisma leaves undefined fields untouched
     await db.servers.update({
       where: { id: serverId },
-      data: { enableHelpCommand, recordEvents },
+      data: {
+        enableHelpCommand,
+        recordEvents,
+        chatLogEnabled,
+        chatLogRetentionDays,
+      },
     });
 
     await publishServerEvent({ type: "server.updated", serverId });

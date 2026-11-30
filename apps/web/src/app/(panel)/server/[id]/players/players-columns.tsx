@@ -30,7 +30,10 @@ import { MoreHorizontal } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 
-export const createColumns = (id: string): ColumnDef<PlayerInfo>[] => [
+export const createColumns = (
+  id: string,
+  onViewChat: (player: PlayerInfo) => void,
+): ColumnDef<PlayerInfo>[] => [
   {
     accessorKey: "nickName",
     header: ({ column }) => (
@@ -207,6 +210,9 @@ export const createColumns = (id: string): ColumnDef<PlayerInfo>[] => [
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
+              <DropdownMenuItem onClick={() => onViewChat(player)}>
+                View chat
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={() => setConfirmAddGuest(true)}>
                 Add to guestlist
               </DropdownMenuItem>

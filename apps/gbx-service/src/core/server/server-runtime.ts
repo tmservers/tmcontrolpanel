@@ -9,6 +9,7 @@ import {
   type WebhookEventData,
   type WebhookEventType,
 } from "@tmcontrolpanel/shared";
+import { ChatLogRecorder } from "../chat/chat-log-recorder";
 import { ChatService } from "../chat/chat-service";
 import {
   CODRIVER_HELP,
@@ -43,6 +44,7 @@ import type { PackageLoader } from "../plugins/sandbox/package-loader";
 import type { PluginDefinition } from "../plugins/sdk";
 import {
   noopErrorReporter,
+  type ChatLogRepository,
   type Clock,
   type ConnectionStateStore,
   type ErrorReporter,
@@ -119,6 +121,8 @@ export interface RuntimeDependencies {
   connectionStates?: ConnectionStateStore;
   // Saved HUD layouts; without it nothing is reapplied
   uiModules?: UiModuleRepository;
+  // Stored player chat; without it chat is never kept
+  chatLog?: ChatLogRepository;
 }
 
 const API_VERSION = "2023-04-24";
@@ -160,6 +164,7 @@ export class ServerRuntime {
   private readonly handler: GameEventHandler;
   private readonly supervisor: ConnectionSupervisor;
   private readonly scheduler: TaskScheduler | null;
+  private readonly chatLog: ChatLogRecorder | null;
   private session: GbxSession | null = null;
   private connected = false;
   private readonly pluginWarnings = new Map<
@@ -386,6 +391,18 @@ export class ServerRuntime {
     });
     bus.on("modeChange", () => this.syncPlugins(false));
 
+    this.chatLog = deps.chatLog
+      ? new ChatLogRecorder({
+          serverId,
+          repo: deps.chatLog,
+          clock,
+          log: log.child({ module: "chat-log" }),
+        })
+      : null;
+    bus.on("playerChat", (chat) =>
+      this.chatLog?.record(chat.Login, chat.Name, chat.Text),
+    );
+
     this.scheduler = deps.scheduledTasks
       ? new TaskScheduler({
           serverId,
@@ -484,6 +501,7 @@ export class ServerRuntime {
 
   async dispose(reason?: string): Promise<void> {
     this.scheduler?.stop();
+    await this.chatLog?.stop();
     this.disposing = true;
     this.supervisor.stop();
     await this.closeSession(reason);
@@ -650,6 +668,7 @@ export class ServerRuntime {
     this.name = record.name;
     this.state.enableHelpCommand = record.enableHelpCommand;
     this.setRecording(record.recordEvents);
+    this.chatLog?.configure(record.chatLog);
     await this.refreshChatConfig(record.chat);
     await this.refreshTheme(record.theme, record.themeData);
 
@@ -738,6 +757,8 @@ export class ServerRuntime {
     }
     this.name = server.name;
     this.attemptedTarget = server;
+    // Before connecting, so retention also runs for a server that stays offline
+    this.chatLog?.configure(server.chatLog);
 
     // A fresh session per attempt, so listeners never pile up across reconnects
     const session = this.deps.sessionFactory();

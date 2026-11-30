@@ -195,6 +195,9 @@ model Servers {
   enableHelpCommand Boolean @default(true)
   // Opt-in: store raw dedicated-server callbacks in the event archive
   recordEvents      Boolean @default(false)
+  // Opt-in: keep player chat in chat_messages for moderators
+  chatLogEnabled       Boolean @default(false)
+  chatLogRetentionDays Int     @default(30)
   // Manialink theme; null falls back to a group's theme, then the default
   theme             Json?
 
@@ -211,6 +214,7 @@ model Servers {
   webhooks         Webhooks[]
   webhookDeliveries WebhookDeliveries[]
   uiModules        ServerUiModules[]
+  chatMessages     ChatMessages[]
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -701,4 +705,19 @@ model ScheduledTasks {
 
   @@index([serverId, deletedAt])
   @@map("scheduled_tasks")
+}
+
+model ChatMessages {
+  id       String  @id @default(uuid())
+  serverId String
+  server   Servers @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  login    String
+  nickName String
+  message  String  @db.Text
+
+  createdAt DateTime @default(now())
+
+  @@index([serverId, createdAt])
+  @@index([serverId, login, createdAt])
+  @@map("chat_messages")
 }

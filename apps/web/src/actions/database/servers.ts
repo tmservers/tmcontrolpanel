@@ -52,6 +52,8 @@ export async function createServer(
     | "mapListChangeMessage"
     | "enableHelpCommand"
     | "recordEvents"
+    | "chatLogEnabled"
+    | "chatLogRetentionDays"
     | "createdAt"
     | "updatedAt"
     | "deletedAt"
@@ -289,11 +291,15 @@ export async function deleteServer(serverId: string): Promise<ServerResponse> {
     ["servers:delete", `servers:${serverId}:admin`],
     async (session) => {
       await withAudit(
-        (tx) =>
-          tx.servers.update({
+        async (tx) => {
+          const server = await tx.servers.update({
             where: { id: serverId, deletedAt: null },
             data: { deletedAt: new Date() },
-          }),
+          });
+          // The soft-deleted row keeps no runtime to prune it, so the chat goes now
+          await tx.chatMessages.deleteMany({ where: { serverId } });
+          return server;
+        },
         () => [session.user.id, serverId, "server.delete"],
       );
       await publishServerEvent({ type: "server.deleted", serverId });

@@ -543,6 +543,7 @@ Admins of a server can install plugins from the marketplace on the **Plugins** p
 - [Plugin SDK](docs/plugin-sdk.md): writing, testing and publishing a plugin.
 - [First-party plugins](docs/first-party-plugins.md): the first-party plugins published in the registry.
 - [Event archive](docs/event-archive.md): record and read raw dedicated server callbacks in Cloudflare R2.
+- [Chat log](docs/chat-log.md): opt in to storing and searching player chat messages.
 - [Outbound webhooks](docs/webhooks.md): configure event deliveries and verify signed requests.
 - [Shared ban lists](docs/group-bans.md): manage and enforce bans across a server group.
 

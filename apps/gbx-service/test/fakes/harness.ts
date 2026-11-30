@@ -13,6 +13,7 @@ import { PackageLoader } from "../../src/core/plugins/sandbox/package-loader";
 import type { SandboxAssets } from "../../src/core/plugins/sandbox/sandboxed-plugin";
 import type { PluginDefinition } from "../../src/core/plugins/sdk";
 import type {
+  ChatLogRepository,
   ErrorReporter,
   EventArchive,
   ServerPluginRecord,
@@ -113,6 +114,7 @@ export function serverRecord(
     password: "secret",
     enableHelpCommand: true,
     recordEvents: false,
+    chatLog: { enabled: false, retentionDays: 30 },
     theme: DEFAULT_THEME,
     chat: {
       manualRouting: false,
@@ -184,6 +186,7 @@ export interface HarnessOptions {
   errors?: ErrorReporter;
   controller?: string;
   archive?: EventArchive;
+  chatLog?: ChatLogRepository;
 }
 
 export type Harness = Awaited<ReturnType<typeof createHarness>>;
@@ -286,6 +289,7 @@ export async function createHarness(options: HarnessOptions = {}) {
     controller: options.controller,
     codriver: options.codriver,
     archive: options.archive,
+    chatLog: options.chatLog,
   });
 
   if (options.connect !== false) {

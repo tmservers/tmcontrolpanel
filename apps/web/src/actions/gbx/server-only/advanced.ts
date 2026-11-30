@@ -24,9 +24,14 @@ export async function sendChatMessageAs(
       : "Moderator";
 
   const roleColor = role === "Admin" ? "D00" : "FC0";
-  const fullMessage = `$z[$${roleColor}${role}$z] ${actor.displayName}: ${message.trim()}`;
+  const nickName = `$z[$${roleColor}${role}$z] ${actor.displayName}`;
+  const text = message.trim();
 
-  await gbxService.sendChat(serverId, fullMessage, login);
+  await gbxService.sendChat(serverId, `${nickName}: ${text}`, login, {
+    login: actor.login,
+    nickName,
+    message: text,
+  });
 
   await logAudit(actor.userId, serverId, "server.live.chat.send", message);
 }

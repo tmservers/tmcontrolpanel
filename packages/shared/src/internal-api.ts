@@ -89,6 +89,14 @@ export type GbxMulticallBody = z.infer<typeof gbxMulticallBodySchema>;
 export const chatMessageBodySchema = z.object({
   message: z.string().min(1),
   login: z.string().min(1).optional(),
+  // Panel sender to store in the chat log instead of the server's own echo
+  author: z
+    .object({
+      login: z.string().min(1),
+      nickName: z.string().min(1),
+      message: z.string().min(1),
+    })
+    .optional(),
 });
 export type ChatMessageBody = z.infer<typeof chatMessageBodySchema>;
 

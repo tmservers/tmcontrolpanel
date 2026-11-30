@@ -11,6 +11,8 @@ import {
 import { decryptServerCredential } from "@tmcontrolpanel/shared/server-credentials";
 import type {
   ActiveGroupBan,
+  ChatLogEntry,
+  ChatLogRepository,
   FirstPartyInstall,
   FirstPartyRepository,
   GroupBanRepository,
@@ -154,6 +156,10 @@ export class PrismaServerRepository implements ServerRepository {
       ),
       enableHelpCommand: server.enableHelpCommand,
       recordEvents: server.recordEvents,
+      chatLog: {
+        enabled: server.chatLogEnabled,
+        retentionDays: server.chatLogRetentionDays,
+      },
       theme: resolveTheme(server.theme, groupThemes),
       themeData: resolveServerTheme(server.theme, groupThemes),
       chat: {
@@ -830,5 +836,22 @@ export class PrismaGroupBanRepository implements GroupBanRepository {
       });
     }
     return bans;
+  }
+}
+
+export class PrismaChatLogRepository implements ChatLogRepository {
+  constructor(private readonly db: DbClient) {}
+
+  async append(serverId: string, entries: ChatLogEntry[]): Promise<void> {
+    await this.db.chatMessages.createMany({
+      data: entries.map((entry) => ({ serverId, ...entry })),
+    });
+  }
+
+  async prune(serverId: string, before: Date): Promise<number> {
+    const { count } = await this.db.chatMessages.deleteMany({
+      where: { serverId, createdAt: { lt: before } },
+    });
+    return count;
   }
 }

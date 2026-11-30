@@ -5,6 +5,7 @@ import {
   SERVER_EVENTS_CHANNEL,
   type ChatConfig,
   type ChatConfigResult,
+  type ChatMessageBody,
   type ClusterOverview,
   type CommandBody,
   type CommandResult,
@@ -158,8 +159,17 @@ export const gbxService = {
       { timeoutMs: LONG_TIMEOUT_MS },
     ),
 
-  sendChat: (serverId: string, message: string, login?: string) =>
-    request<null>("POST", internalPaths.chat(serverId), { message, login }),
+  sendChat: (
+    serverId: string,
+    message: string,
+    login?: string,
+    author?: ChatMessageBody["author"],
+  ) =>
+    request<null>("POST", internalPaths.chat(serverId), {
+      message,
+      login,
+      author,
+    }),
   applyChatConfig: (serverId: string, chatConfig: ChatConfig) =>
     request<ChatConfigResult>(
       "PUT",

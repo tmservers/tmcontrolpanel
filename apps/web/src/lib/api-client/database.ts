@@ -1,4 +1,5 @@
 import type * as ApiKeys from "@/services/database/api-keys";
+import type * as ChatMessages from "@/services/database/chat-messages";
 import type * as Ecircuitmania from "@/services/database/ecircuitmania";
 import type * as GroupBans from "@/services/database/group-bans";
 import type * as Maps from "@/services/database/maps";
@@ -138,6 +139,17 @@ export const getWebhookDeliveries = (
 ): ReturnType<typeof Webhooks.getWebhookDeliveries> =>
   apiGet(
     `/api/webhooks/${encodeURIComponent(webhookId)}/deliveries`,
+    undefined,
+    { ...dates, signal },
+  );
+
+export const getRecentPlayerChat = (
+  serverId: string,
+  login: string,
+  signal?: AbortSignal,
+): ReturnType<typeof ChatMessages.getRecentPlayerChat> =>
+  apiGet(
+    `${server(serverId)}/players/${encodeURIComponent(login)}/chat`,
     undefined,
     { ...dates, signal },
   );

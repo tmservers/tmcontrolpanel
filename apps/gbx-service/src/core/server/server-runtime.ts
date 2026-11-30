@@ -399,9 +399,12 @@ export class ServerRuntime {
           log: log.child({ module: "chat-log" }),
         })
       : null;
-    bus.on("playerChat", (chat) =>
-      this.chatLog?.record(chat.Login, chat.Name, chat.Text),
-    );
+    // Uid 0 is the server's own echo; panel messages are recorded with their sender instead
+    bus.on("playerChat", (chat) => {
+      if (chat.PlayerUid !== 0) {
+        this.chatLog?.record(chat.Login, chat.Name, chat.Text);
+      }
+    });
 
     this.scheduler = deps.scheduledTasks
       ? new TaskScheduler({
@@ -497,6 +500,15 @@ export class ServerRuntime {
   ): Promise<void> {
     this.supervisor.stop();
     await this.closeSession(reason);
+  }
+
+  recordPanelChat(
+    login: string,
+    nickName: string,
+    message: string,
+    recipient?: string,
+  ): void {
+    this.chatLog?.record(login, nickName, message, recipient);
   }
 
   async dispose(reason?: string): Promise<void> {

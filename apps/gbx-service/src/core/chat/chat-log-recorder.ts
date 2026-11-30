@@ -38,7 +38,12 @@ export class ChatLogRecorder {
     if (!this.pruneTimer) void this.prune();
   }
 
-  record(login: string, nickName: string, text: string): void {
+  record(
+    login: string,
+    nickName: string,
+    text: string,
+    recipient?: string,
+  ): void {
     // Commands can carry passwords or other arguments that aren't chat
     if (!this.settings.enabled || this.stopped || text.startsWith("/")) return;
     const message = text.trim();
@@ -47,6 +52,7 @@ export class ChatLogRecorder {
       login,
       nickName,
       message: message.slice(0, MAX_MESSAGE_LENGTH),
+      ...(recipient && { recipient }),
       createdAt: new Date(this.deps.clock.now()),
     });
     if (this.buffer.length > MAX_BUFFER) {

@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { ChatLogRecorder } from "../../src/core/chat/chat-log-recorder";
+import { runtimeOps } from "../../src/core/cluster/ops";
 import type { ChatLogEntry, ChatLogRepository } from "../../src/core/ports";
 import { FakeClock, flush } from "../fakes/clock";
+import { createHarness, player } from "../fakes/harness";
 import { silentLogger } from "../fakes/logger";
 
 class MemoryChatLogRepository implements ChatLogRepository {
@@ -137,5 +139,74 @@ describe("ChatLogRecorder", () => {
     expect(repo.prunes[1]?.before).toEqual(
       new Date(clock.now() - 24 * 60 * 60_000),
     );
+  });
+});
+
+describe("ServerRuntime chat log", () => {
+  async function setupRuntime() {
+    const repo = new MemoryChatLogRepository();
+    const h = await createHarness({
+      players: [player("p1")],
+      server: { chatLog: { enabled: true, retentionDays: 30 } },
+      chatLog: repo,
+    });
+    const stored = async () => {
+      await h.clock.advance(2_000);
+      await flush();
+      return repo.appends.flatMap((a) => a.entries);
+    };
+    return { h, stored };
+  }
+
+  it("skips the server's own chat echo", async () => {
+    const { h, stored } = await setupRuntime();
+    await h.callback("ManiaPlanet.PlayerChat", [
+      0,
+      "server-login",
+      "$z[$D00Admin$z] Admin: hi",
+      false,
+      0,
+    ]);
+    await h.chat("p1", "gg");
+    expect((await stored()).map((e) => [e.login, e.message])).toEqual([
+      ["p1", "gg"],
+    ]);
+  });
+
+  it("stores panel messages under their sender", async () => {
+    const { h, stored } = await setupRuntime();
+    await runtimeOps.chat(h.runtime, {
+      message: "$z[$D00Admin$z] Admin: hi",
+      author: {
+        login: "admin",
+        nickName: "$z[$D00Admin$z] Admin",
+        message: "hi",
+      },
+    });
+    expect(h.session.calls).toContainEqual(
+      expect.objectContaining({ method: "ChatSendServerMessage" }),
+    );
+    expect(await stored()).toMatchObject([
+      { login: "admin", nickName: "$z[$D00Admin$z] Admin", message: "hi" },
+    ]);
+  });
+
+  it("stores panel whispers with their recipient", async () => {
+    const { h, stored } = await setupRuntime();
+    await runtimeOps.chat(h.runtime, {
+      message: "$z[$D00Admin$z] Admin: psst",
+      login: "p1",
+      author: {
+        login: "admin",
+        nickName: "$z[$D00Admin$z] Admin",
+        message: "psst",
+      },
+    });
+    expect(h.session.calls).toContainEqual(
+      expect.objectContaining({ method: "ChatSendServerMessageToLogin" }),
+    );
+    expect(await stored()).toMatchObject([
+      { login: "admin", message: "psst", recipient: "p1" },
+    ]);
   });
 });

@@ -7,7 +7,7 @@ import "server-only";
 
 export type ChatMessage = Pick<
   ChatMessages,
-  "id" | "login" | "nickName" | "message" | "createdAt"
+  "id" | "login" | "nickName" | "message" | "recipient" | "createdAt"
 >;
 
 export interface ChatMessageFilters {
@@ -23,6 +23,7 @@ const select = {
   login: true,
   nickName: true,
   message: true,
+  recipient: true,
   createdAt: true,
 } satisfies Prisma.ChatMessagesSelect;
 
@@ -53,6 +54,7 @@ export async function getChatMessagesPaginated(
         { message: { contains: filter } },
         { nickName: { contains: filter } },
         { login: { contains: filter } },
+        { recipient: { contains: filter } },
       ];
     }
 

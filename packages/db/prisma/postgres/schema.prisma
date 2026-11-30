@@ -708,12 +708,14 @@ model ScheduledTasks {
 }
 
 model ChatMessages {
-  id       String  @id @default(uuid())
-  serverId String
-  server   Servers @relation(fields: [serverId], references: [id], onDelete: Cascade)
-  login    String
-  nickName String
-  message  String  @db.Text
+  id        String  @id @default(uuid())
+  serverId  String
+  server    Servers @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  login     String
+  nickName  String
+  message   String  @db.Text
+  // Login a whisper was sent to; null for public chat
+  recipient String?
 
   createdAt DateTime @default(now())
 

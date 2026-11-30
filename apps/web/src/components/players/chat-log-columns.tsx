@@ -4,6 +4,7 @@ import { DataTableColumnHeader } from "@/components/table/data-table-column-head
 import { parseTmTags } from "@/lib/tmtags";
 import type { ChatMessage } from "@/services/database/chat-messages";
 import { ColumnDef } from "@tanstack/react-table";
+import { ChatMessageText } from "./chat-message-text";
 
 export const createColumns = (): ColumnDef<ChatMessage>[] => [
   {
@@ -44,10 +45,6 @@ export const createColumns = (): ColumnDef<ChatMessage>[] => [
     header: "Message",
     enableSorting: false,
     size: 256,
-    cell: ({ row }) => (
-      <p className="whitespace-pre-wrap wrap-anywhere">
-        {row.original.message}
-      </p>
-    ),
+    cell: ({ row }) => <ChatMessageText entry={row.original} />,
   },
 ];

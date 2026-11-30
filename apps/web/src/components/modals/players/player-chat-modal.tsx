@@ -1,6 +1,7 @@
 "use client";
 
 import { ModalContent } from "@/components/modals/modal";
+import { ChatMessageText } from "@/components/players/chat-message-text";
 import { DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { usePlayerChat } from "@/hooks/use-player-chat";
 import { parseTmTags } from "@/lib/tmtags";
@@ -48,9 +49,7 @@ export default function PlayerChatModal({
                 {entry.createdAt.toLocaleDateString()}{" "}
                 {entry.createdAt.toLocaleTimeString()}
               </time>
-              <span className="whitespace-pre-wrap wrap-anywhere">
-                {entry.message}
-              </span>
+              <ChatMessageText entry={entry} />
             </li>
           ))}
         </ul>

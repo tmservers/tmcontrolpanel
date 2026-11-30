@@ -408,6 +408,8 @@ export interface ChatLogEntry {
   login: string;
   nickName: string;
   message: string;
+  // Set for a whisper to one player
+  recipient?: string;
   createdAt: Date;
 }
 

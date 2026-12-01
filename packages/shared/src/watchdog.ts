@@ -72,7 +72,7 @@ export const DEFAULT_WATCHDOG_SETTINGS: WatchdogSettings = {
   pingFailures: 3,
   offlineSec: 180,
   callbackSilenceSec: 0,
-  playerStallSec: 600,
+  playerStallSec: 900,
   maxAttempts: 3,
   backoffSec: 120,
   hetznerProjectId: null,

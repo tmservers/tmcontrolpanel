@@ -8,6 +8,7 @@ import type {
   ScheduledTaskStatus,
   ThemeData,
   UiModuleOverride,
+  WatchdogSettings,
   WebhookPayload,
   WebhookType,
 } from "@tmcontrolpanel/shared";
@@ -32,6 +33,8 @@ export interface ServerRecord {
   // The same settings as a preset; the Default preset when absent
   themeData?: ThemeData;
   plugins: ServerPluginRecord[];
+  // Health watchdog settings; absent or null when never saved
+  watchdog?: WatchdogSettings | null;
 }
 
 export interface ServerPluginRecord {

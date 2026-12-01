@@ -7,7 +7,7 @@ CREATE TABLE "server_watchdogs" (
     "pingFailures" INTEGER NOT NULL DEFAULT 3,
     "offlineSec" INTEGER NOT NULL DEFAULT 180,
     "callbackSilenceSec" INTEGER NOT NULL DEFAULT 0,
-    "playerStallSec" INTEGER NOT NULL DEFAULT 600,
+    "playerStallSec" INTEGER NOT NULL DEFAULT 900,
     "maxAttempts" INTEGER NOT NULL DEFAULT 3,
     "backoffSec" INTEGER NOT NULL DEFAULT 120,
     "hetznerProjectId" TEXT,

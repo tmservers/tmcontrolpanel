@@ -12,6 +12,7 @@ import type * as ScheduledTasks from "@/services/database/scheduled-tasks";
 import type * as ServerPlugins from "@/services/database/server-plugins";
 import type * as Servers from "@/services/database/servers";
 import type * as Users from "@/services/database/users";
+import type * as Watchdog from "@/services/database/watchdog";
 import type * as Webhooks from "@/services/database/webhooks";
 import { apiGet } from "./http";
 
@@ -124,6 +125,12 @@ export const getServerWebhooks = (
   signal?: AbortSignal,
 ): ReturnType<typeof Webhooks.getServerWebhooks> =>
   apiGet(`${server(serverId)}/webhooks`, undefined, { ...dates, signal });
+
+export const getServerWatchdog = (
+  serverId: string,
+  signal?: AbortSignal,
+): ReturnType<typeof Watchdog.getServerWatchdog> =>
+  apiGet(`${server(serverId)}/watchdog`, undefined, { signal });
 
 export const getGroupWebhooks = (
   groupId: string,

@@ -211,6 +211,9 @@ export class WorkerNode {
       case "server.bans.updated":
         await runtime?.refreshBans();
         return;
+      case "server.watchdog.updated":
+        await runtime?.refreshWatchdog();
+        return;
     }
   }
 

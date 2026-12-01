@@ -545,6 +545,7 @@ Admins of a server can install plugins from the marketplace on the **Plugins** p
 - [Event archive](docs/event-archive.md): record and read raw dedicated server callbacks in Cloudflare R2.
 - [Chat log](docs/chat-log.md): opt in to storing and searching player chat messages.
 - [Outbound webhooks](docs/webhooks.md): configure event deliveries and verify signed requests.
+- [Health watchdog](docs/health-watchdog.md): configure per-server health checks and recovery actions.
 - [Shared ban lists](docs/group-bans.md): manage and enforce bans across a server group.
 
 ---

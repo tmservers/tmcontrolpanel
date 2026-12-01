@@ -722,7 +722,7 @@ model ServerWatchdogs {
   pingFailures      Int      @default(3)
   offlineSec        Int      @default(180)
   callbackSilenceSec Int     @default(0)
-  playerStallSec    Int      @default(600)
+  playerStallSec    Int      @default(900)
   maxAttempts       Int      @default(3)
   backoffSec        Int      @default(120)
   hetznerProjectId  String?

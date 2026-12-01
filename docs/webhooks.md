@@ -15,6 +15,10 @@ Webhooks send server events to Discord or an HTTP endpoint. Configure them per s
 | `player.banned`       | `login`, optional `reason`, `blacklisted`                                                                                                                                |
 | `plugin.crashed`      | `plugin`, `error`                                                                                                                                                        |
 | `plugin.disabled`     | `plugin`, `reason`                                                                                                                                                       |
+| `watchdog.unhealthy`  | `reason`, `detail`                                                                                                                                                       |
+| `watchdog.recovering` | `action`, `reason`, `attempt`, `maxAttempts`, `ok`, optional `error`                                                                                                     |
+| `watchdog.recovered`  | `attempts`, `downtimeMs`                                                                                                                                                 |
+| `watchdog.gave_up`    | `reason`, `attempts`                                                                                                                                                     |
 
 ## Generic payload
 

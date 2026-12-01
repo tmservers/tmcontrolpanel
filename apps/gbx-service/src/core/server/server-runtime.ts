@@ -533,6 +533,8 @@ export class ServerRuntime {
         connected: () => this.connected,
         manuallyOffline: () => this.manualOffline,
         ping: (timeoutMs) => this.ping(timeoutMs),
+        callScript: (method, ...params) =>
+          this.gbx.callScript(method, ...params),
         playerCount: () => state.activePlayers.length,
         reconnect: () => this.supervisor.triggerNow(),
       },

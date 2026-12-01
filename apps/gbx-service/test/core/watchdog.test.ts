@@ -4,7 +4,7 @@ import {
 } from "@tmcontrolpanel/shared";
 import { describe, expect, it, vi } from "vitest";
 import { Watchdog, type WatchdogProbe } from "../../src/core/server/watchdog";
-import { FakeClock } from "../fakes/clock";
+import { FakeClock, flush } from "../fakes/clock";
 import { silentLogger } from "../fakes/logger";
 
 function setup(overrides: Record<string, unknown> = {}) {
@@ -14,7 +14,10 @@ function setup(overrides: Record<string, unknown> = {}) {
     manuallyOffline: false,
     players: 0,
     pingFails: false,
+    // The mode script answers Pause.GetStatus probes
+    scriptAlive: true,
   };
+  let watchdog: Watchdog;
   const probe: WatchdogProbe = {
     connected: () => state.connected,
     manuallyOffline: () => state.manuallyOffline,
@@ -23,10 +26,20 @@ function setup(overrides: Record<string, unknown> = {}) {
     }),
     playerCount: () => state.players,
     reconnect: vi.fn(async () => undefined),
+    callScript: vi.fn(async (_method: string, ...params: unknown[]) => {
+      if (!state.scriptAlive) return;
+      const body = JSON.stringify({ responseid: params[0], active: false });
+      queueMicrotask(() =>
+        watchdog.callback("ManiaPlanet.ModeScriptCallbackArray", [
+          "Maniaplanet.Pause.Status",
+          [body],
+        ]),
+      );
+    }),
   };
   const recovery = { recover: vi.fn(async () => ({ ok: true })) };
   const emit = vi.fn();
-  const watchdog = new Watchdog({
+  watchdog = new Watchdog({
     serverId: "s1",
     clock,
     log: silentLogger,
@@ -41,6 +54,15 @@ function setup(overrides: Record<string, unknown> = {}) {
       ...settings,
     } as typeof DEFAULT_WATCHDOG_SETTINGS);
   return { clock, state, probe, recovery, emit, watchdog, configure };
+}
+
+// Runs a check that waits for a probe answer that never comes
+async function tickWaiting(h: ReturnType<typeof setup>): Promise<void> {
+  const tick = h.watchdog.tick();
+  // Lets the check reach the probe and start its timeout
+  await flush();
+  await h.clock.advance(DEFAULT_WATCHDOG_SETTINGS.pingTimeoutSec * 1000);
+  await tick;
 }
 
 describe("Watchdog", () => {
@@ -184,8 +206,10 @@ describe("Watchdog", () => {
       action: "notify",
       callbackSilenceSec: 0,
       playerStallSec: 60,
+      pingFailures: 1,
     });
     stall.state.players = 1;
+    stall.state.scriptAlive = false;
     await stall.clock.advance(59_000);
     stall.watchdog.callback("ManiaPlanet.ModeScriptCallbackArray", [
       "Trackmania.Event.WayPoint",
@@ -195,7 +219,7 @@ describe("Watchdog", () => {
     await stall.watchdog.tick();
     expect(stall.emit).not.toHaveBeenCalled();
     await stall.clock.advance(1_000);
-    await stall.watchdog.tick();
+    await tickWaiting(stall);
     expect(stall.emit).toHaveBeenCalledWith(
       "watchdog.unhealthy",
       expect.objectContaining({ reason: "playerStall" }),
@@ -210,6 +234,38 @@ describe("Watchdog", () => {
     await empty.clock.advance(120_000);
     await empty.watchdog.tick();
     expect(empty.emit).not.toHaveBeenCalled();
+  });
+
+  it("does not report AFK players while the mode script still answers", async () => {
+    const h = setup();
+    h.configure({
+      action: "restart",
+      callbackSilenceSec: 0,
+      playerStallSec: 60,
+      pingFailures: 2,
+    });
+    h.state.players = 3;
+    await h.clock.advance(30 * 60_000);
+    await h.watchdog.tick();
+    await h.clock.advance(60_000);
+    await h.watchdog.tick();
+    expect(h.probe.callScript).toHaveBeenCalledWith(
+      "Maniaplanet.Pause.GetStatus",
+      expect.stringMatching(/^tmcp-watchdog-/),
+    );
+    expect(h.emit).not.toHaveBeenCalled();
+
+    // A frozen mode script is a stall after pingFailures unanswered probes
+    h.state.scriptAlive = false;
+    await h.clock.advance(60_000);
+    await tickWaiting(h);
+    expect(h.emit).not.toHaveBeenCalled();
+    await tickWaiting(h);
+    expect(h.emit).toHaveBeenCalledWith(
+      "watchdog.unhealthy",
+      expect.objectContaining({ reason: "playerStall" }),
+    );
+    expect(h.recovery.recover).toHaveBeenCalledTimes(1);
   });
 
   it("reports recovery errors and missing recovery clients", async () => {

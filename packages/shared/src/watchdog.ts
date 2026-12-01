@@ -23,7 +23,7 @@ export const WATCHDOG_REASON_LABELS: Record<WatchdogReason, string> = {
   ping: "The server stopped answering GBX calls",
   offline: "The server has been unreachable",
   callbackSilence: "The server sent no callbacks",
-  playerStall: "Players are online but nothing happens",
+  playerStall: "Players are online but the game mode stopped answering",
 };
 
 const seconds = (min: number, max: number) =>

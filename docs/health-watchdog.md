@@ -9,7 +9,7 @@ The watchdog can detect these conditions:
 - **GBX ping:** a GBX call does not respond before the configured timeout for the configured number of consecutive checks.
 - **Offline duration:** the server remains disconnected for the configured duration.
 - **Callback silence:** the server sends no callbacks for the configured duration.
-- **Player stall:** players are online, but no waypoint, chat, round, or map activity occurs for the configured duration.
+- **Player stall:** players are online and no waypoint, chat, round, or map activity occurs for the configured duration, and the game mode then stops answering a `Maniaplanet.Pause.GetStatus` probe (with the ping timeout, for as many checks in a row as the ping failure count). Idle or AFK players on a server whose mode still answers are not a stall.
 
 Set a duration to `0` to turn that check off. The ping check uses its timeout and consecutive failure settings.
 

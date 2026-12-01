@@ -27,6 +27,8 @@ export interface WatchdogProbe {
   // An admin disconnected the server or stopped reconnecting; that is not an outage
   manuallyOffline(): boolean;
   ping(timeoutMs: number): Promise<void>;
+  // TriggerModeScriptEventArray; the answer arrives as a callback
+  callScript(method: string, ...params: unknown[]): Promise<unknown>;
   playerCount(): number;
   reconnect(): Promise<unknown>;
 }
@@ -70,6 +72,8 @@ const ACTIVITY_SCRIPT_CALLBACKS = new Set([
 ]);
 
 const RECONNECT_INTERVAL_MS = 30_000;
+const SCRIPT_PROBE_CALLBACK = "Maniaplanet.Pause.Status";
+const SCRIPT_PROBE_PREFIX = "tmcp-watchdog-";
 
 // Detects a dead or stuck dedicated server and runs the configured recovery with backoff
 export class Watchdog {
@@ -83,6 +87,11 @@ export class Watchdog {
   private lastActivityAt: number;
   private disconnectedSince: number | null = null;
   private lastReconnectAt = 0;
+  // Unanswered mode script probes in a row while players looked idle
+  private scriptMisses = 0;
+  private scriptProbe: { id: string; resolve: (ok: boolean) => void } | null =
+    null;
+  private probeSequence = 0;
   private readonly tickMs: number;
 
   constructor(private readonly deps: WatchdogDeps) {
@@ -120,6 +129,7 @@ export class Watchdog {
       method === "ManiaPlanet.ModeScriptCallbackArray" && Array.isArray(data)
         ? data[0]
         : null;
+    if (name === SCRIPT_PROBE_CALLBACK) this.answerScriptProbe(data);
     if (
       ACTIVITY_CALLBACKS.has(method) ||
       (typeof name === "string" && ACTIVITY_SCRIPT_CALLBACKS.has(name))
@@ -132,6 +142,7 @@ export class Watchdog {
     this.lastCallbackAt = now;
     this.lastActivityAt = now;
     this.pingFailures = 0;
+    this.scriptMisses = 0;
     this.disconnectedSince = null;
   }
 
@@ -169,6 +180,7 @@ export class Watchdog {
   private reset(): void {
     this.incident = null;
     this.pingFailures = 0;
+    this.scriptMisses = 0;
     this.disconnectedSince = null;
   }
 
@@ -280,18 +292,66 @@ export class Watchdog {
       };
 
     const players = probe.playerCount();
-    if (players === 0) this.lastActivityAt = now;
+    if (players === 0) {
+      this.lastActivityAt = now;
+      this.scriptMisses = 0;
+    }
     const stalled = now - this.lastActivityAt;
     if (
-      settings.playerStallSec > 0 &&
-      players > 0 &&
-      stalled >= settings.playerStallSec * 1000
+      settings.playerStallSec === 0 ||
+      players === 0 ||
+      stalled < settings.playerStallSec * 1000
     )
-      return {
-        reason: "playerStall",
-        detail: `${players} players online, no activity for ${Math.round(stalled / 1000)}s`,
-      };
-    return null;
+      return null;
+
+    // Idle players are normal (AFK, no time limit); only a mode script that stops answering is a stall
+    if (await this.scriptAnswers(settings.pingTimeoutSec * 1000)) {
+      this.scriptMisses = 0;
+      this.lastActivityAt = this.deps.clock.now();
+      return null;
+    }
+    this.scriptMisses += 1;
+    if (this.scriptMisses < settings.pingFailures && !this.incident)
+      return null;
+    return {
+      reason: "playerStall",
+      detail: `${players} players online, no activity for ${Math.round(stalled / 1000)}s and the game mode stopped answering`,
+    };
+  }
+
+  // Asks the mode script for its pause status and waits for the matching callback
+  private async scriptAnswers(timeoutMs: number): Promise<boolean> {
+    this.scriptProbe?.resolve(false);
+    const id = `${SCRIPT_PROBE_PREFIX}${++this.probeSequence}`;
+    let timer: unknown = null;
+    const answered = new Promise<boolean>((resolve) => {
+      this.scriptProbe = { id, resolve };
+      timer = this.deps.clock.setTimeout(() => resolve(false), timeoutMs);
+    });
+    try {
+      await this.deps.probe.callScript("Maniaplanet.Pause.GetStatus", id);
+      return await answered;
+    } catch (error) {
+      this.deps.log.warn({ err: error }, "Health watchdog script probe failed");
+      return false;
+    } finally {
+      this.deps.clock.clearTimeout(timer);
+      if (this.scriptProbe?.id === id) this.scriptProbe = null;
+    }
+  }
+
+  private answerScriptProbe(data: unknown): void {
+    const probe = this.scriptProbe;
+    if (!probe || !Array.isArray(data)) return;
+    let payload: unknown;
+    try {
+      const text = Array.isArray(data[1]) ? data[1][0] : data[1];
+      payload = typeof text === "string" ? JSON.parse(text) : text;
+    } catch {
+      return;
+    }
+    if ((payload as { responseid?: unknown } | null)?.responseid === probe.id)
+      probe.resolve(true);
   }
 
   private async recover(

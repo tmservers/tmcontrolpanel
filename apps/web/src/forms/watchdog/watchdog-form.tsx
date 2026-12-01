@@ -129,7 +129,7 @@ export default function WatchdogForm({
           name="playerStallSec"
           label="Player stall (seconds)"
           type="number"
-          description={`How long nothing may happen while players are online. ${CHECK_RANGE}`}
+          description={`How long players may be idle before the watchdog checks that the game mode still answers. AFK players alone never trigger it. ${CHECK_RANGE}`}
           min={0}
           max={86400}
         />

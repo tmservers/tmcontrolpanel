@@ -1,21 +1,129 @@
 "use client";
 
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import {
   SidebarGroup,
   SidebarGroupContent,
+  SidebarGroupLabel,
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  SidebarMenuSub,
+  SidebarMenuSubButton,
+  SidebarMenuSubItem,
   SidebarSeparator,
 } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 import { useServers } from "@/providers/servers-provider";
+import { ChevronRight } from "lucide-react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useEffect, useState } from "react";
 import NavAdminGroups from "./nav-admin-groups";
-import NavGroups, { getServerGroup } from "./nav-groups";
+import NavGroups, {
+  getServerGroup,
+  ServerNavItem,
+  ServerNavSection,
+} from "./nav-groups";
 import { useServerSwitcher } from "./server-switcher";
+
+const AUTOMATION_OPEN_KEY = "sidebar-automation-open";
+
+function NavLink({
+  item,
+  disabled,
+  active,
+  sub,
+}: {
+  item: ServerNavItem;
+  disabled: boolean;
+  active: boolean;
+  sub?: boolean;
+}) {
+  const content = (
+    <>
+      {item.icon && <item.icon />}
+      <span>{item.name}</span>
+      {item.name === "Codriver" && (
+        <Badge variant="outline" className="ml-auto h-4 px-1 text-[10px]">
+          Experimental
+        </Badge>
+      )}
+    </>
+  );
+  const inner = disabled ? (
+    <div>{content}</div>
+  ) : (
+    <Link href={item.url}>{content}</Link>
+  );
+
+  return sub ? (
+    <SidebarMenuSubButton asChild isActive={active} aria-disabled={disabled}>
+      {inner}
+    </SidebarMenuSubButton>
+  ) : (
+    <SidebarMenuButton
+      asChild
+      tooltip={item.name}
+      isActive={active}
+      aria-disabled={disabled}
+    >
+      {inner}
+    </SidebarMenuButton>
+  );
+}
+
+function NavItemList({
+  items,
+  isConnected,
+  pathname,
+}: {
+  items: ServerNavItem[];
+  isConnected: boolean;
+  pathname: string;
+}) {
+  const names = new Set(items.map((i) => i.name));
+  // Sub-items whose parent is hidden fall back to top level
+  const isSub = (i: ServerNavItem) => !!i.parent && names.has(i.parent);
+  const props = (i: ServerNavItem) => ({
+    item: i,
+    disabled: !isConnected && !!i.needsConnection,
+    active: pathname.startsWith(i.url),
+  });
+
+  return (
+    <SidebarMenu>
+      {items
+        .filter((i) => !isSub(i))
+        .map((item) => {
+          const children = items.filter(
+            (c) => isSub(c) && c.parent === item.name,
+          );
+          return (
+            <SidebarMenuItem key={item.name}>
+              <NavLink {...props(item)} />
+              {children.length > 0 && (
+                <SidebarMenuSub>
+                  {children.map((child) => (
+                    <SidebarMenuSubItem key={child.name}>
+                      <NavLink {...props(child)} sub />
+                    </SidebarMenuSubItem>
+                  ))}
+                </SidebarMenuSub>
+              )}
+            </SidebarMenuItem>
+          );
+        })}
+    </SidebarMenu>
+  );
+}
 
 // Pages of the server picked in the switcher
 function NavActiveServer() {
@@ -23,49 +131,89 @@ function NavActiveServer() {
   const pathname = usePathname();
   const { servers } = useServers();
   const { selectedId } = useServerSwitcher();
+  const [automationOpen, setAutomationOpen] = useState(false);
+
+  useEffect(() => {
+    setAutomationOpen(localStorage.getItem(AUTOMATION_OPEN_KEY) === "true");
+  }, []);
 
   const server = servers.find((s) => s.id === selectedId);
   if (!server) return null;
 
-  const entry = getServerGroup(server, session, selectedId);
+  const items = getServerGroup(server, session, selectedId).items.filter(
+    (i) => i.auth || i.auth === undefined,
+  );
+  const section = (s: ServerNavSection) => items.filter((i) => i.section === s);
+  const main = section("main");
+  const config = section("config");
+  const automation = section("automation");
+  // Never hide the page you're on inside a closed group
+  const automationActive = automation.some((i) => pathname.startsWith(i.url));
+
+  const toggleAutomation = (open: boolean) => {
+    setAutomationOpen(open);
+    localStorage.setItem(AUTOMATION_OPEN_KEY, String(open));
+  };
+
+  const groupClass = "group-data-[collapsible=icon]:hidden select-none";
 
   return (
-    <SidebarGroup
-      data-tour="server-nav"
-      className="group-data-[collapsible=icon]:hidden select-none"
-    >
-      <SidebarGroupContent>
-        <SidebarMenu>
-          {entry.items
-            .filter((i) => i.auth || i.auth === undefined)
-            .map((item) => {
-              const disabled = !server.isConnected && item.needsConnection;
-              return (
-                <SidebarMenuItem key={item.name}>
-                  <SidebarMenuButton
-                    asChild
-                    tooltip={item.name}
-                    isActive={pathname.startsWith(item.url)}
-                    aria-disabled={disabled}
-                  >
-                    {disabled ? (
-                      <div>
-                        <item.icon />
-                        <span>{item.name}</span>
-                      </div>
-                    ) : (
-                      <Link href={item.url}>
-                        <item.icon />
-                        <span>{item.name}</span>
-                      </Link>
-                    )}
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              );
-            })}
-        </SidebarMenu>
-      </SidebarGroupContent>
-    </SidebarGroup>
+    <div data-tour="server-nav">
+      {main.length > 0 && (
+        <SidebarGroup className={groupClass}>
+          <SidebarGroupContent>
+            <NavItemList
+              items={main}
+              isConnected={server.isConnected}
+              pathname={pathname}
+            />
+          </SidebarGroupContent>
+        </SidebarGroup>
+      )}
+      {config.length > 0 && (
+        <SidebarGroup className={groupClass}>
+          <SidebarGroupLabel>Configuration</SidebarGroupLabel>
+          <SidebarGroupContent>
+            <NavItemList
+              items={config}
+              isConnected={server.isConnected}
+              pathname={pathname}
+            />
+          </SidebarGroupContent>
+        </SidebarGroup>
+      )}
+      {automation.length > 0 && (
+        <SidebarGroup className={groupClass}>
+          <Collapsible
+            open={automationOpen || automationActive}
+            onOpenChange={toggleAutomation}
+            className="group/collapsible"
+          >
+            <SidebarGroupLabel asChild>
+              <CollapsibleTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  className="w-full justify-start gap-2 text-left text-xs font-normal"
+                >
+                  <span>Automation & integrations</span>
+                  <ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
+                </Button>
+              </CollapsibleTrigger>
+            </SidebarGroupLabel>
+            <CollapsibleContent>
+              <SidebarGroupContent>
+                <NavItemList
+                  items={automation}
+                  isConnected={server.isConnected}
+                  pathname={pathname}
+                />
+              </SidebarGroupContent>
+            </CollapsibleContent>
+          </Collapsible>
+        </SidebarGroup>
+      )}
+    </div>
   );
 }
 

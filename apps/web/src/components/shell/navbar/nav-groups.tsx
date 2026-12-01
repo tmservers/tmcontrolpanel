@@ -46,6 +46,19 @@ import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { ServerSelectItem } from "./server-select-item";
 
+export type ServerNavSection = "main" | "config" | "automation";
+
+export interface ServerNavItem {
+  name: string;
+  url: string;
+  icon?: React.ElementType;
+  auth?: boolean;
+  needsConnection?: boolean;
+  section: ServerNavSection;
+  // Rendered as a sub-item under the item with this name
+  parent?: string;
+}
+
 export interface ServerNavGroup {
   id: string;
   name: string;
@@ -55,13 +68,7 @@ export interface ServerNavGroup {
     isConnected: boolean;
     isActive: boolean;
     icon?: React.ElementType;
-    items?: {
-      name: string;
-      url: string;
-      icon?: React.ElementType;
-      auth?: boolean;
-      needsConnection?: boolean;
-    }[];
+    items?: ServerNavItem[];
   }[];
 }
 
@@ -78,19 +85,7 @@ export function getServerGroup(
     isActive: serverId === server.id,
     items: [
       {
-        name: "Settings",
-        url: generatePath(routes.servers.settings, {
-          id: server.id,
-        }),
-        icon: IconAdjustmentsAlt,
-        auth: hasPermissionSync(
-          session,
-          routePermissions.servers.settings,
-          server.id,
-        ),
-        needsConnection: connectionRoutes.includes(routes.servers.settings),
-      },
-      {
+        section: "main",
         name: "Game",
         url: generatePath(routes.servers.game, {
           id: server.id,
@@ -99,19 +94,16 @@ export function getServerGroup(
         needsConnection: connectionRoutes.includes(routes.servers.game),
       },
       {
-        name: "Maps",
-        url: generatePath(routes.servers.maps, {
+        section: "main",
+        name: "Live",
+        url: generatePath(routes.servers.live, {
           id: server.id,
         }),
-        icon: IconMap,
-        auth: hasPermissionSync(
-          session,
-          routePermissions.servers.maps,
-          server.id,
-        ),
-        needsConnection: connectionRoutes.includes(routes.servers.maps),
+        icon: IconActivity,
+        needsConnection: connectionRoutes.includes(routes.servers.live),
       },
       {
+        section: "main",
         name: "Players",
         url: generatePath(routes.servers.players, {
           id: server.id,
@@ -125,35 +117,22 @@ export function getServerGroup(
         needsConnection: connectionRoutes.includes(routes.servers.players),
       },
       {
-        name: "Live",
-        url: generatePath(routes.servers.live, {
+        section: "main",
+        name: "Maps",
+        url: generatePath(routes.servers.maps, {
           id: server.id,
         }),
-        icon: IconActivity,
-        needsConnection: connectionRoutes.includes(routes.servers.live),
-      },
-      {
-        name: "Records",
-        url: generatePath(routes.servers.records, {
-          id: server.id,
-        }),
-        icon: IconStopwatch,
-        needsConnection: connectionRoutes.includes(routes.servers.records),
-      },
-      {
-        name: "Plugins",
-        url: generatePath(routes.servers.plugins, {
-          id: server.id,
-        }),
-        icon: IconDeviceDesktop,
+        icon: IconMap,
         auth: hasPermissionSync(
           session,
-          routePermissions.servers.plugins,
+          routePermissions.servers.maps,
           server.id,
         ),
-        needsConnection: connectionRoutes.includes(routes.servers.plugins),
+        needsConnection: connectionRoutes.includes(routes.servers.maps),
       },
       {
+        section: "main",
+        parent: "Maps",
         name: "TMX",
         url: generatePath(routes.servers.tmx, {
           id: server.id,
@@ -167,6 +146,8 @@ export function getServerGroup(
         needsConnection: connectionRoutes.includes(routes.servers.tmx),
       },
       {
+        section: "main",
+        parent: "Maps",
         name: "Nadeo",
         url: generatePath(routes.servers.nadeo, {
           id: server.id,
@@ -180,6 +161,44 @@ export function getServerGroup(
         needsConnection: connectionRoutes.includes(routes.servers.nadeo),
       },
       {
+        section: "main",
+        name: "Records",
+        url: generatePath(routes.servers.records, {
+          id: server.id,
+        }),
+        icon: IconStopwatch,
+        needsConnection: connectionRoutes.includes(routes.servers.records),
+      },
+      {
+        section: "config",
+        name: "Settings",
+        url: generatePath(routes.servers.settings, {
+          id: server.id,
+        }),
+        icon: IconAdjustmentsAlt,
+        auth: hasPermissionSync(
+          session,
+          routePermissions.servers.settings,
+          server.id,
+        ),
+        needsConnection: connectionRoutes.includes(routes.servers.settings),
+      },
+      {
+        section: "config",
+        name: "Plugins",
+        url: generatePath(routes.servers.plugins, {
+          id: server.id,
+        }),
+        icon: IconDeviceDesktop,
+        auth: hasPermissionSync(
+          session,
+          routePermissions.servers.plugins,
+          server.id,
+        ),
+        needsConnection: connectionRoutes.includes(routes.servers.plugins),
+      },
+      {
+        section: "config",
         name: "Advanced",
         url: generatePath(routes.servers.advanced, {
           id: server.id,
@@ -197,6 +216,7 @@ export function getServerGroup(
         ? [
             {
               name: "Files",
+              section: "config" as const,
               url: generatePath(routes.servers.files, {
                 id: server.id,
               }),
@@ -211,45 +231,21 @@ export function getServerGroup(
           ]
         : []),
       {
-        name: "Codriver",
-        url: generatePath(routes.servers.codriver, {
+        section: "automation",
+        name: "Scheduled tasks",
+        url: generatePath(routes.servers.scheduledTasks, {
           id: server.id,
         }),
-        icon: IconRobot,
+        icon: IconCalendarTime,
         auth: hasPermissionSync(
           session,
-          routePermissions.servers.codriver,
+          routePermissions.servers.scheduledTasks,
           server.id,
         ),
         needsConnection: false,
       },
       {
-        name: "API Keys",
-        url: generatePath(routes.servers.apiKeys, {
-          id: server.id,
-        }),
-        icon: IconKey,
-        auth: hasPermissionSync(
-          session,
-          routePermissions.servers.apiKeys,
-          server.id,
-        ),
-        needsConnection: false,
-      },
-      {
-        name: "Webhooks",
-        url: generatePath(routes.servers.webhooks, {
-          id: server.id,
-        }),
-        icon: IconWebhook,
-        auth: hasPermissionSync(
-          session,
-          routePermissions.servers.webhooks,
-          server.id,
-        ),
-        needsConnection: false,
-      },
-      {
+        section: "automation",
         name: "Health watchdog",
         url: generatePath(routes.servers.watchdog, {
           id: server.id,
@@ -263,19 +259,48 @@ export function getServerGroup(
         needsConnection: false,
       },
       {
-        name: "Scheduled tasks",
-        url: generatePath(routes.servers.scheduledTasks, {
+        section: "automation",
+        name: "Webhooks",
+        url: generatePath(routes.servers.webhooks, {
           id: server.id,
         }),
-        icon: IconCalendarTime,
+        icon: IconWebhook,
         auth: hasPermissionSync(
           session,
-          routePermissions.servers.scheduledTasks,
+          routePermissions.servers.webhooks,
           server.id,
         ),
         needsConnection: false,
       },
-    ],
+      {
+        section: "automation",
+        name: "API Keys",
+        url: generatePath(routes.servers.apiKeys, {
+          id: server.id,
+        }),
+        icon: IconKey,
+        auth: hasPermissionSync(
+          session,
+          routePermissions.servers.apiKeys,
+          server.id,
+        ),
+        needsConnection: false,
+      },
+      {
+        section: "automation",
+        name: "Codriver",
+        url: generatePath(routes.servers.codriver, {
+          id: server.id,
+        }),
+        icon: IconRobot,
+        auth: hasPermissionSync(
+          session,
+          routePermissions.servers.codriver,
+          server.id,
+        ),
+        needsConnection: false,
+      },
+    ] satisfies ServerNavItem[],
   };
 
   return serverGroup;

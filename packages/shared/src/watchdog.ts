@@ -28,6 +28,14 @@ export const WATCHDOG_REASON_LABELS: Record<WatchdogReason, string> = {
 
 const seconds = (min: number, max: number) =>
   z.coerce.number().int().min(min).max(max);
+// 0 turns the check off; text input such as "0" counts too
+const optionalSeconds = (min: number, max: number) =>
+  z.coerce
+    .number()
+    .int()
+    .refine((value) => value === 0 || (value >= min && value <= max), {
+      message: `Use 0 to turn this off, or ${min} to ${max}`,
+    });
 
 // Thresholds of 0 turn that check off
 export const watchdogSettingsSchema = z
@@ -36,9 +44,9 @@ export const watchdogSettingsSchema = z
     action: z.enum(WATCHDOG_ACTIONS),
     pingTimeoutSec: seconds(2, 60),
     pingFailures: seconds(1, 20),
-    offlineSec: z.union([z.literal(0), seconds(60, 86_400)]),
-    callbackSilenceSec: z.union([z.literal(0), seconds(60, 86_400)]),
-    playerStallSec: z.union([z.literal(0), seconds(60, 86_400)]),
+    offlineSec: optionalSeconds(60, 86_400),
+    callbackSilenceSec: optionalSeconds(60, 86_400),
+    playerStallSec: optionalSeconds(60, 86_400),
     maxAttempts: seconds(1, 10),
     backoffSec: seconds(30, 3600),
     hetznerProjectId: z.string().min(1).max(64).nullable(),

@@ -7,7 +7,7 @@ import { serverPermissions } from "@tmcontrolpanel/shared";
 import "server-only";
 
 type CurrentAndNext<T> = { CurrentValue: T; NextValue: T };
-type ScriptSettings = { [key: string]: string | number | boolean };
+export type ScriptSettings = { [key: string]: string | number | boolean };
 
 const MODERATOR = (serverId: string) => [
   `servers:${serverId}:moderator`,
@@ -80,4 +80,23 @@ export async function getModeScriptSettings(
   return doServerActionWithAuth(MODERATOR(serverId), (session) =>
     getModeScriptSettingsAs(actorFromSession(session), serverId),
   );
+}
+
+export interface ModeScript {
+  info: ModeScriptInfo;
+  settings: ScriptSettings;
+}
+
+// Info and settings of the running mode script, read together so the form matches its mode
+export async function getModeScript(
+  serverId: string,
+): Promise<ServerResponse<ModeScript>> {
+  return doServerActionWithAuth(MODERATOR(serverId), async (session) => {
+    const actor = actorFromSession(session);
+    const [info, settings] = await Promise.all([
+      getModeScriptInfoAs(actor, serverId),
+      getModeScriptSettingsAs(actor, serverId),
+    ]);
+    return { info, settings };
+  });
 }

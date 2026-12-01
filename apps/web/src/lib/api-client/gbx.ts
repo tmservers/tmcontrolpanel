@@ -1,3 +1,4 @@
+import type * as Game from "@/services/gbx/game";
 import type * as MapActions from "@/services/gbx/map";
 import type * as Player from "@/services/gbx/player";
 import type * as Server from "@/services/gbx/server";
@@ -53,3 +54,9 @@ export const getUiModules = (
   signal?: AbortSignal,
 ): ReturnType<typeof UiModules.getUiModules> =>
   apiGet(`${server(serverId)}/ui-modules`, undefined, { signal });
+
+export const getModeScript = (
+  serverId: string,
+  signal?: AbortSignal,
+): ReturnType<typeof Game.getModeScript> =>
+  apiGet(`${server(serverId)}/mode-script`, undefined, { signal });

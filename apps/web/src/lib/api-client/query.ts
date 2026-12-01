@@ -43,6 +43,8 @@ export const queryKeys = {
   groupWebhooks: (groupId: string) => ["groups", groupId, "webhooks"] as const,
   serverWatchdog: (serverId: string) =>
     ["servers", serverId, "watchdog"] as const,
+  modeScript: (serverId: string) =>
+    ["servers", serverId, "mode-script"] as const,
   webhookDeliveries: (webhookId: string) =>
     ["webhooks", webhookId, "deliveries"] as const,
   codriverServer: (serverId: string) =>

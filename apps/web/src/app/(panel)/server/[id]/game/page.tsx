@@ -4,12 +4,11 @@ import { PageHeader } from "@/components/shell/page-header";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import MatchSettingsForm from "@/forms/server/game/match-settings-form";
-import ModeScriptSettingsForm from "@/forms/server/game/mode-script-settings-form";
+import ModeScriptSettingsCard from "@/forms/server/game/mode-script-settings-card";
 import PlaylistForm from "@/forms/server/game/playlist-form";
 import ScriptNameForm from "@/forms/server/game/script-name-form";
 import ShowOpponentsForm from "@/forms/server/game/show-opponents-form";
 import { hasPermission } from "@/lib/auth";
-import { parseTmTags } from "@/lib/tmtags";
 import { routePermissions } from "@/routes";
 import { getMapList } from "@/services/database/maps";
 import { getMatchSettings, getScripts } from "@/services/filemanager";
@@ -136,31 +135,16 @@ export default async function ServerGamePage({
           )}
         </TabsContent>
         {canScriptSettings && (
-          <TabsContent value="script">
-            <Card className="p-6">
-              <div className="flex flex-col gap-4">
-                <div className="flex flex-col gap-2 min-[960px]:w-1/2">
-                  <div className="flex flex-col">
-                    <h2 className="text-lg font-bold">Mode Script Settings </h2>
-                    <p className="text-base text-muted-foreground font-medium truncate">
-                      ({modeScriptInfo.Name})
-                    </p>
-                  </div>
-                  <p
-                    className="text-base"
-                    dangerouslySetInnerHTML={{
-                      __html: parseTmTags(modeScriptInfo.Description),
-                    }}
-                  />
-                </div>
-
-                <ModeScriptSettingsForm
-                  serverId={id}
-                  modeScriptSettings={modeScriptSettings}
-                  modeScriptInfo={modeScriptInfo}
-                />
-              </div>
-            </Card>
+          // Kept mounted so the live form keeps its state while another tab is open
+          <TabsContent
+            value="script"
+            forceMount
+            className="data-[state=inactive]:hidden"
+          >
+            <ModeScriptSettingsCard
+              serverId={id}
+              initial={{ info: modeScriptInfo, settings: modeScriptSettings }}
+            />
           </TabsContent>
         )}
       </Tabs>

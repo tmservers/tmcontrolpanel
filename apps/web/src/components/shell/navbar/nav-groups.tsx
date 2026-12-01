@@ -28,6 +28,7 @@ import {
   IconDeviceDesktop,
   IconDeviceGamepad,
   IconFileDescription,
+  IconHeartbeat,
   IconKey,
   IconMap,
   IconRobot,
@@ -244,6 +245,19 @@ export function getServerGroup(
         auth: hasPermissionSync(
           session,
           routePermissions.servers.webhooks,
+          server.id,
+        ),
+        needsConnection: false,
+      },
+      {
+        name: "Health watchdog",
+        url: generatePath(routes.servers.watchdog, {
+          id: server.id,
+        }),
+        icon: IconHeartbeat,
+        auth: hasPermissionSync(
+          session,
+          routePermissions.servers.watchdog,
           server.id,
         ),
         needsConnection: false,

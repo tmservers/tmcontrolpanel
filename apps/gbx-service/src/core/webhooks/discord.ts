@@ -1,5 +1,9 @@
 import {
+  WATCHDOG_ACTION_LABELS,
+  WATCHDOG_REASON_LABELS,
   WEBHOOK_TEST_EVENT,
+  type WatchdogAction,
+  type WatchdogReason,
   type WebhookPayload,
 } from "@tmcontrolpanel/shared";
 
@@ -47,6 +51,22 @@ const field = (name: string, value: string, inline?: boolean) => ({
   value: limit(value || "-", 1024),
   ...(inline === undefined ? {} : { inline }),
 });
+
+const reasonLabel = (reason: unknown) =>
+  WATCHDOG_REASON_LABELS[reason as WatchdogReason] ?? safe(String(reason));
+const actionLabel = (action: unknown) =>
+  WATCHDOG_ACTION_LABELS[action as WatchdogAction] ?? safe(String(action));
+
+// "1h 4m", "4m 12s" or "12s"
+export function formatDuration(ms: number): string {
+  const total = Math.max(0, Math.round(ms / 1000));
+  const h = Math.floor(total / 3600);
+  const m = Math.floor((total % 3600) / 60);
+  const sec = total % 60;
+  if (h) return `${h}h ${m}m`;
+  if (m) return `${m}m ${sec}s`;
+  return `${sec}s`;
+}
 
 export function toDiscordMessage(payload: WebhookPayload): DiscordMessage {
   const d = payload.data as Record<string, any>;
@@ -136,6 +156,36 @@ export function toDiscordMessage(payload: WebhookPayload): DiscordMessage {
       color = 0xe67e22;
       fields = [field("Plugin", safe(d.plugin))];
       description = safe(d.reason);
+      break;
+    case "watchdog.unhealthy":
+      title = "Server unhealthy";
+      color = 0xe67e22;
+      description = reasonLabel(d.reason);
+      fields = [field("Details", safe(String(d.detail ?? "")))];
+      break;
+    case "watchdog.recovering":
+      title = "Recovery attempt";
+      color = d.ok ? 0xe67e22 : 0xe74c3c;
+      fields = [
+        field("Action", actionLabel(d.action), true),
+        field("Attempt", `${d.attempt} / ${d.maxAttempts}`, true),
+        field("Reason", reasonLabel(d.reason)),
+      ];
+      if (d.error) fields.push(field("Error", safe(String(d.error))));
+      break;
+    case "watchdog.recovered":
+      title = "Server recovered";
+      color = 0x2ecc71;
+      fields = [
+        field("Attempts", String(d.attempts), true),
+        field("Downtime", formatDuration(d.downtimeMs), true),
+      ];
+      break;
+    case "watchdog.gave_up":
+      title = "Watchdog gave up";
+      color = 0xe74c3c;
+      description = `Stopped after ${d.attempts} attempts; the server needs attention.`;
+      fields = [field("Reason", reasonLabel(d.reason))];
       break;
     case WEBHOOK_TEST_EVENT:
       title = "Test notification";

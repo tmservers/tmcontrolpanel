@@ -120,6 +120,9 @@ export class ServerRegistry {
       case "server.bans.updated":
         await this.runtimes.get(serverId)?.refreshBans();
         return;
+      case "server.watchdog.updated":
+        await this.runtimes.get(serverId)?.refreshWatchdog();
+        return;
     }
   }
 

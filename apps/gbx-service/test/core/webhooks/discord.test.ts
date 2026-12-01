@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   escapeMarkdown,
+  formatDuration,
   formatRaceTime,
   stripTmFormatting,
   toDiscordMessage,
@@ -73,5 +74,51 @@ describe("Discord webhook formatting", () => {
     expect(message.embeds[0].description).toHaveLength(4096);
     expect(message.embeds[0].title).toBe("future.event");
     expect(message.embeds[0].footer.text).toBe("Server");
+  });
+
+  it("renders watchdog events", () => {
+    const unhealthy = toDiscordMessage(
+      payload("watchdog.unhealthy", {
+        reason: "ping",
+        detail: "3 pings failed",
+      }),
+    ).embeds[0];
+    expect(unhealthy.title).toBe("Server unhealthy");
+    expect(unhealthy.description).toBe(
+      "The server stopped answering GBX calls",
+    );
+
+    const failed = toDiscordMessage(
+      payload("watchdog.recovering", {
+        action: "restart",
+        reason: "offline",
+        attempt: 2,
+        maxAttempts: 3,
+        ok: false,
+        error: "SSH refused",
+      }),
+    ).embeds[0];
+    expect(failed.color).toBe(0xe74c3c);
+    expect(failed.fields?.map((f) => f.value)).toEqual([
+      "Restart the server container",
+      "2 / 3",
+      "The server has been unreachable",
+      "SSH refused",
+    ]);
+
+    const recovered = toDiscordMessage(
+      payload("watchdog.recovered", { attempts: 1, downtimeMs: 252_000 }),
+    ).embeds[0];
+    expect(recovered.fields?.[1].value).toBe("4m 12s");
+
+    const gaveUp = toDiscordMessage(
+      payload("watchdog.gave_up", { reason: "playerStall", attempts: 3 }),
+    ).embeds[0];
+    expect(gaveUp.description).toContain("3 attempts");
+  });
+
+  it("formats durations", () => {
+    expect(formatDuration(12_400)).toBe("12s");
+    expect(formatDuration(3_840_000)).toBe("1h 4m");
   });
 });

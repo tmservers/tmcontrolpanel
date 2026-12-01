@@ -44,6 +44,7 @@ import { loadFirstPartyPackages } from "./infra/first-party-packages";
 import { EvotmGbxSession } from "./infra/gbx/evotm-session";
 import { HttpCodriverClient } from "./infra/http/codriver-client";
 import { HttpsPluginClient } from "./infra/http/plugin-http-client";
+import { HttpWatchdogRecoveryClient } from "./infra/http/watchdog-recovery-client";
 import { HttpWebhookSender } from "./infra/http/webhook-sender";
 import { HttpMarketplaceIndexSource } from "./infra/marketplace/index-source";
 import { NadeoClient } from "./infra/nadeo/nadeo-client";
@@ -240,6 +241,12 @@ export async function createContainer(
     systemCommands: new PrismaSystemCommandServices(db, redis),
     codriver: config.PANEL_INTERNAL_URL
       ? new HttpCodriverClient(
+          config.PANEL_INTERNAL_URL,
+          config.PANEL_INTERNAL_TOKEN,
+        )
+      : undefined,
+    watchdogRecovery: config.PANEL_INTERNAL_URL
+      ? new HttpWatchdogRecoveryClient(
           config.PANEL_INTERNAL_URL,
           config.PANEL_INTERNAL_TOKEN,
         )

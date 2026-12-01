@@ -19,6 +19,7 @@ export const routes = {
     apiKeys: "/server/:id/api-keys",
     scheduledTasks: "/server/:id/scheduled-tasks",
     webhooks: "/server/:id/webhooks",
+    watchdog: "/server/:id/watchdog",
   },
   admin: {
     users: "/admin/users",
@@ -138,6 +139,7 @@ export const routePermissions = {
     apiKeys: ["servers:id:admin", "group:servers:id:admin"],
     scheduledTasks: ["servers:id:admin", "group:servers:id:admin"],
     webhooks: ["servers:id:admin", "group:servers:id:admin"],
+    watchdog: ["servers:id:admin", "group:servers:id:admin"],
   },
   admin: {
     users: {
@@ -423,6 +425,17 @@ export const breadCrumbs: {
       },
       {
         label: "Webhooks",
+      },
+    ],
+  },
+  {
+    path: routes.servers.watchdog,
+    breadCrumbs: [
+      {
+        label: "Server",
+      },
+      {
+        label: "Health watchdog",
       },
     ],
   },

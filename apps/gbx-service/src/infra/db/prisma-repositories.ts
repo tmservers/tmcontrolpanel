@@ -3,10 +3,12 @@ import {
   resolveServerTheme,
   resolveTheme,
   uiModuleOverridesSchema,
+  watchdogSettingsSchema,
   type NotificationDto,
   type PlayerInfo,
   type PluginManifest,
   type UiModuleOverride,
+  type WatchdogSettings,
 } from "@tmcontrolpanel/shared";
 import { decryptServerCredential } from "@tmcontrolpanel/shared/server-credentials";
 import type {
@@ -83,6 +85,13 @@ function metadataFields(metadata: MapMetadata | null) {
   };
 }
 
+// A stored row that no longer passes the schema turns the watchdog off rather than guessing
+function toWatchdogSettings(row: unknown): WatchdogSettings | null {
+  if (!row) return null;
+  const parsed = watchdogSettingsSchema.safeParse(row);
+  return parsed.success ? parsed.data : null;
+}
+
 const serverPluginInclude = {
   plugin: { select: { name: true, source: true } },
   version: { select: { id: true, version: true, sha256: true, yanked: true } },
@@ -133,6 +142,7 @@ export class PrismaServerRepository implements ServerRepository {
       where: { id: serverId, deletedAt: null },
       include: {
         serverPlugins: { include: serverPluginInclude },
+        watchdog: true,
         groupServers: {
           where: { group: { deletedAt: null } },
           select: { group: { select: { theme: true, createdAt: true } } },
@@ -175,6 +185,7 @@ export class PrismaServerRepository implements ServerRepository {
         mapListChangeMessage: server.mapListChangeMessage,
       },
       plugins: server.serverPlugins.map(toPluginRecord),
+      watchdog: toWatchdogSettings(server.watchdog),
     };
   }
 

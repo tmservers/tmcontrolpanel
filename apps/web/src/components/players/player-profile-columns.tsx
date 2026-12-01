@@ -5,7 +5,10 @@ import { TmText } from "@/components/tm-text";
 import { Badge } from "@/components/ui/badge";
 import { formatDuration, formatTime, generatePath } from "@/lib/utils";
 import { routes } from "@/routes";
-import type { PlayerProfile } from "@/services/database/player-profiles";
+import type {
+  PlayerProfile,
+  PlayerProfileRecord,
+} from "@/services/database/player-profiles";
 import { Column, ColumnDef } from "@tanstack/react-table";
 import { gameModeLabel } from "@tmcontrolpanel/shared";
 import Link from "next/link";
@@ -33,7 +36,7 @@ const sortableHeader = <T,>(title: string) =>
     return <DataTableColumnHeader column={column} title={title} />;
   };
 
-function ServerLink({ id, name }: { id: string; name: string }) {
+export function ServerLink({ id, name }: { id: string; name: string }) {
   return (
     // Records is the server page every member can open, connected or not
     <Link
@@ -100,10 +103,11 @@ export const serverColumns: ColumnDef<PlayerProfile["servers"][number]>[] = [
   },
 ];
 
-export const recordColumns: ColumnDef<PlayerProfile["records"][number]>[] = [
+// Server-paginated, so only fields the records endpoint sorts on get sortable headers
+export const createRecordColumns = (): ColumnDef<PlayerProfileRecord>[] => [
   {
     accessorKey: "mapName",
-    header: sortableHeader("Map"),
+    header: "Map",
     cell: ({ row }) => <TmText text={row.original.mapName} />,
   },
   {
@@ -124,13 +128,13 @@ export const recordColumns: ColumnDef<PlayerProfile["records"][number]>[] = [
   },
   {
     accessorKey: "mode",
-    header: sortableHeader("Mode"),
+    header: "Mode",
     cell: ({ row }) =>
       row.original.mode ? gameModeLabel(row.original.mode) : "—",
   },
   {
     accessorKey: "serverName",
-    header: sortableHeader("Server"),
+    header: "Server",
     cell: ({ row }) => {
       const { serverId, serverName } = row.original;
       return serverId && serverName ? (
@@ -143,7 +147,8 @@ export const recordColumns: ColumnDef<PlayerProfile["records"][number]>[] = [
   {
     accessorKey: "createdAt",
     header: sortableHeader("Date"),
-    cell: ({ row }) => formatDate(row.original.createdAt),
+    // Paginated responses aren't date-revived
+    cell: ({ row }) => formatDate(new Date(row.original.createdAt)),
   },
 ];
 

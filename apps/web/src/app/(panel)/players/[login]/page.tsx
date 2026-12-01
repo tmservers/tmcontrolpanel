@@ -16,9 +16,5 @@ export default async function PlayerProfilePage({
 }) {
   const { login } = await params;
 
-  return (
-    <div className="p-4 lg:p-6">
-      <PlayerProfileView login={decodeLogin(login)} />
-    </div>
-  );
+  return <PlayerProfileView login={decodeLogin(login)} />;
 }

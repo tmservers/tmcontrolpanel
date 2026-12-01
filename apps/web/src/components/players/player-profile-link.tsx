@@ -17,7 +17,11 @@ export function PlayerProfileLink({
       href={generatePath(routes.playerProfile, {
         login: encodeURIComponent(login),
       })}
-      className={cn("hover:underline", className)}
+      // Underlined so it reads as a link, even when tm colours override the text colour
+      className={cn(
+        "underline decoration-muted-foreground/60 underline-offset-4 transition-colors hover:decoration-foreground",
+        className,
+      )}
     >
       {children}
     </Link>

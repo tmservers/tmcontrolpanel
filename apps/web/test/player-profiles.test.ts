@@ -55,6 +55,7 @@ import {
 } from "@/lib/server-access";
 import {
   getPlayerProfile,
+  getPlayerRecordsPaginated,
   parseLogin,
 } from "@/services/database/player-profiles";
 
@@ -150,9 +151,8 @@ it("keeps member-only profiles free of moderation and chat queries", async () =>
   expect(mocks.recordsCount.mock.calls[0][0].where.serverId).toEqual({
     in: ["direct", "grouped"],
   });
-  expect(mocks.recordsFindMany.mock.calls[0][0].where.serverId).toEqual({
-    in: ["direct", "grouped"],
-  });
+  // Record rows come from the paginated endpoint, not the profile
+  expect(mocks.recordsFindMany).not.toHaveBeenCalled();
 });
 
 it("aggregates playtime and sorts servers and nicknames by recent activity", async () => {
@@ -353,4 +353,78 @@ it("rejects malformed logins with ValidationError", async () => {
     const result = await getPlayerProfile(login);
     expect(result.code).toBe("ValidationError");
   }
+});
+
+describe("getPlayerRecordsPaginated", () => {
+  const page = { pageIndex: 2, pageSize: 10 };
+
+  it("pages records on visible servers and filters by map name", async () => {
+    mocks.recordsCount.mockResolvedValue(21);
+    mocks.recordsFindMany.mockResolvedValue([
+      {
+        id: "r1",
+        time: 41234,
+        round: null,
+        points: null,
+        createdAt: new Date("2026-12-01T10:00:00Z"),
+        mapId: "m1",
+        serverId: "direct",
+        matchId: null,
+        map: { name: "Map One", uid: "uid1" },
+        match: null,
+      },
+    ]);
+
+    const { data } = await getPlayerRecordsPaginated(
+      page,
+      { field: "time", order: "asc" },
+      "One",
+      "player",
+    );
+
+    const args = mocks.recordsFindMany.mock.calls[0][0];
+    expect(args.where).toEqual({
+      login: "player",
+      deletedAt: null,
+      serverId: { in: ["direct", "grouped"] },
+      map: { name: { contains: "One" } },
+    });
+    expect(args.skip).toBe(20);
+    expect(args.take).toBe(10);
+    expect(args.orderBy).toEqual([{ time: "asc" }, { id: "asc" }]);
+    expect(data).toEqual({
+      totalCount: 21,
+      data: [
+        expect.objectContaining({
+          id: "r1",
+          mapName: "Map One",
+          serverName: "Direct",
+          mode: null,
+        }),
+      ],
+    });
+  });
+
+  it("falls back to date order for fields it can't sort on", async () => {
+    await getPlayerRecordsPaginated(
+      page,
+      { field: "mapName", order: "desc" },
+      "",
+      "player",
+    );
+    const args = mocks.recordsFindMany.mock.calls[0][0];
+    expect(args.orderBy).toEqual([{ createdAt: "desc" }, { id: "desc" }]);
+    expect(args.where).not.toHaveProperty("map");
+  });
+
+  it("rejects a malformed login", async () => {
+    const result = await getPlayerRecordsPaginated(
+      page,
+      { field: "createdAt", order: "desc" },
+      "",
+      "bad login",
+    );
+    expect(result.code).toBe("ValidationError");
+    expect(mocks.recordsFindMany).not.toHaveBeenCalled();
+  });
 });

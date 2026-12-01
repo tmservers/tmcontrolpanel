@@ -155,6 +155,12 @@ export const getRecentPlayerChat = (
     { ...dates, signal },
   );
 
+export const searchPlayers = (
+  query: string,
+  signal?: AbortSignal,
+): ReturnType<typeof PlayerProfiles.searchPlayers> =>
+  apiGet("/api/players", { q: query }, { ...dates, signal });
+
 export const getPlayerProfile = (
   login: string,
   signal?: AbortSignal,

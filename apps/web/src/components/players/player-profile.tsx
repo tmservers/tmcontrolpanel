@@ -2,32 +2,30 @@
 
 import { PageHeader } from "@/components/shell/page-header";
 import { DataTable } from "@/components/table/data-table";
+import { PaginationTable } from "@/components/table/pagination-table";
 import { TmText } from "@/components/tm-text";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { usePlayerProfile } from "@/hooks/use-player-profile";
 import { formatDuration } from "@/lib/utils";
 import type { PlayerProfile } from "@/services/database/player-profiles";
+import { IconExternalLink } from "@tabler/icons-react";
 import { ColumnDef } from "@tanstack/react-table";
+import { loginToAccountId } from "@tmcontrolpanel/shared";
 import type { ReactNode } from "react";
 import { ChatMessageText } from "./chat-message-text";
 import {
+  createRecordColumns,
   formatDate,
   groupBanColumns,
   moderationColumns,
   nicknameColumns,
-  recordColumns,
   serverColumns,
 } from "./player-profile-columns";
 
+// A titled block; tables bring their own card, so the section itself has none
 function Section({
   title,
   description,
@@ -38,12 +36,23 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{title}</CardTitle>
-        {description && <CardDescription>{description}</CardDescription>}
-      </CardHeader>
-      <CardContent className="flex flex-col gap-4">{children}</CardContent>
+    <section className="flex flex-col gap-3">
+      <div className="flex flex-col gap-1">
+        <h2 className="text-sm font-medium">{title}</h2>
+        {description && (
+          <p className="text-xs text-muted-foreground">{description}</p>
+        )}
+      </div>
+      {children}
+    </section>
+  );
+}
+
+// For content that isn't a table
+function Panel({ children }: { children: ReactNode }) {
+  return (
+    <Card className="py-4">
+      <CardContent>{children}</CardContent>
     </Card>
   );
 }
@@ -60,7 +69,11 @@ function SectionTable<T>({
   pagination?: boolean;
 }) {
   if (data.length === 0) {
-    return <p className="text-muted-foreground">{empty}</p>;
+    return (
+      <Panel>
+        <p className="text-muted-foreground">{empty}</p>
+      </Panel>
+    );
   }
   return <DataTable columns={columns} data={data} pagination={pagination} />;
 }
@@ -106,24 +119,51 @@ function RecentChat({ chat }: { chat: NonNullable<PlayerProfile["chat"]> }) {
       title="Recent chat"
       description="From servers you moderate that have Chat Log turned on."
     >
-      {chat.length === 0 ? (
-        <p className="text-muted-foreground">No messages stored.</p>
-      ) : (
-        <ul className="flex max-h-96 flex-col gap-2 overflow-y-auto">
-          {chat.map((entry) => (
-            <li key={entry.id} className="flex flex-col">
-              <span className="text-muted-foreground">
-                {entry.serverName} ·{" "}
-                <time dateTime={entry.createdAt.toISOString()}>
-                  {formatDate(entry.createdAt)}
-                </time>
-              </span>
-              <ChatMessageText entry={entry} />
-            </li>
-          ))}
-        </ul>
-      )}
+      <Panel>
+        {chat.length === 0 ? (
+          <p className="text-muted-foreground">No messages stored.</p>
+        ) : (
+          <ul className="flex max-h-96 flex-col gap-3 overflow-y-auto">
+            {chat.map((entry) => (
+              <li key={entry.id} className="flex flex-col">
+                <span className="text-muted-foreground">
+                  {entry.serverName} ·{" "}
+                  <time dateTime={entry.createdAt.toISOString()}>
+                    {formatDate(entry.createdAt)}
+                  </time>
+                </span>
+                <ChatMessageText entry={entry} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </Panel>
     </Section>
+  );
+}
+
+// The same player on community sites; they key players by account id
+function ExternalProfiles({ login }: { login: string }) {
+  const accountId = loginToAccountId(login);
+  if (!accountId) return null;
+  const sites = [
+    {
+      label: "Trackmania.io",
+      href: `https://trackmania.io/#/player/${accountId}`,
+    },
+    { label: "Trackmania.name", href: `https://trackmania.name/${accountId}` },
+  ];
+  return (
+    <div className="flex flex-wrap justify-end gap-2">
+      {sites.map((site) => (
+        <Button key={site.label} variant="outline" size="sm" asChild>
+          <a href={site.href} target="_blank" rel="noopener noreferrer">
+            {site.label}
+            <IconExternalLink aria-hidden="true" />
+          </a>
+        </Button>
+      ))}
+    </div>
   );
 }
 
@@ -144,7 +184,7 @@ export default function PlayerProfileView({ login }: { login: string }) {
 
   if (query.isError) {
     return (
-      <Card>
+      <Card className="py-4">
         <CardContent className="flex flex-col items-start gap-3">
           <p role="alert" className="text-destructive">
             Failed to load player profile: {query.error.message}
@@ -161,41 +201,40 @@ export default function PlayerProfileView({ login }: { login: string }) {
   const online = profile.servers.filter((s) => s.online);
 
   return (
-    <div className="flex flex-col gap-6">
+    <div className="flex flex-col gap-8">
       <PageHeader
         title={<TmText text={profile.nickName ?? profile.login} />}
         description={profile.login}
         actions={
-          online.length > 0 && (
-            <div className="flex flex-wrap gap-1">
-              {online.map((s) => (
-                <Badge key={s.serverId}>Online on {s.serverName}</Badge>
-              ))}
-            </div>
-          )
+          <div className="flex flex-col items-end gap-2">
+            {online.length > 0 && (
+              <div className="flex flex-wrap gap-1">
+                {online.map((s) => (
+                  <Badge key={s.serverId}>Online on {s.serverName}</Badge>
+                ))}
+              </div>
+            )}
+            <ExternalProfiles login={profile.login} />
+          </div>
         }
       />
 
-      <Card>
-        <CardContent>
-          <dl className="grid gap-4 sm:grid-cols-3">
-            <Stat
-              label="First seen"
-              value={
-                profile.firstSeen ? formatDate(profile.firstSeen) : "Never"
-              }
-            />
-            <Stat
-              label="Last seen"
-              value={profile.lastSeen ? formatDate(profile.lastSeen) : "Never"}
-            />
-            <Stat
-              label="Total playtime"
-              value={formatDuration(profile.totalPlaytimeMs)}
-            />
-          </dl>
-        </CardContent>
-      </Card>
+      <Panel>
+        <dl className="grid gap-4 sm:grid-cols-3">
+          <Stat
+            label="First seen"
+            value={profile.firstSeen ? formatDate(profile.firstSeen) : "Never"}
+          />
+          <Stat
+            label="Last seen"
+            value={profile.lastSeen ? formatDate(profile.lastSeen) : "Never"}
+          />
+          <Stat
+            label="Total playtime"
+            value={formatDuration(profile.totalPlaytimeMs)}
+          />
+        </dl>
+      </Panel>
 
       <Section title="Known nicknames">
         <SectionTable
@@ -215,20 +254,22 @@ export default function PlayerProfileView({ login }: { login: string }) {
       </Section>
 
       <Section title="Records and match results">
-        <dl className="grid gap-4 sm:grid-cols-3">
-          <Stat
-            label="Records"
-            value={profile.stats.records.toLocaleString()}
-          />
-          <Stat
-            label="Matches"
-            value={profile.stats.matches.toLocaleString()}
-          />
-        </dl>
-        <SectionTable
-          columns={recordColumns}
-          data={profile.records}
-          empty="No records on your servers."
+        <Panel>
+          <dl className="grid gap-4 sm:grid-cols-3">
+            <Stat
+              label="Records"
+              value={profile.stats.records.toLocaleString()}
+            />
+            <Stat
+              label="Matches"
+              value={profile.stats.matches.toLocaleString()}
+            />
+          </dl>
+        </Panel>
+        <PaginationTable
+          createColumns={createRecordColumns}
+          endpoint={`/api/players/${encodeURIComponent(profile.login)}/records`}
+          filter
         />
       </Section>
 

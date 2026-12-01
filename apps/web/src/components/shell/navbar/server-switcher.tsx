@@ -5,7 +5,8 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
-import { getCurrentId, hasPermissionSync } from "@/lib/utils";
+import { Skeleton } from "@/components/ui/skeleton";
+import { cn, getCurrentId, hasPermissionSync } from "@/lib/utils";
 import { useServers } from "@/providers/servers-provider";
 import { routePermissions, routes } from "@/routes";
 import { IconPlus, IconServer, IconServerOff } from "@tabler/icons-react";
@@ -117,8 +118,7 @@ export function ServerSwitcher() {
 
   let subtitle = `${servers.length} server${servers.length === 1 ? "" : "s"}`;
   let status: "online" | "offline" | "unknown" = "unknown";
-  if (loading) subtitle = "Loading...";
-  else if (server) {
+  if (server) {
     status = server.isConnected ? "online" : "offline";
     subtitle = server.isConnected ? "Online" : "Offline";
   }
@@ -141,10 +141,25 @@ export function ServerSwitcher() {
             <Icon className="size-4" />
           </div>
           <div className="grid flex-1 text-left text-sm leading-tight">
-            <span className="truncate font-medium">
-              {server?.name ?? "Select a server"}
-            </span>
-            <span className="flex items-center gap-1.5 truncate text-xs text-muted-foreground">
+            {loading ? (
+              <>
+                <span className="sr-only" role="status">
+                  Loading servers
+                </span>
+                <Skeleton aria-hidden className="mb-1 h-3.5 w-28" />
+                <Skeleton aria-hidden className="h-2.5 w-16" />
+              </>
+            ) : (
+              <span className="truncate font-medium">
+                {server?.name ?? "Select a server"}
+              </span>
+            )}
+            <span
+              className={cn(
+                "flex items-center gap-1.5 truncate text-xs text-muted-foreground",
+                loading && "hidden",
+              )}
+            >
               {status !== "unknown" && (
                 <span
                   aria-hidden

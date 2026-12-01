@@ -1,6 +1,7 @@
 "use client";
 
 import { ModalContent } from "@/components/modals/modal";
+import FormSkeleton from "@/components/skeletons/form";
 import { DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import AdvancedServerSetupForm from "@/forms/admin/hetzner/setup-steps/advanced/server-setup-form";
 import SimpleServerSetupForm from "@/forms/admin/hetzner/setup-steps/simple/server-setup-form";
@@ -112,7 +113,7 @@ export default function AddServerSetupModal({
         </div>
       </DialogHeader>
 
-      {loading && <span className="text-muted-foreground">Loading...</span>}
+      {loading && <FormSkeleton fields={4} />}
 
       {error && <span>{error}</span>}
 

@@ -1,18 +1,19 @@
 "use client";
 import { createHetznerProject } from "@/actions/database/hetzner-projects";
 import FormElement from "@/components/form/form-element";
+import FormSkeleton from "@/components/skeletons/form";
 import { Button } from "@/components/ui/button";
 import { Form, FormLabel } from "@/components/ui/form";
 import { useSearchUsers } from "@/hooks/use-search-users";
-import { HetznerProjectRole } from "@tmcontrolpanel/db";
 import { getErrorMessage, getList } from "@/lib/utils";
+import { ServerError } from "@/types/responses";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { IconPlus, IconTrash } from "@tabler/icons-react";
+import { HetznerProjectRole } from "@tmcontrolpanel/db";
 import { useSession } from "next-auth/react";
 import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { AddProjectSchema, AddProjectSchemaType } from "./add-project-schema";
-import { ServerError } from "@/types/responses";
 
 export default function AddProjectForm({
   callback,
@@ -69,7 +70,7 @@ export default function AddProjectForm({
     }
   }
   if (loading) {
-    return <span className="text-muted-foreground">Loading...</span>;
+    return <FormSkeleton fields={4} />;
   }
 
   return (

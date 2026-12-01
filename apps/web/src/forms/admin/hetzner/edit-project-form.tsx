@@ -1,21 +1,22 @@
 "use client";
 import { updateHetznerProject } from "@/actions/database/hetzner-projects";
-import type { HetznerProjectsWithUsers } from "@/services/database/hetzner-projects";
 import FormElement from "@/components/form/form-element";
+import FormSkeleton from "@/components/skeletons/form";
 import { Button } from "@/components/ui/button";
 import { Form, FormLabel } from "@/components/ui/form";
 import { useSearchUsers } from "@/hooks/use-search-users";
-import { HetznerProjectRole } from "@tmcontrolpanel/db";
 import { getErrorMessage, getList } from "@/lib/utils";
+import type { HetznerProjectsWithUsers } from "@/services/database/hetzner-projects";
+import { ServerError } from "@/types/responses";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { IconDeviceFloppy, IconPlus, IconTrash } from "@tabler/icons-react";
+import { HetznerProjectRole } from "@tmcontrolpanel/db";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import {
   EditProjectSchema,
   EditProjectSchemaType,
 } from "./edit-project-schema";
-import { ServerError } from "@/types/responses";
 
 export default function EditProjectForm({
   project,
@@ -65,7 +66,7 @@ export default function EditProjectForm({
   }
 
   if (loading) {
-    return <span className="text-muted-foreground">Loading...</span>;
+    return <FormSkeleton fields={4} />;
   }
 
   return (

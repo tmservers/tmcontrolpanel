@@ -14,6 +14,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
+import { Skeleton } from "@/components/ui/skeleton";
 import { generatePath, getErrorMessage, hasPermissionSync } from "@/lib/utils";
 import { useServers } from "@/providers/servers-provider";
 import { connectionRoutes, routePermissions, routes } from "@/routes";
@@ -435,15 +436,21 @@ export default function NavGroups() {
     return (
       <SidebarGroup className="group-data-[collapsible=icon]:hidden select-none">
         <SidebarGroupContent className="flex flex-col gap-2">
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton asChild>
-                <div className="flex items-center gap-2 text-muted-foreground">
-                  <IconServer />
-                  <span>Loading...</span>
-                </div>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
+          <span className="sr-only" role="status">
+            Loading servers
+          </span>
+          {/* Fixed widths; the random ones of SidebarMenuSkeleton break hydration */}
+          <Skeleton className="mx-2 h-3 w-24" />
+          <SidebarMenu aria-hidden>
+            {["w-3/4", "w-1/2", "w-2/3"].map((width) => (
+              <SidebarMenuItem
+                key={width}
+                className="flex h-8 items-center gap-2 px-2"
+              >
+                <Skeleton className="size-4 rounded-md" />
+                <Skeleton className={`h-4 ${width}`} />
+              </SidebarMenuItem>
+            ))}
           </SidebarMenu>
         </SidebarGroupContent>
       </SidebarGroup>

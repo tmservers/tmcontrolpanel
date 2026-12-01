@@ -1,5 +1,6 @@
 "use client";
 
+import TableRowsSkeleton from "@/components/skeletons/table-rows";
 import {
   ColumnDef,
   flexRender,
@@ -184,14 +185,10 @@ export function PaginationTable<TData, TValue, TArgs, TActionArgs>({
                 </TableRow>
               ))
             ) : loading ? (
-              <TableRow>
-                <TableCell
-                  colSpan={table.getAllColumns().length}
-                  className="h-24"
-                >
-                  <p className="text-muted-foreground">Loading...</p>
-                </TableCell>
-              </TableRow>
+              <TableRowsSkeleton
+                columns={table.getVisibleLeafColumns().length}
+                rows={Math.min(pagination.pageSize, 10)}
+              />
             ) : (
               <TableRow>
                 <TableCell

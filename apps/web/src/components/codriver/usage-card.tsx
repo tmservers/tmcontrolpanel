@@ -14,6 +14,7 @@ import {
   ChartTooltip,
   ChartTooltipContent,
 } from "@/components/ui/chart";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useCodriverUsage } from "@/hooks/use-codriver";
 import { getErrorMessage } from "@/lib/utils";
 import type { CodriverUsageBucket } from "@/types/codriver";
@@ -55,7 +56,15 @@ export default function CodriverUsageCard({ serverId }: { serverId?: string }) {
       </CardHeader>
       <CardContent className="flex flex-col gap-6">
         {isPending ? (
-          <p>Loading usage…</p>
+          <div role="status" aria-busy="true" className="flex flex-col gap-6">
+            <span className="sr-only">Loading usage</span>
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+              {[0, 1, 2, 3].map((i) => (
+                <Skeleton key={i} className="h-16" />
+              ))}
+            </div>
+            <Skeleton className="h-48 w-full" />
+          </div>
         ) : error || !data ? (
           <p role="alert" className="text-destructive">
             Failed to load usage: {getErrorMessage(error)}

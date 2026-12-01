@@ -1,6 +1,7 @@
 "use client";
 import { updateUser } from "@/actions/database/users";
 import FormElement from "@/components/form/form-element";
+import FormSkeleton from "@/components/skeletons/form";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import { useQueryErrorToast } from "@/hooks/use-query-error-toast";
@@ -75,7 +76,7 @@ export default function EditUserForm({
   }
 
   if (loading) {
-    return <span className="text-muted-foreground">Loading...</span>;
+    return <FormSkeleton fields={3} />;
   }
 
   if (error) {

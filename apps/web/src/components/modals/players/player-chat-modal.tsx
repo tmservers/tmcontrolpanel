@@ -4,6 +4,7 @@ import { ModalContent } from "@/components/modals/modal";
 import { ChatMessageText } from "@/components/players/chat-message-text";
 import { PlayerProfileLink } from "@/components/players/player-profile-link";
 import { DialogHeader, DialogTitle } from "@/components/ui/dialog";
+import { Skeleton } from "@/components/ui/skeleton";
 import { usePlayerChat } from "@/hooks/use-player-chat";
 import { parseTmTags } from "@/lib/tmtags";
 import type { PlayerInfo } from "@tmcontrolpanel/shared";
@@ -33,7 +34,15 @@ export default function PlayerChatModal({
       </PlayerProfileLink>
 
       {query.isPending ? (
-        <p className="text-muted-foreground">Loading...</p>
+        <div role="status" aria-busy="true" className="flex flex-col gap-3">
+          <span className="sr-only">Loading chat</span>
+          {["w-3/4", "w-1/2", "w-2/3", "w-2/5"].map((width) => (
+            <div key={width} className="flex flex-col gap-1.5">
+              <Skeleton className="h-2.5 w-28" />
+              <Skeleton className={`h-3.5 ${width}`} />
+            </div>
+          ))}
+        </div>
       ) : query.isError ? (
         <p role="alert" className="text-destructive">
           Failed to load chat: {query.error.message}

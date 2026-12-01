@@ -10,6 +10,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Spinner } from "@/components/ui/spinner";
 import { useCodriverAccessCheck } from "@/hooks/use-codriver";
 import { useQueryErrorToast } from "@/hooks/use-query-error-toast";
 import { useSearchUsers } from "@/hooks/use-search-users";
@@ -82,7 +83,7 @@ export default function PanelAccessCheckCard() {
         </div>
 
         {serverId && login && check.isPending && (
-          <span className="text-sm text-muted-foreground">Checking...</span>
+          <Spinner className="text-sm">Checking access</Spinner>
         )}
         {check.error && (
           <span className="text-sm text-destructive">

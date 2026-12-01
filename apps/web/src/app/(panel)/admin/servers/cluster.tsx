@@ -14,6 +14,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Skeleton } from "@/components/ui/skeleton";
 import { getClusterOverview } from "@/lib/api-client/cluster";
 import { unwrap } from "@/lib/api-client/query";
 import { formatDuration } from "@/lib/utils";
@@ -259,7 +260,22 @@ export default function AdminClusterPage({
     }
   }
   const data = query.data;
-  if (!data) return <p>{query.error?.message ?? "Loading cluster…"}</p>;
+  if (!data) {
+    if (query.error) {
+      return (
+        <p role="alert" className="text-sm text-destructive">
+          {query.error.message}
+        </p>
+      );
+    }
+    return (
+      <div role="status" aria-busy="true" className="flex flex-col gap-4">
+        <span className="sr-only">Loading cluster</span>
+        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-64 w-full" />
+      </div>
+    );
+  }
   const workers = data.workers;
   const serverNames = new Map(data.servers.map((s) => [s.id, s.name]));
   return (

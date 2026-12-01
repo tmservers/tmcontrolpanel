@@ -8,6 +8,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Spinner } from "@/components/ui/spinner";
 import { hasPermissionSync } from "@/lib/utils";
 import { routePermissions } from "@/routes";
 import { HetznerProjectRole } from "@tmcontrolpanel/db";
@@ -126,7 +127,7 @@ export default function ConnectStep(
 ) {
   const { status } = useSession();
   if (status === "loading") {
-    return <span className="text-sm text-muted-foreground">Loading...</span>;
+    return <Spinner className="text-sm" />;
   }
   return <ConnectStepInner {...props} />;
 }

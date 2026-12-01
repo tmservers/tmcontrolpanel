@@ -1,18 +1,19 @@
 "use client";
 import { updateServer } from "@/actions/database/servers";
-import type { ServersWithUsers } from "@/services/database/servers";
 import FormElement from "@/components/form/form-element";
+import FormSkeleton from "@/components/skeletons/form";
 import { Button } from "@/components/ui/button";
 import { Form, FormLabel } from "@/components/ui/form";
 import { useSearchUsers } from "@/hooks/use-search-users";
-import { UserServerRole } from "@tmcontrolpanel/db";
 import { getErrorMessage } from "@/lib/utils";
+import type { ServersWithUsers } from "@/services/database/servers";
+import { ServerError } from "@/types/responses";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { IconDeviceFloppy, IconPlus, IconTrash } from "@tabler/icons-react";
+import { UserServerRole } from "@tmcontrolpanel/db";
 import { useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { EditServerSchema, EditServerSchemaType } from "./edit-server-schema";
-import { ServerError } from "@/types/responses";
 
 export default function EditServerForm({
   server,
@@ -75,7 +76,7 @@ export default function EditServerForm({
   }
 
   if (loading) {
-    return <span className="text-muted-foreground">Loading...</span>;
+    return <FormSkeleton fields={6} />;
   }
 
   return (

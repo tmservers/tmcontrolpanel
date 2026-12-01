@@ -2,6 +2,7 @@
 
 import { createHetznerVolume } from "@/actions/hetzner/volumes";
 import FormElement from "@/components/form/form-element";
+import FormSkeleton from "@/components/skeletons/form";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import { useHetznerLocations } from "@/hooks/use-hetzner-queries";
@@ -50,7 +51,6 @@ export default function AddHetznerVolumeForm({
         ? data.find((loc) => loc.name === "fsn1")?.name || data[0].name
         : "",
     );
-     
   }, [locationsQuery.data]);
 
   async function onSubmit(values: AddHetznerVolumeSchemaType) {
@@ -74,7 +74,7 @@ export default function AddHetznerVolumeForm({
   const location = locations.find((loc) => loc.name === form.watch("location"));
 
   if (loading) {
-    return <span className="text-muted-foreground">Loading...</span>;
+    return <FormSkeleton fields={3} />;
   }
 
   if (error) {

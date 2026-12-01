@@ -14,6 +14,7 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Form } from "@/components/ui/form";
+import { Spinner } from "@/components/ui/spinner";
 import { useCodriverChatAccess } from "@/hooks/use-codriver";
 import {
   codriverRequestsPath,
@@ -164,7 +165,7 @@ export default function CodriverChat({ serverId }: { serverId: string }) {
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
         {access.isPending ? (
-          <p className="text-muted-foreground">Checking access…</p>
+          <Spinner>Checking access</Spinner>
         ) : access.error ? (
           <p role="alert" className="text-destructive">
             {getErrorMessage(access.error)}

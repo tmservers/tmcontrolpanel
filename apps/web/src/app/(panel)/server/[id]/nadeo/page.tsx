@@ -4,6 +4,7 @@ import SeasonalTab from "@/components/nadeo/tabs/seasonal-tab";
 import ShortsTab from "@/components/nadeo/tabs/shorts-tab";
 import TotdTab from "@/components/nadeo/tabs/totd-tab";
 import { PageHeader } from "@/components/shell/page-header";
+import CardGridSkeleton from "@/components/skeletons/card-grid";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { hasPermission } from "@/lib/auth";
 import { getLogger } from "@/lib/logger";
@@ -68,7 +69,7 @@ export default async function ServerNadeoPage({
         </TabsContent>
 
         <TabsContent value="seasonal" className="flex flex-col gap-2">
-          <Suspense fallback={<p>Loading Seasonal Campaigns...</p>}>
+          <Suspense fallback={<CardGridSkeleton />}>
             <SeasonalTab
               serverId={id}
               fmHealth={fmHealth}

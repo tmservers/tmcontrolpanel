@@ -1,17 +1,18 @@
 "use client";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useQueryErrorToast } from "@/hooks/use-query-error-toast";
 import useWebSocket from "@/hooks/use-websocket";
 import { getPlayerList } from "@/lib/api-client/gbx";
 import { queryKeys, unwrap } from "@/lib/api-client/query";
 import { hasPermissionSync } from "@/lib/utils";
 import { routePermissions } from "@/routes";
+import { useQuery } from "@tanstack/react-query";
 import {
   DetailedPlayerChat,
   LiveInfo,
   SPlayerInfo,
   wsPaths,
 } from "@tmcontrolpanel/shared";
-import { useQuery } from "@tanstack/react-query";
 import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useState } from "react";
 import { Card } from "../ui/card";
@@ -233,11 +234,10 @@ export default function LiveDashboard({
   const { refetch: refetchPlayers } = playersQuery;
   useEffect(() => {
     if (hasPlayers) refetchPlayers();
-     
   }, [liveInfo?.players]);
 
   if (!liveInfo) {
-    return <div className="text-sm">Loading...</div>;
+    return <LiveDashboardSkeleton />;
   }
 
   return (
@@ -308,6 +308,25 @@ export default function LiveDashboard({
           serverPlayerInfo={serverPlayerInfo}
           canSendMessage={canActions}
         />
+      </div>
+    </div>
+  );
+}
+
+// Same three-column grid as the dashboard, shown until the live socket sends its first state
+function LiveDashboardSkeleton() {
+  return (
+    <div
+      role="status"
+      aria-busy="true"
+      className="grid w-full gap-4 grid-cols-1 min-[1200px]:grid-cols-2 min-[1528px]:grid-cols-[auto_1fr_auto]"
+    >
+      <span className="sr-only">Loading live match</span>
+      <Skeleton className="h-64 min-[1528px]:w-72" />
+      <Skeleton className="h-96" />
+      <div className="flex flex-col min-[1200px]:flex-row min-[1528px]:flex-col gap-4">
+        <Skeleton className="h-48 flex-1 min-[1528px]:w-80" />
+        <Skeleton className="h-64 flex-1 min-[1528px]:w-80" />
       </div>
     </div>
   );

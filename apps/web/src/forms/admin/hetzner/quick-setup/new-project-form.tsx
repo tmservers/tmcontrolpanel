@@ -5,6 +5,7 @@ import { validateHetznerToken } from "@/actions/hetzner/quick-setup";
 import FormElement from "@/components/form/form-element";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
+import { Spinner } from "@/components/ui/spinner";
 import { unwrap } from "@/lib/api-client/query";
 import { getErrorMessage } from "@/lib/utils";
 import { ServerError } from "@/types/responses";
@@ -126,7 +127,7 @@ export default function NewProjectForm({
           />
           <p role="status" className="text-xs">
             {checked && validation.isPending && (
-              <span className="text-muted-foreground">Checking token...</span>
+              <Spinner className="text-xs">Checking token</Spinner>
             )}
             {valid && (
               <span className="text-primary-text">

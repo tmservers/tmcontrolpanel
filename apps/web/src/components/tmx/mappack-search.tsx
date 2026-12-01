@@ -1,15 +1,16 @@
 "use client";
 
+import CardGridSkeleton from "@/components/skeletons/card-grid";
 import { searchMappacks } from "@/lib/api-client/tmx";
 import { getErrorMessage } from "@/lib/utils";
 import { TMXMappack } from "@/types/api/tmx";
+import { ServerError } from "@/types/responses";
 import { IconSearch } from "@tabler/icons-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import TMXMappackCard from "./tmx-mappack-card";
-import { ServerError } from "@/types/responses";
 
 export default function MappackSearch({
   serverId,
@@ -115,7 +116,7 @@ export default function MappackSearch({
           )}
         </div>
       ) : loading ? (
-        <span>Loading...</span>
+        <CardGridSkeleton />
       ) : (
         <span>No results found</span>
       )}

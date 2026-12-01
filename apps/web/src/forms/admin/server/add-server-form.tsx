@@ -1,6 +1,7 @@
 "use client";
 import { createServer } from "@/actions/database/servers";
 import FormElement from "@/components/form/form-element";
+import FormSkeleton from "@/components/skeletons/form";
 import { Button } from "@/components/ui/button";
 import { Form, FormLabel } from "@/components/ui/form";
 import { useSearchUsers } from "@/hooks/use-search-users";
@@ -99,7 +100,7 @@ export default function AddServerForm({
   }
 
   if (loading) {
-    return <span className="text-muted-foreground">Loading...</span>;
+    return <FormSkeleton fields={6} />;
   }
 
   return (

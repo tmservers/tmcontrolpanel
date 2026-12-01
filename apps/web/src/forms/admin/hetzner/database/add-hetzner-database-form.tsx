@@ -2,6 +2,7 @@
 
 import { createHetznerDatabase } from "@/actions/hetzner/servers";
 import FormElement from "@/components/form/form-element";
+import FormSkeleton from "@/components/skeletons/form";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import {
@@ -86,7 +87,7 @@ export default function AddHetznerDatabaseForm({
   }
 
   if (loading) {
-    return <span className="text-muted-foreground">Loading...</span>;
+    return <FormSkeleton fields={6} />;
   }
 
   if (error) {

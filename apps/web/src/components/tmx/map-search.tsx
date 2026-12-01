@@ -1,8 +1,10 @@
 "use client";
 
+import CardGridSkeleton from "@/components/skeletons/card-grid";
 import { searchMaps } from "@/lib/api-client/tmx";
 import { getErrorMessage } from "@/lib/utils";
 import { TMXMap } from "@/types/api/tmx";
+import { ServerError } from "@/types/responses";
 import { IconDice3, IconSearch } from "@tabler/icons-react";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -11,7 +13,6 @@ import TMXRandomMapModal from "../modals/tmx/random-map-modal";
 import { Button } from "../ui/button";
 import { Input } from "../ui/input";
 import TMXMapCard from "./tmx-map-card";
-import { ServerError } from "@/types/responses";
 
 export default function MapSearch({
   serverId,
@@ -194,7 +195,7 @@ export default function MapSearch({
           )}
         </div>
       ) : loading ? (
-        <span>Loading...</span>
+        <CardGridSkeleton />
       ) : (
         <span>No results found</span>
       )}

@@ -2,6 +2,7 @@
 
 import { createHetznerNetwork } from "@/actions/hetzner/networks";
 import FormElement from "@/components/form/form-element";
+import FormSkeleton from "@/components/skeletons/form";
 import { Button } from "@/components/ui/button";
 import { Form, FormLabel, FormMessage } from "@/components/ui/form";
 import { useHetznerLocations } from "@/hooks/use-hetzner-queries";
@@ -77,7 +78,7 @@ export default function AddHetznerNetworkForm({
   }
 
   if (loading) {
-    return <span className="text-muted-foreground">Loading...</span>;
+    return <FormSkeleton fields={5} />;
   }
 
   if (error) {

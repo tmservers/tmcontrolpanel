@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   session: {} as any,
   serversFindMany: vi.fn(),
+  deletedServersFindMany: vi.fn(),
   sessionsFindMany: vi.fn(),
   usersFindUnique: vi.fn(),
   recordsCount: vi.fn(),
@@ -12,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   auditLogsFindMany: vi.fn(),
   groupBansFindMany: vi.fn(),
   chatMessagesFindMany: vi.fn(),
+  chatMessagesCount: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
@@ -34,7 +36,13 @@ vi.mock("@/lib/actions", () => ({
 }));
 vi.mock("@/lib/dbclient", () => ({
   getClient: () => ({
-    servers: { findMany: mocks.serversFindMany },
+    // The deleted-server lookup gets its own mock so live-server tests stay unaffected
+    servers: {
+      findMany: (args: any) =>
+        args.where.deletedAt === null
+          ? mocks.serversFindMany(args)
+          : mocks.deletedServersFindMany(args),
+    },
     playerSessions: { findMany: mocks.sessionsFindMany },
     users: { findUnique: mocks.usersFindUnique },
     records: { count: mocks.recordsCount, findMany: mocks.recordsFindMany },
@@ -42,7 +50,10 @@ vi.mock("@/lib/dbclient", () => ({
     groups: { findMany: mocks.groupsFindMany },
     auditLogs: { findMany: mocks.auditLogsFindMany },
     groupBans: { findMany: mocks.groupBansFindMany },
-    chatMessages: { findMany: mocks.chatMessagesFindMany },
+    chatMessages: {
+      findMany: mocks.chatMessagesFindMany,
+      count: mocks.chatMessagesCount,
+    },
   }),
 }));
 vi.mock("@/lib/logger", () => ({ logger: { error: vi.fn(), warn: vi.fn() } }));
@@ -54,6 +65,7 @@ import {
   moderatedServerIds,
 } from "@/lib/server-access";
 import {
+  getPlayerChatPaginated,
   getPlayerProfile,
   getPlayerRecordsPaginated,
   parseLogin,
@@ -77,6 +89,7 @@ beforeEach(() => {
     { id: "direct", name: "Direct" },
     { id: "grouped", name: "Grouped" },
   ]);
+  mocks.deletedServersFindMany.mockResolvedValue([]);
   mocks.sessionsFindMany.mockResolvedValue([]);
   mocks.usersFindUnique.mockResolvedValue({ nickName: "Stored" });
   mocks.recordsCount.mockResolvedValue(0);
@@ -86,6 +99,7 @@ beforeEach(() => {
   mocks.auditLogsFindMany.mockResolvedValue([]);
   mocks.groupBansFindMany.mockResolvedValue([]);
   mocks.chatMessagesFindMany.mockResolvedValue([]);
+  mocks.chatMessagesCount.mockResolvedValue(0);
 });
 
 describe("server access", () => {
@@ -137,7 +151,7 @@ describe("server access", () => {
 
 it("keeps member-only profiles free of moderation and chat queries", async () => {
   const { data } = await getPlayerProfile("player");
-  expect(data).toMatchObject({ moderation: null, chat: null });
+  expect(data).toMatchObject({ moderation: null, canViewChat: false });
   expect(mocks.auditLogsFindMany).not.toHaveBeenCalled();
   expect(mocks.chatMessagesFindMany).not.toHaveBeenCalled();
   expect(mocks.groupBansFindMany).not.toHaveBeenCalled();
@@ -202,6 +216,7 @@ it("aggregates playtime and sorts servers and nicknames by recent activity", asy
       firstSeen: new Date("2026-12-01T10:00:00Z"),
       lastSeen: new Date("2026-12-01T11:55:00Z"),
       online: true,
+      deleted: false,
     },
     {
       serverId: "two",
@@ -211,6 +226,7 @@ it("aggregates playtime and sorts servers and nicknames by recent activity", asy
       firstSeen: new Date("2026-12-01T08:00:00Z"),
       lastSeen: new Date("2026-12-01T08:10:00Z"),
       online: false,
+      deleted: false,
     },
   ]);
   expect(data?.totalPlaytimeMs).toBe(5_700_000);
@@ -342,9 +358,9 @@ it("filters and maps moderation to scoped server and group names", async () => {
       bannedBy: { login: "moderator", nickName: "Mod" },
     },
   ]);
-  expect(mocks.chatMessagesFindMany.mock.calls[0][0].where.serverId).toEqual({
-    in: ["mod-server"],
-  });
+  expect(data?.canViewChat).toBe(true);
+  // Chat is paged by its own endpoint, not loaded with the profile
+  expect(mocks.chatMessagesFindMany).not.toHaveBeenCalled();
 });
 
 it("rejects malformed logins with ValidationError", async () => {
@@ -426,5 +442,165 @@ describe("getPlayerRecordsPaginated", () => {
     );
     expect(result.code).toBe("ValidationError");
     expect(mocks.recordsFindMany).not.toHaveBeenCalled();
+  });
+});
+
+describe("deleted servers", () => {
+  const recent = () => new Date(Date.now() - 60_000);
+  const playerSession = (serverId: string, hours: number) => ({
+    serverId,
+    nickName: "Nick",
+    connectedAt: new Date(recent().getTime() - hours * 3_600_000),
+    lastSeenAt: recent(),
+    endedAt: null,
+  });
+
+  it("keeps their playtime, flagged as deleted and never online", async () => {
+    mocks.deletedServersFindMany.mockResolvedValue([
+      { id: "old", name: "Old" },
+    ]);
+    mocks.sessionsFindMany.mockResolvedValue([
+      playerSession("direct", 1),
+      playerSession("old", 2),
+    ]);
+
+    const { data } = await getPlayerProfile("player");
+
+    expect(mocks.sessionsFindMany.mock.calls[0][0].where.serverId).toEqual({
+      in: ["direct", "grouped", "old"],
+    });
+    expect(data?.totalPlaytimeMs).toBe(3 * 3_600_000);
+    expect(data?.servers.find((s) => s.serverId === "old")).toMatchObject({
+      serverName: "Old",
+      deleted: true,
+      online: false,
+    });
+    expect(data?.servers.find((s) => s.serverId === "direct")).toMatchObject({
+      deleted: false,
+      online: true,
+    });
+    // Records and matches still only count live servers
+    expect(mocks.recordsCount.mock.calls[0][0].where.serverId).toEqual({
+      in: ["direct", "grouped"],
+    });
+  });
+
+  it("limits them to former direct, group or public group access", async () => {
+    await getPlayerProfile("player");
+
+    expect(mocks.deletedServersFindMany.mock.calls[0][0].where).toEqual({
+      deletedAt: { not: null },
+      OR: [
+        { userServers: { some: { userId: "viewer" } } },
+        {
+          groupServers: {
+            some: {
+              group: {
+                deletedAt: null,
+                OR: [
+                  { public: true },
+                  { groupMembers: { some: { userId: "viewer" } } },
+                ],
+              },
+            },
+          },
+        },
+      ],
+    });
+  });
+
+  it("shows panel admins every deleted server", async () => {
+    mocks.session = session({ ...accessibleUser(), admin: true });
+
+    await getPlayerProfile("player");
+
+    expect(mocks.deletedServersFindMany.mock.calls[0][0].where).toEqual({
+      deletedAt: { not: null },
+    });
+  });
+});
+
+describe("getPlayerChatPaginated", () => {
+  const page = { pageIndex: 1, pageSize: 20 };
+  const newest = { field: "createdAt", order: "desc" as const };
+
+  it("pages chat on moderated servers only and filters by message", async () => {
+    mocks.session = session({
+      id: "viewer",
+      admin: false,
+      servers: [
+        { id: "mod-server", role: "Moderator" },
+        { id: "member-server", role: "Member" },
+      ],
+      groups: [],
+    });
+    mocks.serversFindMany.mockResolvedValue([
+      { id: "mod-server", name: "Moderated" },
+      { id: "member-server", name: "Member only" },
+    ]);
+    const createdAt = new Date("2026-12-01T12:00:00Z");
+    mocks.chatMessagesCount.mockResolvedValue(21);
+    mocks.chatMessagesFindMany.mockResolvedValue([
+      {
+        id: "m1",
+        serverId: "mod-server",
+        nickName: "Nick",
+        message: "gg",
+        recipient: null,
+        createdAt,
+      },
+    ]);
+
+    const { data } = await getPlayerChatPaginated(page, newest, "gg", "player");
+
+    const args = mocks.chatMessagesFindMany.mock.calls[0][0];
+    expect(args.where).toEqual({
+      login: "player",
+      serverId: { in: ["mod-server"] },
+      message: { contains: "gg" },
+    });
+    expect(args).toMatchObject({
+      skip: 20,
+      take: 20,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    });
+    expect(data).toEqual({
+      totalCount: 21,
+      data: [
+        {
+          id: "m1",
+          serverId: "mod-server",
+          serverName: "Moderated",
+          nickName: "Nick",
+          message: "gg",
+          recipient: null,
+          createdAt,
+        },
+      ],
+    });
+  });
+
+  it("returns nothing without querying chat when the viewer moderates no server", async () => {
+    const { data } = await getPlayerChatPaginated(page, newest, "", "player");
+    expect(data).toEqual({ totalCount: 0, data: [] });
+    expect(mocks.chatMessagesFindMany).not.toHaveBeenCalled();
+    expect(mocks.chatMessagesCount).not.toHaveBeenCalled();
+  });
+
+  it("falls back to time order for other fields and rejects bad logins", async () => {
+    mocks.session = session({ ...accessibleUser(), admin: true });
+    await getPlayerChatPaginated(
+      page,
+      { field: "message", order: "asc" },
+      "",
+      "player",
+    );
+    expect(mocks.chatMessagesFindMany.mock.calls[0][0].orderBy).toEqual([
+      { createdAt: "asc" },
+      { id: "asc" },
+    ]);
+
+    const result = await getPlayerChatPaginated(page, newest, "", "two words");
+    expect(result.code).toBe("ValidationError");
   });
 });

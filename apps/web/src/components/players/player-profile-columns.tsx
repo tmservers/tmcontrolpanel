@@ -6,12 +6,14 @@ import { Badge } from "@/components/ui/badge";
 import { formatDuration, formatTime, generatePath } from "@/lib/utils";
 import { routes } from "@/routes";
 import type {
+  PlayerChatEntry,
   PlayerProfile,
   PlayerProfileRecord,
 } from "@/services/database/player-profiles";
 import { Column, ColumnDef } from "@tanstack/react-table";
 import { gameModeLabel } from "@tmcontrolpanel/shared";
 import Link from "next/link";
+import { ChatMessageText } from "./chat-message-text";
 
 type Moderation = NonNullable<PlayerProfile["moderation"]>;
 
@@ -71,9 +73,14 @@ export const serverColumns: ColumnDef<PlayerProfile["servers"][number]>[] = [
   {
     accessorKey: "serverName",
     header: sortableHeader("Server"),
-    cell: ({ row }) => (
-      <ServerLink id={row.original.serverId} name={row.original.serverName} />
-    ),
+    cell: ({ row }) =>
+      row.original.deleted ? (
+        <span className="text-muted-foreground">
+          {row.original.serverName} (deleted)
+        </span>
+      ) : (
+        <ServerLink id={row.original.serverId} name={row.original.serverName} />
+      ),
   },
   { accessorKey: "sessions", header: sortableHeader("Sessions") },
   {
@@ -232,5 +239,33 @@ export const groupBanColumns: ColumnDef<Moderation["groupBans"][number]>[] = [
       const bannedBy = row.original.bannedBy;
       return bannedBy ? <TmText text={bannedBy.nickName} /> : "—";
     },
+  },
+];
+
+// Server-paginated; the chat endpoint only sorts on time
+export const createChatColumns = (): ColumnDef<PlayerChatEntry>[] => [
+  {
+    accessorKey: "createdAt",
+    header: sortableHeader("Time"),
+    // Paginated responses aren't date-revived
+    cell: ({ row }) => formatDate(new Date(row.original.createdAt)),
+  },
+  {
+    accessorKey: "serverName",
+    header: "Server",
+    cell: ({ row }) => (
+      <ServerLink id={row.original.serverId} name={row.original.serverName} />
+    ),
+  },
+  {
+    accessorKey: "nickName",
+    header: "Nickname",
+    cell: ({ row }) => <TmText text={row.original.nickName} />,
+  },
+  {
+    accessorKey: "message",
+    header: "Message",
+    size: 256,
+    cell: ({ row }) => <ChatMessageText entry={row.original} />,
   },
 ];

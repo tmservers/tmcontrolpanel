@@ -15,8 +15,8 @@ import { IconExternalLink } from "@tabler/icons-react";
 import { ColumnDef } from "@tanstack/react-table";
 import { loginToAccountId } from "@tmcontrolpanel/shared";
 import type { ReactNode } from "react";
-import { ChatMessageText } from "./chat-message-text";
 import {
+  createChatColumns,
   createRecordColumns,
   formatDate,
   groupBanColumns,
@@ -113,31 +113,17 @@ function Moderation({
   );
 }
 
-function RecentChat({ chat }: { chat: NonNullable<PlayerProfile["chat"]> }) {
+function RecentChat({ login }: { login: string }) {
   return (
     <Section
       title="Recent chat"
       description="From servers you moderate that have Chat Log turned on."
     >
-      <Panel>
-        {chat.length === 0 ? (
-          <p className="text-muted-foreground">No messages stored.</p>
-        ) : (
-          <ul className="flex max-h-96 flex-col gap-3 overflow-y-auto">
-            {chat.map((entry) => (
-              <li key={entry.id} className="flex flex-col">
-                <span className="text-muted-foreground">
-                  {entry.serverName} ·{" "}
-                  <time dateTime={entry.createdAt.toISOString()}>
-                    {formatDate(entry.createdAt)}
-                  </time>
-                </span>
-                <ChatMessageText entry={entry} />
-              </li>
-            ))}
-          </ul>
-        )}
-      </Panel>
+      <PaginationTable
+        createColumns={createChatColumns}
+        endpoint={`/api/players/${encodeURIComponent(login)}/chat`}
+        filter
+      />
     </Section>
   );
 }
@@ -274,7 +260,7 @@ export default function PlayerProfileView({ login }: { login: string }) {
       </Section>
 
       {profile.moderation && <Moderation moderation={profile.moderation} />}
-      {profile.chat && <RecentChat chat={profile.chat} />}
+      {profile.canViewChat && <RecentChat login={profile.login} />}
     </div>
   );
 }

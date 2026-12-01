@@ -12,11 +12,11 @@ import {
 } from "@/types/responses";
 import { PaginationState } from "@tanstack/react-table";
 import { Prisma } from "@tmcontrolpanel/db";
+import type { Session } from "next-auth";
 import "server-only";
 
 // A session counts as online while the GBX heartbeat (5 min) keeps it fresh
 const ONLINE_GRACE_MS = 12 * 60_000;
-const RECENT_CHAT = 50;
 // Moderation entries are rare; scanning this many recent ones is enough and stays cheap
 const AUDIT_SCAN = 1000;
 const MAX_LOGIN_LENGTH = 64;
@@ -41,6 +41,8 @@ export interface PlayerProfileServer {
   firstSeen: Date;
   lastSeen: Date;
   online: boolean;
+  // Playtime stays on the profile after its server is deleted
+  deleted: boolean;
 }
 
 export interface PlayerProfileNickname {
@@ -110,8 +112,8 @@ export interface PlayerProfile {
     entries: PlayerModerationEntry[];
     groupBans: PlayerGroupBan[];
   } | null;
-  // null when the viewer moderates no server, as chat is moderator-only
-  chat: PlayerChatEntry[] | null;
+  // Chat is moderator-only and paged separately through getPlayerChatPaginated
+  canViewChat: boolean;
 }
 
 export function parseLogin(login: string): string {
@@ -163,10 +165,13 @@ export async function getPlayerProfile(
       (id) => !moderated || moderated.includes(id),
     );
     const canModerate = modServerIds.length > 0 || groups?.length !== 0;
+    const deletedServers = await getDeletedServers(session, visible === null);
+    const deletedIds = new Set(deletedServers.map((s) => s.id));
+    for (const s of deletedServers) serverName.set(s.id, s.name);
 
     const [sessions, user, recordCount, matchCount] = await Promise.all([
       db.playerSessions.findMany({
-        where: { login, serverId: { in: serverIds } },
+        where: { login, serverId: { in: [...serverIds, ...deletedIds] } },
         select: {
           serverId: true,
           nickName: true,
@@ -202,8 +207,11 @@ export async function getPlayerProfile(
         s.lastSeenAt.getTime() - s.connectedAt.getTime(),
       );
       totalPlaytimeMs += duration;
+      const deleted = deletedIds.has(s.serverId);
       const online =
-        s.endedAt === null && now - s.lastSeenAt.getTime() < ONLINE_GRACE_MS;
+        !deleted &&
+        s.endedAt === null &&
+        now - s.lastSeenAt.getTime() < ONLINE_GRACE_MS;
 
       const server = perServer.get(s.serverId);
       if (server) {
@@ -220,6 +228,7 @@ export async function getPlayerProfile(
           firstSeen: s.connectedAt,
           lastSeen: s.lastSeenAt,
           online,
+          deleted,
         });
       }
 
@@ -240,12 +249,9 @@ export async function getPlayerProfile(
     const serverList = [...perServer.values()].sort(byLastSeen);
     const nicknameList = [...nicknames.values()].sort(byLastSeen);
 
-    const [moderation, chat] = await Promise.all([
-      canModerate
-        ? getModeration(login, modServerIds, groups, serverName)
-        : null,
-      modServerIds.length > 0 ? getChat(login, modServerIds, serverName) : null,
-    ]);
+    const moderation = canModerate
+      ? await getModeration(login, modServerIds, groups, serverName)
+      : null;
 
     return {
       login,
@@ -257,8 +263,37 @@ export async function getPlayerProfile(
       servers: serverList,
       stats: { records: recordCount, matches: matchCount },
       moderation,
-      chat,
+      canViewChat: modServerIds.length > 0,
     };
+  });
+}
+
+// Deleted servers the viewer had access to before deletion; memberships outlive the soft delete
+function getDeletedServers(session: Session, all: boolean) {
+  const userId = session.user.id;
+  return getClient().servers.findMany({
+    where: {
+      deletedAt: { not: null },
+      ...(!all && {
+        OR: [
+          { userServers: { some: { userId } } },
+          {
+            groupServers: {
+              some: {
+                group: {
+                  deletedAt: null,
+                  OR: [
+                    { public: true },
+                    { groupMembers: { some: { userId } } },
+                  ],
+                },
+              },
+            },
+          },
+        ],
+      }),
+    },
+    select: { id: true, name: true },
   });
 }
 
@@ -372,29 +407,62 @@ const auditSelect = {
 
 type AuditRow = Prisma.AuditLogsGetPayload<{ select: typeof auditSelect }>;
 
-async function getChat(
-  login: string,
-  serverIds: string[],
-  serverName: Map<string, string>,
-): Promise<PlayerChatEntry[]> {
-  const rows = await getClient().chatMessages.findMany({
-    where: { login, serverId: { in: serverIds } },
-    select: {
-      id: true,
-      serverId: true,
-      nickName: true,
-      message: true,
-      recipient: true,
-      createdAt: true,
-    },
-    // id breaks ties between messages from the same millisecond
-    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
-    take: RECENT_CHAT,
+const CHAT_SORTS = new Set(["createdAt"]);
+
+// One page of a player's chat on live servers the viewer moderates; the filter matches message text
+export async function getPlayerChatPaginated(
+  pagination: PaginationState,
+  sorting: { field: string; order: "asc" | "desc" },
+  filter: string,
+  rawLogin: string = "",
+): Promise<ServerResponse<PaginationResponse<PlayerChatEntry>>> {
+  return doServerActionWithAuth([], async (session) => {
+    const login = parseLogin(rawLogin);
+    const db = getClient();
+    const visible = accessibleServerIds(session);
+    const moderated = moderatedServerIds(session);
+    const servers = (
+      await db.servers.findMany({
+        where: { deletedAt: null, id: inIds(visible) },
+        select: { id: true, name: true },
+      })
+    ).filter((s) => !moderated || moderated.includes(s.id));
+    if (servers.length === 0) return { totalCount: 0, data: [] };
+
+    const serverName = new Map(servers.map((s) => [s.id, s.name]));
+    const where: Prisma.ChatMessagesWhereInput = {
+      login,
+      serverId: { in: servers.map((s) => s.id) },
+      ...(filter && { message: { contains: filter } }),
+    };
+    const field = CHAT_SORTS.has(sorting.field) ? sorting.field : "createdAt";
+
+    const [totalCount, rows] = await Promise.all([
+      db.chatMessages.count({ where }),
+      db.chatMessages.findMany({
+        where,
+        select: {
+          id: true,
+          serverId: true,
+          nickName: true,
+          message: true,
+          recipient: true,
+          createdAt: true,
+        },
+        skip: pagination.pageIndex * pagination.pageSize,
+        take: pagination.pageSize,
+        // id breaks ties between messages from the same millisecond
+        orderBy: [{ [field]: sorting.order }, { id: sorting.order }],
+      }),
+    ]);
+    return {
+      totalCount,
+      data: rows.map((r) => ({
+        ...r,
+        serverName: serverName.get(r.serverId) ?? r.serverId,
+      })),
+    };
   });
-  return rows.map((r) => ({
-    ...r,
-    serverName: serverName.get(r.serverId) ?? r.serverId,
-  }));
 }
 
 const SEARCH_LIMIT = 50;

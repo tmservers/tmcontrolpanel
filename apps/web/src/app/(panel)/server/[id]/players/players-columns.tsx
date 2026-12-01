@@ -11,6 +11,7 @@ import {
 } from "@/actions/gbx/player";
 import BooleanDisplay from "@/components/boolean-display";
 import ConfirmModal from "@/components/modals/confirm-modal";
+import { PlayerProfileLink } from "@/components/players/player-profile-link";
 import { DataTableColumnHeader } from "@/components/table/data-table-column-header";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,13 +21,15 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { parseTmTags } from "@/lib/tmtags";
-import { getErrorMessage } from "@/lib/utils";
+import { parseTmTags, stripTmLinks } from "@/lib/tmtags";
+import { generatePath, getErrorMessage } from "@/lib/utils";
+import { routes } from "@/routes";
 import { ServerError } from "@/types/responses";
 import { IconCamera, IconSteeringWheelFilled } from "@tabler/icons-react";
 import { ColumnDef } from "@tanstack/react-table";
 import { PlayerInfo } from "@tmcontrolpanel/shared";
 import { MoreHorizontal } from "lucide-react";
+import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 
@@ -40,11 +43,13 @@ export const createColumns = (
       <DataTableColumnHeader column={column} title={"Nickname"} />
     ),
     cell: ({ row }) => (
-      <span
-        dangerouslySetInnerHTML={{
-          __html: parseTmTags(row.getValue("nickName")),
-        }}
-      />
+      <PlayerProfileLink login={row.original.login}>
+        <span
+          dangerouslySetInnerHTML={{
+            __html: parseTmTags(stripTmLinks(row.original.nickName)),
+          }}
+        />
+      </PlayerProfileLink>
     ),
   },
   {
@@ -52,6 +57,7 @@ export const createColumns = (
     header: ({ column }) => (
       <DataTableColumnHeader column={column} title={"Login"} />
     ),
+    cell: ({ row }) => <span>{row.original.login}</span>,
   },
   {
     accessorKey: "teamId",
@@ -210,6 +216,15 @@ export const createColumns = (
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
+              <DropdownMenuItem asChild>
+                <Link
+                  href={generatePath(routes.playerProfile, {
+                    login: encodeURIComponent(player.login),
+                  })}
+                >
+                  View profile
+                </Link>
+              </DropdownMenuItem>
               <DropdownMenuItem onClick={() => onViewChat(player)}>
                 View chat
               </DropdownMenuItem>

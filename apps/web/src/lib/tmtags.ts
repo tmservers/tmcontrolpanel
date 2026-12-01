@@ -43,6 +43,11 @@ const STYLES: Record<string, string> = {
   $z: "<span class='text-foreground' style='font-weight: normal; font-style: normal; font-stretch: normal; text-transform: none; text-shadow: none'>",
 };
 
+// Drops $l links, for text that sits inside a link of its own
+export function stripTmLinks(input: string): string {
+  return input.replace(/(?<!\$)\$l(\[.*?\])?/gi, "");
+}
+
 export function parseTmTags(input: string | null | undefined): string {
   const str = String(input ?? "");
   const tokens = str.split(

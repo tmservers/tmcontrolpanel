@@ -5,6 +5,7 @@ import type * as GroupBans from "@/services/database/group-bans";
 import type * as Maps from "@/services/database/maps";
 import type * as Matches from "@/services/database/matches";
 import type * as Notifications from "@/services/database/notifications";
+import type * as PlayerProfiles from "@/services/database/player-profiles";
 import type * as Records from "@/services/database/records";
 import type * as Roles from "@/services/database/roles";
 import type * as ScheduledTasks from "@/services/database/scheduled-tasks";
@@ -153,3 +154,18 @@ export const getRecentPlayerChat = (
     undefined,
     { ...dates, signal },
   );
+
+export const searchPlayers = (
+  query: string,
+  signal?: AbortSignal,
+): ReturnType<typeof PlayerProfiles.searchPlayers> =>
+  apiGet("/api/players", { q: query }, { ...dates, signal });
+
+export const getPlayerProfile = (
+  login: string,
+  signal?: AbortSignal,
+): ReturnType<typeof PlayerProfiles.getPlayerProfile> =>
+  apiGet(`/api/players/${encodeURIComponent(login)}`, undefined, {
+    ...dates,
+    signal,
+  });

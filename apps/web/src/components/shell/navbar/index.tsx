@@ -3,7 +3,7 @@ import { routePermissions } from "@/routes";
 import { Icon } from "@tabler/icons-react";
 import NavAdmin from "./nav-admin";
 import NavFooter from "./nav-footer";
-import NavPlugins from "./nav-plugins";
+import NavPages from "./nav-pages";
 import ServerNav from "./server-nav";
 
 export interface NavItem {
@@ -71,7 +71,7 @@ export default async function Navbar() {
           }
         />
       )}
-      {session && canViewPlugins && <NavPlugins />}
+      {session && <NavPages showPlugins={canViewPlugins} />}
       {session && canViewAdmin && (
         <NavAdmin
           canViewUsers={canViewUsers}

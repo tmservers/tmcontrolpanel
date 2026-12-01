@@ -217,6 +217,7 @@ model Servers {
   webhookDeliveries WebhookDeliveries[]
   uiModules        ServerUiModules[]
   chatMessages     ChatMessages[]
+  playerSessions   PlayerSessions[]
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -745,4 +746,22 @@ model ChatMessages {
   @@index([serverId, createdAt])
   @@index([serverId, login, createdAt])
   @@map("chat_messages")
+}
+
+// One visit of a player to a server; feeds playtime, nicknames and first/last seen
+model PlayerSessions {
+  id          String    @id @default(uuid())
+  serverId    String
+  server      Servers   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  login       String
+  nickName    String
+  connectedAt DateTime
+  // Refreshed periodically, so a session cut off by a crash still has a sane end
+  lastSeenAt  DateTime
+  // null while the player is online
+  endedAt     DateTime?
+
+  @@index([serverId, endedAt])
+  @@index([login, connectedAt])
+  @@map("player_sessions")
 }

@@ -5,6 +5,7 @@ import { parseTmTags } from "@/lib/tmtags";
 import type { ChatMessage } from "@/services/database/chat-messages";
 import { ColumnDef } from "@tanstack/react-table";
 import { ChatMessageText } from "./chat-message-text";
+import { PlayerProfileLink } from "./player-profile-link";
 
 export const createColumns = (): ColumnDef<ChatMessage>[] => [
   {
@@ -39,6 +40,7 @@ export const createColumns = (): ColumnDef<ChatMessage>[] => [
     header: ({ column }) => (
       <DataTableColumnHeader column={column} title={"Login"} />
     ),
+    cell: ({ row }) => <PlayerProfileLink login={row.original.login} />,
   },
   {
     accessorKey: "message",

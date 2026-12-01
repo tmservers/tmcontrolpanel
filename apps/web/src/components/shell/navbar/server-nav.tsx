@@ -90,7 +90,6 @@ export default function ServerNav({
             <NavAdminGroups />
           </>
         )}
-        <SidebarSeparator />
       </div>
       <NavActiveServer />
     </>

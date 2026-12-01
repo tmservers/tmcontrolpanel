@@ -2,6 +2,7 @@
 
 import { ModalContent } from "@/components/modals/modal";
 import { ChatMessageText } from "@/components/players/chat-message-text";
+import { PlayerProfileLink } from "@/components/players/player-profile-link";
 import { DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { usePlayerChat } from "@/hooks/use-player-chat";
 import { parseTmTags } from "@/lib/tmtags";
@@ -26,6 +27,10 @@ export default function PlayerChatModal({
           />
         </DialogTitle>
       </DialogHeader>
+
+      <PlayerProfileLink login={data.login} className="self-start underline">
+        View profile
+      </PlayerProfileLink>
 
       {query.isPending ? (
         <p className="text-muted-foreground">Loading...</p>

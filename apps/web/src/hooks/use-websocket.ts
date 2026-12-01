@@ -14,7 +14,7 @@ interface WebSocketProps {
   reconnectKey?: string;
 }
 
-async function fetchTicket(): Promise<Ticket> {
+export async function fetchTicket(): Promise<Ticket> {
   const res = await fetch("/api/ws-ticket", { cache: "no-store" });
   if (!res.ok) {
     throw new Error(`Failed to get a WebSocket ticket (${res.status})`);

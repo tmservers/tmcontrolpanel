@@ -1,13 +1,12 @@
 "use client";
 
 import { Card } from "@/components/ui/card";
+import useMapEvents from "@/hooks/use-map-events";
 import { useModeScript } from "@/hooks/use-mode-script";
-import useWebSocket from "@/hooks/use-websocket";
 import { queryKeys } from "@/lib/api-client/query";
 import { parseTmTags } from "@/lib/tmtags";
 import type { ModeScript } from "@/services/gbx/game";
 import { useQueryClient } from "@tanstack/react-query";
-import { wsPaths } from "@tmcontrolpanel/shared";
 import { useEffect, useRef } from "react";
 import { toast } from "sonner";
 import ModeScriptSettingsForm from "./mode-script-settings-form";
@@ -25,15 +24,12 @@ export default function ModeScriptSettingsCard({
   const { info, settings } = data;
   const modeKey = `${info.Name}@${info.Version}`;
 
-  useWebSocket({
-    path: wsPaths.map(serverId),
-    onMessage: (type) => {
-      if (type === "startMap") {
-        queryClient.invalidateQueries({
-          queryKey: queryKeys.modeScript(serverId),
-        });
-      }
-    },
+  useMapEvents(serverId, (type) => {
+    if (type === "startMap") {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.modeScript(serverId),
+      });
+    }
   });
 
   const previousKey = useRef(modeKey);

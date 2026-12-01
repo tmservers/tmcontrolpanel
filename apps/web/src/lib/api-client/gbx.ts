@@ -60,3 +60,9 @@ export const getModeScript = (
   signal?: AbortSignal,
 ): ReturnType<typeof Game.getModeScript> =>
   apiGet(`${server(serverId)}/mode-script`, undefined, { signal });
+
+export const getScriptName = (
+  serverId: string,
+  signal?: AbortSignal,
+): ReturnType<typeof Game.getScriptName> =>
+  apiGet(`${server(serverId)}/script-name`, undefined, { signal });

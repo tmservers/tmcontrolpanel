@@ -1,7 +1,7 @@
 "use client";
 
 import { nextMap } from "@/actions/gbx/game";
-import useWebSocket from "@/hooks/use-websocket";
+import useMapEvents from "@/hooks/use-map-events";
 import { cn, getErrorMessage, hasPermissionSync } from "@/lib/utils";
 import { routePermissions } from "@/routes";
 import { ServerError } from "@/types/responses";
@@ -12,7 +12,6 @@ import {
   IconPlayerTrackNext,
 } from "@tabler/icons-react";
 import { Maps } from "@tmcontrolpanel/db";
-import { wsPaths } from "@tmcontrolpanel/shared";
 import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -93,10 +92,7 @@ export default function MapCarousel({
     }
   }, []);
 
-  useWebSocket({
-    path: wsPaths.map(serverId),
-    onMessage: handleMessage,
-  });
+  useMapEvents(serverId, handleMessage);
 
   const onNextMap = async () => {
     if (!canMapActions) {

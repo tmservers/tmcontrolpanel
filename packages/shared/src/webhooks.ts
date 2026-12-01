@@ -1,4 +1,5 @@
 import { z } from "zod";
+import type { WatchdogAction, WatchdogReason } from "./watchdog";
 
 // Events a webhook can subscribe to. New features (e.g. scheduled tasks) add their types here.
 export const WEBHOOK_EVENTS = [
@@ -11,6 +12,10 @@ export const WEBHOOK_EVENTS = [
   "player.banned",
   "plugin.crashed",
   "plugin.disabled",
+  "watchdog.unhealthy",
+  "watchdog.recovering",
+  "watchdog.recovered",
+  "watchdog.gave_up",
 ] as const;
 
 export type WebhookEventType = (typeof WEBHOOK_EVENTS)[number];
@@ -28,6 +33,10 @@ export const WEBHOOK_EVENT_DESCRIPTIONS: Record<WebhookEventType, string> = {
   "player.banned": "A player was banned or blacklisted",
   "plugin.crashed": "A plugin failed to load",
   "plugin.disabled": "A plugin was turned off after errors",
+  "watchdog.unhealthy": "The health watchdog found the server unhealthy",
+  "watchdog.recovering": "The watchdog ran a recovery action",
+  "watchdog.recovered": "The server is healthy again after an incident",
+  "watchdog.gave_up": "The watchdog stopped after its maximum attempts",
 };
 
 export const WEBHOOK_TYPES = ["discord", "generic"] as const;
@@ -75,6 +84,17 @@ export interface WebhookEventData {
   "player.banned": { login: string; reason?: string; blacklisted: boolean };
   "plugin.crashed": { plugin: string; error: string };
   "plugin.disabled": { plugin: string; reason: string };
+  "watchdog.unhealthy": { reason: WatchdogReason; detail: string };
+  "watchdog.recovering": {
+    action: WatchdogAction;
+    reason: WatchdogReason;
+    attempt: number;
+    maxAttempts: number;
+    ok: boolean;
+    error?: string;
+  };
+  "watchdog.recovered": { attempts: number; downtimeMs: number };
+  "watchdog.gave_up": { reason: WatchdogReason; attempts: number };
 }
 
 // The JSON body of a generic webhook; Discord gets an embed built from it

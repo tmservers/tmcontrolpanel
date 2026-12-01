@@ -218,6 +218,7 @@ model Servers {
   uiModules        ServerUiModules[]
   chatMessages     ChatMessages[]
   playerSessions   PlayerSessions[]
+  watchdog         ServerWatchdogs?
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -708,6 +709,30 @@ model ScheduledTasks {
 
   @@index([serverId, deletedAt])
   @@map("scheduled_tasks")
+}
+
+// Health watchdog of one server; recovery targets a Hetzner machine and stack when one is linked
+model ServerWatchdogs {
+  serverId          String   @id
+  server            Servers  @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  enabled           Boolean  @default(false)
+  // One of WATCHDOG_ACTIONS in @tmcontrolpanel/shared
+  action            String   @default("notify") @db.VarChar(16)
+  pingTimeoutSec    Int      @default(10)
+  pingFailures      Int      @default(3)
+  offlineSec        Int      @default(180)
+  callbackSilenceSec Int     @default(0)
+  playerStallSec    Int      @default(600)
+  maxAttempts       Int      @default(3)
+  backoffSec        Int      @default(120)
+  hetznerProjectId  String?
+  hetznerServerId   Int?
+  tmServerNumber    Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("server_watchdogs")
 }
 
 // A player banned on every server of a group; unbanning deletes the row, the audit log keeps history

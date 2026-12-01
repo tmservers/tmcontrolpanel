@@ -14,6 +14,11 @@ export const serverLifecycleEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("server.tasks.updated"), serverId: z.string() }),
   // group_bans of one of the server's groups changed; connected players are checked again
   z.object({ type: z.literal("server.bans.updated"), serverId: z.string() }),
+  // server_watchdogs row changed
+  z.object({
+    type: z.literal("server.watchdog.updated"),
+    serverId: z.string(),
+  }),
 ]);
 
 export type ServerLifecycleEvent = z.infer<typeof serverLifecycleEventSchema>;

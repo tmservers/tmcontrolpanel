@@ -119,7 +119,7 @@ export default function FormElement<TControl>({
                   {isRequired && (
                     <span
                       data-error={!!error}
-                      className="text-xs text-muted-foreground data-[error=true]:text-destructive"
+                      className="text-xs leading-none text-muted-foreground data-[error=true]:text-destructive"
                     >
                       (Required)
                     </span>

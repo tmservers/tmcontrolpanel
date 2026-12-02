@@ -280,7 +280,7 @@ function InstalledPluginCard({
               versions={versions}
               install={switchVersion}
               trigger={
-                <Hint label="Switch to another version">
+                <Hint label="Switch to another version" delay={600}>
                   <Button variant="outline" collapse="sm">
                     <IconHistory />
                     Versions

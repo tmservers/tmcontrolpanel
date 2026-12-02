@@ -3,6 +3,7 @@
 import FormElement from "@/components/form/form-element";
 import { Button } from "@/components/ui/button";
 import { FormLabel } from "@/components/ui/form";
+import { IconButton } from "@/components/ui/hint";
 import {
   IconArrowNarrowLeft,
   IconArrowNarrowRight,
@@ -86,7 +87,7 @@ function ManiaControlSettingsForm() {
       <FormLabel className="text-sm">Admins</FormLabel>
       {form.watch("serverController.admins")?.map((_, index) => (
         <div key={index} className="flex items-end gap-2">
-          <div className="flex-1">
+          <div className="min-w-0 flex-1">
             <FormElement
               name={`serverController.admins.${index}`}
               className="w-full"
@@ -94,7 +95,9 @@ function ManiaControlSettingsForm() {
             />
           </div>
 
-          <Button
+          <IconButton
+            label="Remove Admin"
+            delay={600}
             type="button"
             variant="destructive"
             size={"icon"}
@@ -107,8 +110,7 @@ function ManiaControlSettingsForm() {
             }}
           >
             <IconTrash />
-            <span className="sr-only">Remove Admin</span>
-          </Button>
+          </IconButton>
         </div>
       ))}
 
@@ -154,7 +156,7 @@ function MiniControlSettingsForm() {
         <FormLabel className="text-sm">Admins</FormLabel>
         {form.watch("serverController.admins")?.map((_, index) => (
           <div key={index} className="flex items-end gap-2">
-            <div className="flex-1">
+            <div className="min-w-0 flex-1">
               <FormElement
                 name={`serverController.admins.${index}`}
                 className="w-full"
@@ -162,7 +164,9 @@ function MiniControlSettingsForm() {
               />
             </div>
 
-            <Button
+            <IconButton
+              label="Remove Admin"
+              delay={600}
               type="button"
               variant="destructive"
               size={"icon"}
@@ -175,8 +179,7 @@ function MiniControlSettingsForm() {
               }}
             >
               <IconTrash />
-              <span className="sr-only">Remove Admin</span>
-            </Button>
+            </IconButton>
           </div>
         ))}
 
@@ -198,7 +201,7 @@ function MiniControlSettingsForm() {
         <FormLabel className="text-sm">Excluded Plugins</FormLabel>
         {form.watch("serverController.excludedPlugins")?.map((_, index) => (
           <div key={index} className="flex items-end gap-2">
-            <div className="flex-1">
+            <div className="min-w-0 flex-1">
               <FormElement
                 name={`serverController.excludedPlugins.${index}`}
                 className="w-full"
@@ -206,7 +209,9 @@ function MiniControlSettingsForm() {
               />
             </div>
 
-            <Button
+            <IconButton
+              label="Remove Plugin"
+              delay={600}
               type="button"
               variant="destructive"
               size={"icon"}
@@ -221,8 +226,7 @@ function MiniControlSettingsForm() {
               }}
             >
               <IconTrash />
-              <span className="sr-only">Remove Plugin</span>
-            </Button>
+            </IconButton>
           </div>
         ))}
 
@@ -287,7 +291,7 @@ function PyPlanetSettingsForm() {
       <FormLabel className="text-sm">Admins</FormLabel>
       {form.watch("serverController.admins")?.map((_, index) => (
         <div key={index} className="flex items-end gap-2">
-          <div className="flex-1">
+          <div className="min-w-0 flex-1">
             <FormElement
               name={`serverController.admins.${index}`}
               className="w-full"
@@ -295,7 +299,9 @@ function PyPlanetSettingsForm() {
             />
           </div>
 
-          <Button
+          <IconButton
+            label="Remove Admin"
+            delay={600}
             type="button"
             variant="destructive"
             size={"icon"}
@@ -308,8 +314,7 @@ function PyPlanetSettingsForm() {
             }}
           >
             <IconTrash />
-            <span className="sr-only">Remove Admin</span>
-          </Button>
+          </IconButton>
         </div>
       ))}
 

@@ -1,6 +1,6 @@
 "use client";
 
-import { Button } from "@/components/ui/button";
+import { Hint, IconButton } from "@/components/ui/hint";
 import { SidebarMenuButton, SidebarMenuItem } from "@/components/ui/sidebar";
 import { useNotifications } from "@/providers/notification-provider";
 import { IconChevronDown, IconChevronUp } from "@tabler/icons-react";
@@ -46,61 +46,82 @@ export function ServerSelectItem({
     (n) => n.serverId === server.id && !n.read,
   ).length;
 
-  return (
-    <SidebarMenuItem>
-      <SidebarMenuButton
-        tooltip={server.name}
-        isActive={server.id === selectedId}
-        asChild
+  const button = (
+    <SidebarMenuButton
+      tooltip={server.name}
+      isActive={server.id === selectedId}
+      asChild
+    >
+      <div
+        role="button"
+        tabIndex={target ? 0 : -1}
+        aria-disabled={!target}
+        onClick={() => target && select(target)}
+        onKeyDown={(e) => {
+          if (target && (e.key === "Enter" || e.key === " ")) {
+            e.preventDefault();
+            select(target);
+          }
+        }}
+        className="group/item cursor-pointer select-none"
       >
-        <div
-          role="button"
-          tabIndex={target ? 0 : -1}
-          aria-disabled={!target}
-          onClick={() => target && select(target)}
-          onKeyDown={(e) => {
-            if (target && (e.key === "Enter" || e.key === " ")) {
-              e.preventDefault();
-              select(target);
-            }
-          }}
-          className="group/item cursor-pointer select-none"
-        >
-          {server.icon && <server.icon />}
-          <span className="flex items-center overflow-hidden text-nowrap text-ellipsis">
-            {server.name}
-            {unread > 0 && (
+        {server.icon && <server.icon />}
+        <span className="flex items-center overflow-hidden text-nowrap text-ellipsis">
+          {server.name}
+          {unread > 0 && (
+            <Hint
+              label={`${unread} unread notification${unread === 1 ? "" : "s"} for this server`}
+            >
               <span className="ml-2 h-3 w-3 rounded-full bg-destructive text-center text-[8px]">
                 {unread}
               </span>
-            )}
-          </span>
-          {onMove && (
-            <div className="ml-auto hidden items-end group-hover/item:flex">
-              <Button
-                size="icon-xs"
-                variant="ghost"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onMove("up");
-                }}
-              >
-                <IconChevronUp className="h-4 w-4" />
-              </Button>
-              <Button
-                size="icon-xs"
-                variant="ghost"
-                onClick={(e) => {
-                  e.stopPropagation();
-                  onMove("down");
-                }}
-              >
-                <IconChevronDown className="h-4 w-4" />
-              </Button>
-            </div>
+            </Hint>
           )}
-        </div>
-      </SidebarMenuButton>
+        </span>
+        {onMove && (
+          <div className="ml-auto hidden items-end group-hover/item:flex">
+            <IconButton
+              label="Move server up"
+              delay={600}
+              size="icon-xs"
+              onClick={(e) => {
+                e.stopPropagation();
+                onMove("up");
+              }}
+            >
+              <IconChevronUp className="h-4 w-4" />
+            </IconButton>
+            <IconButton
+              label="Move server down"
+              delay={600}
+              size="icon-xs"
+              onClick={(e) => {
+                e.stopPropagation();
+                onMove("down");
+              }}
+            >
+              <IconChevronDown className="h-4 w-4" />
+            </IconButton>
+          </div>
+        )}
+      </div>
+    </SidebarMenuButton>
+  );
+
+  return (
+    <SidebarMenuItem>
+      {target ? (
+        button
+      ) : (
+        <Hint
+          label="No pages available: the server is offline or you lack access"
+          side="right"
+          wrap
+          className="flex w-full"
+        >
+          {button}
+        </Hint>
+      )}
     </SidebarMenuItem>
   );
 }

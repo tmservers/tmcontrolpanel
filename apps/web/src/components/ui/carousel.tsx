@@ -1,5 +1,6 @@
 "use client";
 
+import { IconButton } from "@/components/ui/hint";
 import { cn } from "@/lib/utils";
 import useEmblaCarousel, {
   type UseEmblaCarouselType,
@@ -180,7 +181,8 @@ function CarouselPrevious({
   const { orientation, scrollPrev, canScrollPrev } = useCarousel();
 
   return (
-    <Button
+    <IconButton
+      label="Previous slide"
       data-slot="carousel-previous"
       variant={variant}
       size={size}
@@ -196,8 +198,7 @@ function CarouselPrevious({
       {...props}
     >
       <IconChevronLeft />
-      <span className="sr-only">Previous slide</span>
-    </Button>
+    </IconButton>
   );
 }
 
@@ -210,7 +211,8 @@ function CarouselNext({
   const { orientation, scrollNext, canScrollNext } = useCarousel();
 
   return (
-    <Button
+    <IconButton
+      label="Next slide"
       data-slot="carousel-next"
       variant={variant}
       size={size}
@@ -226,8 +228,7 @@ function CarouselNext({
       {...props}
     >
       <IconChevronRight />
-      <span className="sr-only">Next slide</span>
-    </Button>
+    </IconButton>
   );
 }
 

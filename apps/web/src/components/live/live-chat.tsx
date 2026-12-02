@@ -78,7 +78,12 @@ export default function LiveChat({
             }}
           />
 
-          <Button type="button" collapse="sm" onClick={handleSendMessage}>
+          <Button
+            type="button"
+            collapse="sm"
+            aria-label="Send message"
+            onClick={handleSendMessage}
+          >
             <IconSend />
             Send message
           </Button>

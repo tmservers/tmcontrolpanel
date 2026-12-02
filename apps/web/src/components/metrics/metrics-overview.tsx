@@ -1,4 +1,5 @@
 import { Badge } from "@/components/ui/badge";
+import { Hint } from "@/components/ui/hint";
 import type { MetricsSummary } from "@/lib/metrics-summary";
 import { formatCount, formatSize } from "./format";
 import StatCard from "./stat-card";
@@ -18,6 +19,7 @@ export function MetricsTotals({ summary }: { summary: MetricsSummary }) {
     <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
       <StatCard
         title="Servers connected / managed"
+        hint="Servers with a live game connection out of all servers managed by the panel."
         value={`${formatCount(totals.serversConnected)} / ${formatCount(totals.serversManaged)}`}
       >
         <Detail>
@@ -27,30 +29,51 @@ export function MetricsTotals({ summary }: { summary: MetricsSummary }) {
       </StatCard>
       <StatCard
         title="Connection errors"
+        hint="Failed attempts to connect to a dedicated server."
         value={formatCount(totals.connectionErrors)}
       />
       <StatCard
         title="Reconnect attempts"
+        hint="Times a lost server connection was retried."
         value={formatCount(totals.reconnectAttempts)}
       />
-      <StatCard title="Leases owned" value={formatCount(totals.leasesOwned)}>
+      <StatCard
+        title="Leases owned"
+        hint="Servers whose connection is currently held by a worker. Only one worker holds each server."
+        value={formatCount(totals.leasesOwned)}
+      >
         <Detail>{formatCount(totals.leasesAcquired)} acquired</Detail>
       </StatCard>
-      <StatCard title="Workers live" value={formatCount(totals.workersLive)}>
+      <StatCard
+        title="Workers live"
+        hint="GBX workers that are currently reporting in."
+        value={formatCount(totals.workersLive)}
+      >
         {totals.workersDown > 0 && (
-          <Badge variant="destructive">{totals.workersDown} down</Badge>
+          <Hint label="Workers that stopped reporting metrics" wrap>
+            <Badge variant="destructive">{totals.workersDown} down</Badge>
+          </Hint>
         )}
       </StatCard>
-      <StatCard title="HTTP requests" value={formatCount(totals.httpRequests)}>
+      <StatCard
+        title="HTTP requests"
+        hint="Requests handled by the GBX service. 5xx are server-side errors."
+        value={formatCount(totals.httpRequests)}
+      >
         <Detail>{formatCount(totals.httpServerErrors)} 5xx</Detail>
       </StatCard>
       <StatCard
         title="WebSocket connections"
+        hint="Browser connections to the GBX service for live updates."
         value={formatCount(totals.wsConnections)}
       >
         <Detail>{formatCount(totals.wsMessagesSent)} messages sent</Detail>
       </StatCard>
-      <StatCard title="Plugin errors" value={formatCount(pluginErrors)}>
+      <StatCard
+        title="Plugin errors"
+        hint="Plugin runs that failed, timed out or crashed the sandbox."
+        value={formatCount(pluginErrors)}
+      >
         <Detail>Errors, timeouts and faults</Detail>
       </StatCard>
     </div>
@@ -66,10 +89,19 @@ export function EventArchive({
     <section className="flex flex-col gap-3">
       <h2 className="text-xl font-semibold">Event archive</h2>
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-        <StatCard title="Spool size" value={formatSize(archive.spoolBytes)} />
-        <StatCard title="Events" value={formatCount(archive.events)} />
+        <StatCard
+          title="Spool size"
+          hint="Event spool on disk waiting to be uploaded, summed across nodes."
+          value={formatSize(archive.spoolBytes)}
+        />
+        <StatCard
+          title="Events"
+          hint="Events written to the archive spool."
+          value={formatCount(archive.events)}
+        />
         <StatCard
           title="Dropped events"
+          hint="Events dropped because the spool was full or unwritable."
           value={
             <span
               className={
@@ -80,7 +112,11 @@ export function EventArchive({
             </span>
           }
         />
-        <StatCard title="Uploaded" value={formatSize(archive.uploadedBytes)} />
+        <StatCard
+          title="Uploaded"
+          hint="Compressed bytes uploaded to the archive bucket."
+          value={formatSize(archive.uploadedBytes)}
+        />
       </div>
     </section>
   );
@@ -99,9 +135,15 @@ export function LeaseLosses({
       <h2 className="text-xl font-semibold">Lease losses by reason</h2>
       <div className="flex flex-wrap gap-2">
         {entries.map(([reason, count]) => (
-          <Badge key={reason} variant="outline">
-            {reason}: {formatCount(count)}
-          </Badge>
+          <Hint
+            key={reason}
+            label="Times a server lease was lost for this reason"
+            wrap
+          >
+            <Badge variant="outline">
+              {reason}: {formatCount(count)}
+            </Badge>
+          </Hint>
         ))}
       </div>
     </section>

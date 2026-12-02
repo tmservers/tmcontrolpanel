@@ -2,6 +2,7 @@
 
 import { DataTable } from "@/components/table/data-table";
 import { Badge } from "@/components/ui/badge";
+import { Hint } from "@/components/ui/hint";
 import type {
   MetricsPluginRow,
   MetricsProcessRow,
@@ -26,9 +27,18 @@ const processColumns: ColumnDef<MetricsProcessRow>[] = [
       p.up === null ? (
         "—"
       ) : (
-        <Badge variant={p.up ? "outline" : "destructive"}>
-          {p.up ? "Up" : "Not responding"}
-        </Badge>
+        <Hint
+          label={
+            p.up
+              ? "Process is reporting metrics"
+              : "Process did not answer the last metrics scrape"
+          }
+          wrap
+        >
+          <Badge variant={p.up ? "outline" : "destructive"}>
+            {p.up ? "Up" : "Not responding"}
+          </Badge>
+        </Hint>
       ),
   },
   {

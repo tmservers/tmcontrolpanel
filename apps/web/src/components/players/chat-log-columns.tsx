@@ -1,7 +1,7 @@
 "use client";
 
 import { DataTableColumnHeader } from "@/components/table/data-table-column-header";
-import { parseTmTags } from "@/lib/tmtags";
+import { parseTmTags, stripTmLinks } from "@/lib/tmtags";
 import type { ChatMessage } from "@/services/database/chat-messages";
 import { ColumnDef } from "@tanstack/react-table";
 import { ChatMessageText } from "./chat-message-text";
@@ -28,11 +28,13 @@ export const createColumns = (): ColumnDef<ChatMessage>[] => [
       <DataTableColumnHeader column={column} title={"Nickname"} />
     ),
     cell: ({ row }) => (
-      <span
-        dangerouslySetInnerHTML={{
-          __html: parseTmTags(row.original.nickName),
-        }}
-      />
+      <PlayerProfileLink login={row.original.login}>
+        <span
+          dangerouslySetInnerHTML={{
+            __html: parseTmTags(stripTmLinks(row.original.nickName)),
+          }}
+        />
+      </PlayerProfileLink>
     ),
   },
   {
@@ -40,7 +42,7 @@ export const createColumns = (): ColumnDef<ChatMessage>[] => [
     header: ({ column }) => (
       <DataTableColumnHeader column={column} title={"Login"} />
     ),
-    cell: ({ row }) => <PlayerProfileLink login={row.original.login} />,
+    cell: ({ row }) => <span>{row.original.login}</span>,
   },
   {
     accessorKey: "message",

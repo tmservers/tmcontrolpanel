@@ -38,7 +38,7 @@ export default async function TMControlPanelLayout({
         >
           <TourProvider>
             <AppSidebar variant="inset" />
-            <SidebarInset>
+            <SidebarInset className="min-w-0">
               <SiteHeader />
               <div className="h-full">{children}</div>
             </SidebarInset>

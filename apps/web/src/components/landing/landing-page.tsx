@@ -2,6 +2,7 @@ import { BrandMark } from "@/components/brand-mark";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Hint } from "@/components/ui/hint";
 import { GITHUB_URL, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 import { cn } from "@/lib/utils";
 import type { PublicStats } from "@/services/stats";
@@ -314,12 +315,11 @@ export default function LandingPage({
               <Card className="grid grid-cols-2 gap-0 divide-border p-0 sm:grid-cols-3 lg:grid-cols-5 lg:divide-x">
                 {statLabels.map(({ key, label }) => (
                   <div key={key} className="flex flex-col gap-1 p-6">
-                    <span
-                      className="text-3xl font-bold tabular-nums text-primary"
-                      title={exact.format(stats[key])}
-                    >
-                      {compact.format(stats[key])}
-                    </span>
+                    <Hint label={exact.format(stats[key])}>
+                      <span className="text-3xl font-bold tabular-nums text-primary">
+                        {compact.format(stats[key])}
+                      </span>
+                    </Hint>
                     <span className="text-sm text-muted-foreground">
                       {label}
                     </span>

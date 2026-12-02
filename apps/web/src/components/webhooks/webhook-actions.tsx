@@ -6,7 +6,6 @@ import DeleteWebhookModal from "@/components/modals/webhooks/delete-webhook";
 import DeliveryLogModal from "@/components/modals/webhooks/delivery-log";
 import EditWebhookModal from "@/components/modals/webhooks/edit-webhook";
 import RotateWebhookSecretModal from "@/components/modals/webhooks/rotate-webhook-secret";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,6 +13,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/hint";
 import { getErrorMessage } from "@/lib/utils";
 import type { WebhookRow } from "@/services/database/webhooks";
 import { ServerError } from "@/types/responses";
@@ -73,10 +73,14 @@ export default function WebhookActions({
     <div className="flex justify-end">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className="h-8 w-8 p-0">
-            <span className="sr-only">Open menu</span>
+          <IconButton
+            label="Actions"
+            delay={600}
+            variant="ghost"
+            className="h-8 w-8 p-0"
+          >
             <MoreHorizontal className="h-4 w-4" />
-          </Button>
+          </IconButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem onClick={() => setDialog("edit")}>

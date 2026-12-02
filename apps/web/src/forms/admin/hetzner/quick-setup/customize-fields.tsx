@@ -75,6 +75,7 @@ export default function CustomizeFields({
           key={`type-${typeVersion}`}
           name="server.serverType"
           label="Server type"
+          tooltip="The Hetzner plan: sets vCPUs, memory, disk and price."
           placeholder="Select server type"
           type="select"
           options={typeOptions}
@@ -83,6 +84,7 @@ export default function CustomizeFields({
         <FormElement
           name="server.location"
           label="Location"
+          tooltip="The Hetzner datacenter where the server runs. Pick one close to your players."
           placeholder="Select location"
           type="select"
           options={locations.map((l) => ({
@@ -94,6 +96,7 @@ export default function CustomizeFields({
         <FormElement
           name="server.sshKeys"
           label="SSH keys"
+          tooltip="Keys from your Hetzner project that can log in to the server over SSH."
           placeholder="Select SSH keys"
           type="multi-select"
           options={sshKeys.map((key) => ({

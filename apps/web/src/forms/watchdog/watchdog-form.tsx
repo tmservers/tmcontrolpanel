@@ -96,6 +96,7 @@ export default function WatchdogForm({
         />
         <FormElement
           name="pingTimeoutSec"
+          tooltip="How long to wait for the server to answer one ping before it counts as failed."
           label="Ping timeout (seconds)"
           type="number"
           min={2}
@@ -135,6 +136,7 @@ export default function WatchdogForm({
         />
         <FormElement
           name="maxAttempts"
+          tooltip="How many times the watchdog tries the recovery action before it gives up."
           label="Maximum attempts"
           type="number"
           min={1}
@@ -168,6 +170,7 @@ export default function WatchdogForm({
             />
             <FormElement
               name="hetznerServerId"
+              tooltip="The Hetzner Cloud server that runs this Trackmania server."
               label="Hetzner server ID"
               type="number"
               min={1}

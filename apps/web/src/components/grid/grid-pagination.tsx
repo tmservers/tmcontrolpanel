@@ -1,3 +1,4 @@
+import { IconButton } from "@/components/ui/hint";
 import { PaginationState } from "@tanstack/react-table";
 import {
   ChevronLeft,
@@ -5,7 +6,6 @@ import {
   ChevronsLeft,
   ChevronsRight,
 } from "lucide-react";
-import { Button } from "../ui/button";
 
 interface GridPaginationProps {
   pagination: PaginationState;
@@ -25,16 +25,20 @@ export default function GridPagination({
           Page {pagination.pageIndex + 1} of {pageCount}
         </div>
         <div className="flex items-center space-x-2">
-          <Button
+          <IconButton
+            label="First page"
+            delay={600}
             variant="outline"
             className="hidden h-8 w-8 p-0 sm:flex"
+            wrapperClassName="hidden sm:inline-flex"
             onClick={() => setPagination((prev) => ({ ...prev, pageIndex: 0 }))}
             disabled={pagination.pageIndex === 0}
           >
-            <span className="sr-only">Go to first page</span>
             <ChevronsLeft />
-          </Button>
-          <Button
+          </IconButton>
+          <IconButton
+            label="Previous page"
+            delay={600}
             variant="outline"
             className="h-8 w-8 p-0"
             onClick={() =>
@@ -45,10 +49,11 @@ export default function GridPagination({
             }
             disabled={pagination.pageIndex === 0}
           >
-            <span className="sr-only">Go to previous page</span>
             <ChevronLeft />
-          </Button>
-          <Button
+          </IconButton>
+          <IconButton
+            label="Next page"
+            delay={600}
             variant="outline"
             className="h-8 w-8 p-0"
             onClick={() =>
@@ -59,20 +64,21 @@ export default function GridPagination({
             }
             disabled={pagination.pageIndex === pageCount - 1}
           >
-            <span className="sr-only">Go to next page</span>
             <ChevronRight />
-          </Button>
-          <Button
+          </IconButton>
+          <IconButton
+            label="Last page"
+            delay={600}
             variant="outline"
             className="hidden h-8 w-8 p-0 sm:flex"
+            wrapperClassName="hidden sm:inline-flex"
             onClick={() =>
               setPagination((prev) => ({ ...prev, pageIndex: pageCount - 1 }))
             }
             disabled={pagination.pageIndex === pageCount - 1}
           >
-            <span className="sr-only">Go to last page</span>
             <ChevronsRight />
-          </Button>
+          </IconButton>
         </div>
       </div>
     </div>

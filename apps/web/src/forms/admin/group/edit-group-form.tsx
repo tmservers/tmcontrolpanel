@@ -4,6 +4,7 @@ import FormElement from "@/components/form/form-element";
 import FormSkeleton from "@/components/skeletons/form";
 import { Button } from "@/components/ui/button";
 import { Form, FormLabel } from "@/components/ui/form";
+import { IconButton } from "@/components/ui/hint";
 import { useQueryErrorToast } from "@/hooks/use-query-error-toast";
 import { useSearchUsers } from "@/hooks/use-search-users";
 import { getServersMinimal } from "@/lib/api-client/database";
@@ -158,7 +159,7 @@ export default function EditGroupForm({
           <FormLabel className="text-sm">Members</FormLabel>
           {memberFields.map((field, index) => (
             <div key={field.id} className="flex gap-2">
-              <div className="flex-1">
+              <div className="min-w-0 flex-1">
                 <FormElement
                   name={`groupMembers.${index}.userId`}
                   className="w-full"
@@ -182,15 +183,16 @@ export default function EditGroupForm({
                 }))}
                 type="select"
               />
-              <Button
+              <IconButton
+                label="Remove Member"
+                delay={600}
                 type="button"
                 variant="destructive"
                 size={"icon"}
                 onClick={() => remove(index)}
               >
                 <IconTrash />
-                <span className="sr-only">Remove Member</span>
-              </Button>
+              </IconButton>
             </div>
           ))}
 

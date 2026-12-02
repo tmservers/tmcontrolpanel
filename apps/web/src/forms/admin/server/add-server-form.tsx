@@ -4,6 +4,7 @@ import FormElement from "@/components/form/form-element";
 import FormSkeleton from "@/components/skeletons/form";
 import { Button } from "@/components/ui/button";
 import { Form, FormLabel } from "@/components/ui/form";
+import { IconButton } from "@/components/ui/hint";
 import { useSearchUsers } from "@/hooks/use-search-users";
 import { getErrorMessage } from "@/lib/utils";
 import { HetznerServerCache } from "@/types/api/hetzner/servers";
@@ -162,7 +163,7 @@ export default function AddServerForm({
           <FormLabel className="text-sm">Users</FormLabel>
           {userFields.map((field, index) => (
             <div key={field.id} className="flex gap-2">
-              <div className="flex-1">
+              <div className="min-w-0 flex-1">
                 <FormElement
                   name={`userServers.${index}.userId`}
                   className="w-full"
@@ -186,15 +187,16 @@ export default function AddServerForm({
                 }))}
                 type="select"
               />
-              <Button
+              <IconButton
+                label="Remove User"
+                delay={600}
                 type="button"
                 variant="destructive"
                 size={"icon"}
                 onClick={() => remove(index)}
               >
                 <IconTrash />
-                <span className="sr-only">Remove User</span>
-              </Button>
+              </IconButton>
             </div>
           ))}
 

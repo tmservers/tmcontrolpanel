@@ -9,6 +9,7 @@ import {
 import { PlayerRound, Team } from "@tmcontrolpanel/shared";
 import { Badge } from "../ui/badge";
 import { Card } from "../ui/card";
+import { Hint } from "../ui/hint";
 import {
   Table,
   TableBody,
@@ -41,7 +42,9 @@ export default function Rankings({
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             <TableHead className="w-[50px] font-bold pl-4">
-              <IconHash size={14} />
+              <Hint label="Rank" wrap>
+                <IconHash size={14} />
+              </Hint>
             </TableHead>
             <TableHead className="font-bold">Player</TableHead>
             {["teams", "tmwc", "tmwt"].includes(type) && (
@@ -82,9 +85,13 @@ export default function Rankings({
                   {["reversecup"].includes(type) && (
                     <TableCell>
                       {player.eliminated ? (
-                        <IconX size={20} />
+                        <Hint label="Eliminated" wrap>
+                          <IconX size={20} />
+                        </Hint>
                       ) : player.lastChance ? (
-                        <IconFlag2 size={20} />
+                        <Hint label="Last chance" wrap>
+                          <IconFlag2 size={20} />
+                        </Hint>
                       ) : (
                         <span>{player.matchPoints}</span>
                       )}
@@ -93,9 +100,13 @@ export default function Rankings({
                   {!["timeattack", "knockout", "reversecup"].includes(type) && (
                     <TableCell>
                       {player.winner ? (
-                        <IconTrophyFilled size={20} />
+                        <Hint label="Winner" wrap>
+                          <IconTrophyFilled size={20} />
+                        </Hint>
                       ) : player.finalist ? (
-                        <IconTrophy size={20} />
+                        <Hint label="Finalist" wrap>
+                          <IconTrophy size={20} />
+                        </Hint>
                       ) : (
                         <span>{player.matchPoints}</span>
                       )}

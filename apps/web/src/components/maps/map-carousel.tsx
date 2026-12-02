@@ -169,6 +169,7 @@ export default function MapCarousel({
           <Button
             variant="outline"
             collapse="sm"
+            aria-label="Next map"
             onClick={onNextMap}
             disabled={!canMapActions}
           >

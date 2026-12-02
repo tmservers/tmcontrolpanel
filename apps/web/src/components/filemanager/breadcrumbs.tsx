@@ -13,6 +13,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Hint } from "@/components/ui/hint";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { generatePath } from "@/lib/utils";
 import { routes } from "@/routes";
@@ -52,9 +53,14 @@ export default function FilesBreadcrumbs({
         {/* Home Link */}
         <BreadcrumbItem>
           <BreadcrumbLink asChild>
-            <Link href={generatePath(routes.servers.files, { id: serverId })}>
-              <IconHome size={20} />
-            </Link>
+            <Hint label="Files home">
+              <Link
+                href={generatePath(routes.servers.files, { id: serverId })}
+                aria-label="Files home"
+              >
+                <IconHome size={20} />
+              </Link>
+            </Hint>
           </BreadcrumbLink>
         </BreadcrumbItem>
 

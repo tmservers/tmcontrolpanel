@@ -4,6 +4,7 @@ import FormElement from "@/components/form/form-element";
 import FormSkeleton from "@/components/skeletons/form";
 import { Button } from "@/components/ui/button";
 import { Form, FormLabel } from "@/components/ui/form";
+import { IconButton } from "@/components/ui/hint";
 import { useSearchUsers } from "@/hooks/use-search-users";
 import { getErrorMessage, getList } from "@/lib/utils";
 import type { HetznerProjectsWithUsers } from "@/services/database/hetzner-projects";
@@ -88,7 +89,7 @@ export default function EditProjectForm({
           <FormLabel className="text-sm">API Tokens</FormLabel>
           {form.watch("apiTokens")?.map((_, index) => (
             <div key={index} className="flex gap-2">
-              <div className="flex-1">
+              <div className="min-w-0 flex-1">
                 <FormElement
                   name={`apiTokens.${index}`}
                   className="w-full"
@@ -96,7 +97,9 @@ export default function EditProjectForm({
                   isRequired
                 />
               </div>
-              <Button
+              <IconButton
+                label="Remove Token"
+                delay={600}
                 type="button"
                 variant="destructive"
                 size={"icon"}
@@ -109,8 +112,7 @@ export default function EditProjectForm({
                 }}
               >
                 <IconTrash />
-                <span className="sr-only">Remove Token</span>
-              </Button>
+              </IconButton>
             </div>
           ))}
           <Button
@@ -131,7 +133,7 @@ export default function EditProjectForm({
           <FormLabel className="text-sm">Users</FormLabel>
           {form.watch("hetznerProjectUsers")?.map((_, index) => (
             <div key={index} className="flex gap-2">
-              <div className="flex-1">
+              <div className="min-w-0 flex-1">
                 <FormElement
                   name={`hetznerProjectUsers.${index}.userId`}
                   className="w-full"
@@ -155,7 +157,9 @@ export default function EditProjectForm({
                 }))}
                 type="select"
               />
-              <Button
+              <IconButton
+                label="Remove User"
+                delay={600}
                 type="button"
                 variant="destructive"
                 size="icon"
@@ -168,8 +172,7 @@ export default function EditProjectForm({
                 }}
               >
                 <IconTrash />
-                <span className="sr-only">Remove User</span>
-              </Button>
+              </IconButton>
             </div>
           ))}
         </div>

@@ -7,7 +7,6 @@ import ConfirmModal from "@/components/modals/confirm-modal";
 import Modal from "@/components/modals/modal";
 import EditUserModal from "@/components/modals/users/edit-user";
 import { DataTableColumnHeader } from "@/components/table/data-table-column-header";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -15,6 +14,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Hint, IconButton } from "@/components/ui/hint";
 import { parseTmTags, stripTmTags } from "@/lib/tmtags";
 import { getErrorMessage, getList, hasPermissionSync } from "@/lib/utils";
 import { routePermissions } from "@/routes";
@@ -53,11 +53,20 @@ export const createColumns = (refetch: () => void): ColumnDef<Users>[] => [
       <DataTableColumnHeader column={column} title={"Admin"} />
     ),
     cell: ({ row }) => (
-      <BooleanDisplay
-        value={row.original.admin}
-        falseIcon={IconX}
-        trueIcon={IconCheck}
-      />
+      <Hint
+        label={
+          row.original.admin
+            ? "Administrator with full panel access"
+            : "Not an administrator"
+        }
+        wrap
+      >
+        <BooleanDisplay
+          value={row.original.admin}
+          falseIcon={IconX}
+          trueIcon={IconCheck}
+        />
+      </Hint>
     ),
   },
   {
@@ -68,14 +77,16 @@ export const createColumns = (refetch: () => void): ColumnDef<Users>[] => [
     cell: ({ row }) => {
       const permissions = getList<string>(row.original.permissions);
       return (
-        <span className="truncate">
-          {permissions.map((perm: string, index: number) => (
-            <span key={index} className="mr-1">
-              {perm}
-              {index < permissions.length - 1 ? ", " : ""}
-            </span>
-          ))}
-        </span>
+        <Hint label={permissions.join(", ")} wrap className="min-w-0">
+          <span className="truncate">
+            {permissions.map((perm: string, index: number) => (
+              <span key={index} className="mr-1">
+                {perm}
+                {index < permissions.length - 1 ? ", " : ""}
+              </span>
+            ))}
+          </span>
+        </Hint>
       );
     },
   },
@@ -141,10 +152,14 @@ export const createColumns = (refetch: () => void): ColumnDef<Users>[] => [
         <div className="flex justify-end">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="h-8 w-8 p-0">
-                <span className="sr-only">Open menu</span>
+              <IconButton
+                label="Actions"
+                delay={600}
+                variant="ghost"
+                className="h-8 w-8 p-0"
+              >
                 <MoreHorizontal className="h-4 w-4" />
-              </Button>
+              </IconButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               {canEdit && (

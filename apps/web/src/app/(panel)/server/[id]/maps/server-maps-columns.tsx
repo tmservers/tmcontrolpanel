@@ -2,13 +2,13 @@
 "use client";
 
 import { DataTableColumnHeader } from "@/components/table/data-table-column-header";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/hint";
 import { parseTmTags } from "@/lib/tmtags";
 import { ColumnDef } from "@tanstack/react-table";
 import { Maps } from "@tmcontrolpanel/db";
@@ -64,10 +64,14 @@ export const createColumns = (
         <div className="flex justify-end">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="h-8 w-8 p-0">
-                <span className="sr-only">Open menu</span>
+              <IconButton
+                label="Actions"
+                delay={600}
+                variant="ghost"
+                className="h-8 w-8 p-0"
+              >
                 <MoreHorizontal className="h-4 w-4" />
-              </Button>
+              </IconButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               <DropdownMenuItem onClick={handleAddMap}>

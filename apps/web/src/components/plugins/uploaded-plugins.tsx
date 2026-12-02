@@ -21,6 +21,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { FileDropzone } from "@/components/ui/file-dropzone";
+import { Hint, IconButton } from "@/components/ui/hint";
 import type { ServerSummary } from "@/lib/plugin-access";
 import { getErrorMessage } from "@/lib/utils";
 import type { UploadedPlugin } from "@/types/plugins/catalog";
@@ -205,10 +206,10 @@ function UploadedPluginCard({
               </Button>
             }
           />
-          <Button
+          <IconButton
             variant="outline"
-            size="icon"
-            title="Delete the plugin"
+            label="Delete plugin"
+            delay={600}
             onClick={() =>
               setConfirm({
                 title: `Delete ${plugin.name} and all its versions?`,
@@ -217,7 +218,7 @@ function UploadedPluginCard({
             }
           >
             <IconTrash />
-          </Button>
+          </IconButton>
         </div>
       </div>
 
@@ -239,25 +240,30 @@ function UploadedPluginCard({
               </span>
               <CapabilityBadges capabilities={version.capabilities} />
             </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={version.installs > 0}
-              title={
+            <Hint
+              label={
                 version.installs > 0
                   ? "Uninstall it from its servers first"
                   : "Delete this version"
               }
-              onClick={() =>
-                setConfirm({
-                  title: `Delete version ${version.version}?`,
-                  run: () => deleteUploadedPluginVersion(version.id),
-                })
-              }
+              wrap={version.installs > 0}
+              delay={600}
             >
-              <IconTrash />
-              Delete
-            </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                disabled={version.installs > 0}
+                onClick={() =>
+                  setConfirm({
+                    title: `Delete version ${version.version}?`,
+                    run: () => deleteUploadedPluginVersion(version.id),
+                  })
+                }
+              >
+                <IconTrash />
+                Delete
+              </Button>
+            </Hint>
           </div>
         ))}
       </Card>

@@ -1,5 +1,6 @@
 "use client";
 
+import { Hint } from "@/components/ui/hint";
 import {
   IconBell,
   IconDotsVertical,
@@ -76,9 +77,14 @@ export function SiteUser() {
                 <div className="relative">
                   <IconBell className="size-4" />
                   {unreadCount > 0 && (
-                    <span className="absolute -top-1 -right-1 h-3 w-3 text-center rounded-full bg-destructive text-[8px]">
-                      {unreadCount}
-                    </span>
+                    <Hint
+                      label={`${unreadCount} unread notification${unreadCount === 1 ? "" : "s"}`}
+                      side="top"
+                    >
+                      <span className="absolute -top-1 -right-1 h-3 w-3 text-center rounded-full bg-destructive text-[8px]">
+                        {unreadCount}
+                      </span>
+                    </Hint>
                   )}
                 </div>
 

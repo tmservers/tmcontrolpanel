@@ -3,7 +3,7 @@
 import { cn, formatBytes } from "@/lib/utils";
 import { IconFile, IconUpload, IconX } from "@tabler/icons-react";
 import { useId, useRef, useState, type DragEvent, type ReactNode } from "react";
-import { Button } from "./button";
+import { IconButton } from "./hint";
 
 interface FileDropzoneProps {
   value: File[];
@@ -154,19 +154,18 @@ export function FileDropzone({
                   {formatBytes(file.size)}
                 </span>
               </div>
-              <Button
-                type="button"
-                variant="ghost"
+              <IconButton
                 size="icon-sm"
                 disabled={disabled}
-                aria-label={`Remove ${file.name}`}
+                label={`Remove ${file.name}`}
+                delay={600}
                 onClick={() => {
                   setError(null);
                   onChange(value.filter((_, i) => i !== index));
                 }}
               >
                 <IconX />
-              </Button>
+              </IconButton>
             </li>
           ))}
         </ul>

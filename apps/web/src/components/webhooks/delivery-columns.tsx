@@ -1,6 +1,7 @@
 "use client";
 
 import { DataTableColumnHeader } from "@/components/table/data-table-column-header";
+import { Hint } from "@/components/ui/hint";
 import type { WebhookDeliveryRow } from "@/services/database/webhooks";
 import { ColumnDef } from "@tanstack/react-table";
 import DeliveryStatusBadge from "./delivery-status-badge";
@@ -48,9 +49,9 @@ export const deliveryColumns: ColumnDef<WebhookDeliveryRow>[] = [
     header: "Error",
     cell: ({ row }) =>
       row.original.error ? (
-        <span className="block max-w-48 truncate" title={row.original.error}>
-          {row.original.error}
-        </span>
+        <Hint label={row.original.error}>
+          <span className="block max-w-48 truncate">{row.original.error}</span>
+        </Hint>
       ) : (
         "-"
       ),

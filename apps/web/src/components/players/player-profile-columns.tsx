@@ -3,6 +3,7 @@
 import { DataTableColumnHeader } from "@/components/table/data-table-column-header";
 import { TmText } from "@/components/tm-text";
 import { Badge } from "@/components/ui/badge";
+import { Hint } from "@/components/ui/hint";
 import { formatDuration, formatTime, generatePath } from "@/lib/utils";
 import { routes } from "@/routes";
 import type {
@@ -223,9 +224,9 @@ export const groupBanColumns: ColumnDef<Moderation["groupBans"][number]>[] = [
       if (!date) return "Permanent";
       if (date.getTime() <= Date.now()) {
         return (
-          <span className="text-muted-foreground" title={formatDate(date)}>
-            Expired
-          </span>
+          <Hint label={formatDate(date)}>
+            <span className="text-muted-foreground">Expired</span>
+          </Hint>
         );
       }
       return formatDate(date);

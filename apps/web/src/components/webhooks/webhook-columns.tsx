@@ -2,6 +2,7 @@
 
 import { DataTableColumnHeader } from "@/components/table/data-table-column-header";
 import { Badge } from "@/components/ui/badge";
+import { Hint } from "@/components/ui/hint";
 import {
   Tooltip,
   TooltipContent,
@@ -82,12 +83,11 @@ export const createWebhookColumns = (
       return (
         <div className="flex items-center gap-2">
           <DeliveryStatusBadge status={delivery.status} />
-          <span
-            className="text-muted-foreground"
-            title={delivery.createdAt.toLocaleString()}
-          >
-            {formatTimeToAgo(delivery.createdAt)}
-          </span>
+          <Hint label={delivery.createdAt.toLocaleString()}>
+            <span className="text-muted-foreground">
+              {formatTimeToAgo(delivery.createdAt)}
+            </span>
+          </Hint>
         </div>
       );
     },

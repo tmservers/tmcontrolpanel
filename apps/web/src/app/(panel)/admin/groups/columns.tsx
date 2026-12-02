@@ -10,7 +10,6 @@ import GroupBansModal from "@/components/modals/groups/group-bans";
 import Modal from "@/components/modals/modal";
 import GroupWebhooksModal from "@/components/modals/webhooks/group-webhooks";
 import { DataTableColumnHeader } from "@/components/table/data-table-column-header";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -18,6 +17,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Hint, IconButton } from "@/components/ui/hint";
 import { getErrorMessage, hasPermissionSync } from "@/lib/utils";
 import { routePermissions } from "@/routes";
 import type { GroupsWithUsersWithServers } from "@/services/database/groups";
@@ -56,11 +56,20 @@ export const createColumns = (
       <DataTableColumnHeader column={column} title={"Public"} />
     ),
     cell: ({ row }) => (
-      <BooleanDisplay
-        value={row.getValue("public") as boolean}
-        falseIcon={IconX}
-        trueIcon={IconCheck}
-      />
+      <Hint
+        label={
+          row.getValue("public")
+            ? "Public group, anyone can see it"
+            : "Private group"
+        }
+        wrap
+      >
+        <BooleanDisplay
+          value={row.getValue("public") as boolean}
+          falseIcon={IconX}
+          trueIcon={IconCheck}
+        />
+      </Hint>
     ),
   },
   {
@@ -155,10 +164,14 @@ export const createColumns = (
         <div className="flex justify-end">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="h-8 w-8 p-0">
-                <span className="sr-only">Open menu</span>
+              <IconButton
+                label="Actions"
+                delay={600}
+                variant="ghost"
+                className="h-8 w-8 p-0"
+              >
                 <MoreHorizontal className="h-4 w-4" />
-              </Button>
+              </IconButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               {canEdit && (

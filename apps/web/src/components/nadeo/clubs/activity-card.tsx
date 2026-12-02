@@ -16,8 +16,8 @@ import Image from "next/image";
 import Modal from "../../modals/modal";
 import { default as RoomDetailsModal } from "../../modals/nadeo/room-details";
 import { Badge } from "../../ui/badge";
-import { Button } from "../../ui/button";
 import { Card } from "../../ui/card";
+import { IconButton } from "../../ui/hint";
 
 export default function ActivityCard({
   serverId,
@@ -104,10 +104,9 @@ export default function ActivityCard({
                 fmHealth,
               }}
             />
-            <Button variant="ghost" className="size-6 p-0">
-              <span className="sr-only">Open menu</span>
+            <IconButton label="View room details" className="size-6 p-0">
               <MoreHorizontal className="h-4 w-4" />
-            </Button>
+            </IconButton>
           </Modal>
         )}
 
@@ -120,10 +119,9 @@ export default function ActivityCard({
                 fmHealth,
               }}
             />
-            <Button variant="ghost" className="size-6 p-0">
-              <span className="sr-only">Open menu</span>
+            <IconButton label="View campaign details" className="size-6 p-0">
               <MoreHorizontal className="h-4 w-4" />
-            </Button>
+            </IconButton>
           </Modal>
         )}
       </div>

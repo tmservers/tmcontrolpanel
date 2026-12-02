@@ -9,6 +9,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { IconButton } from "@/components/ui/hint";
 import type { TourStep } from "@/lib/tour";
 import { IconX } from "@tabler/icons-react";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
@@ -204,15 +205,13 @@ export function TourOverlay({
         <CardHeader className="px-4">
           <div className="flex items-start justify-between gap-2">
             <CardTitle id="tour-title">{step.title}</CardTitle>
-            <Button
-              variant="ghost"
-              size="icon"
+            <IconButton
+              label="Close guide"
               className="-mt-1 -mr-2 size-7"
-              aria-label="Close guide"
               onClick={onClose}
             >
               <IconX />
-            </Button>
+            </IconButton>
           </div>
         </CardHeader>
         <CardContent className="px-4">

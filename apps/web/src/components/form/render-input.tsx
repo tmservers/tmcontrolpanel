@@ -10,9 +10,9 @@ import {
   FieldValues,
   Merge,
 } from "react-hook-form";
-import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { FilterInput } from "../ui/filter-input";
+import { IconButton } from "../ui/hint";
 import { Input } from "../ui/input";
 import { MultiSelect } from "../ui/multi-select";
 import { SearchInput, type SearchHandler } from "../ui/search-input";
@@ -108,11 +108,9 @@ export default function RenderInput<TControl extends FieldValues>({
             error={!!error}
             autoFocus={autoFocus}
           />
-          <Button
-            type="button"
-            variant="ghost"
+          <IconButton
             size="icon-sm"
-            aria-label={showPassword ? "Hide password" : "Show password"}
+            label={showPassword ? "Hide password" : "Show password"}
             disabled={isDisabled || isLoading}
             className="absolute right-0.5 top-1/2 -translate-y-1/2 text-muted-foreground"
             onClick={() => {
@@ -120,7 +118,7 @@ export default function RenderInput<TControl extends FieldValues>({
             }}
           >
             {showPassword ? <IconEyeOff size={20} /> : <IconEye size={20} />}
-          </Button>
+          </IconButton>
         </div>
       );
     case "select":

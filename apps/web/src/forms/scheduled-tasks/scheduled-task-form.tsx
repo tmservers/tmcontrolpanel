@@ -18,6 +18,7 @@ import {
   FormLabel,
   FormMessage,
 } from "@/components/ui/form";
+import { InfoHint } from "@/components/ui/hint";
 import { Textarea } from "@/components/ui/textarea";
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group";
 import { queryKeys } from "@/lib/api-client/query";
@@ -172,7 +173,13 @@ export default function ScheduledTaskForm({
           name="kind"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Schedule</FormLabel>
+              <FormLabel>
+                Schedule
+                <InfoHint
+                  text="Cron runs at fixed times; interval repeats after a set number of minutes."
+                  label="About schedule type"
+                />
+              </FormLabel>
               <FormControl>
                 <ToggleGroup
                   type="single"
@@ -203,6 +210,7 @@ export default function ScheduledTaskForm({
             <FormElement
               key="timezone"
               name="timezone"
+              tooltip="The timezone the cron expression is evaluated in (IANA name)."
               label="Timezone"
               placeholder="Europe/Amsterdam"
               rootClassName="max-w-none"
@@ -213,6 +221,7 @@ export default function ScheduledTaskForm({
           <FormElement
             key="minutes"
             name="minutes"
+            tooltip="Runs the task again every this many minutes after the previous run."
             label="Interval in minutes"
             type="number"
             min={1}

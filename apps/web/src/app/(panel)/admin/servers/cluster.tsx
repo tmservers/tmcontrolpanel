@@ -14,6 +14,7 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Hint, IconButton } from "@/components/ui/hint";
 import { Skeleton } from "@/components/ui/skeleton";
 import { getClusterOverview } from "@/lib/api-client/cluster";
 import { unwrap } from "@/lib/api-client/query";
@@ -53,14 +54,19 @@ function ServerActions({ server: s }: { server: Row }) {
     <div className="flex justify-end">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
+          <IconButton
+            label="Server actions"
+            delay={600}
             className="h-8 w-8 p-0"
             disabled={!canManage || pending}
+            disabledReason={
+              !canManage
+                ? "You do not have permission to manage the cluster"
+                : "Another cluster action is running"
+            }
           >
             <MoreHorizontal />
-            <span className="sr-only">Open menu</span>
-          </Button>
+          </IconButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           {s.status && (
@@ -176,17 +182,31 @@ const columns: ColumnDef<Row>[] = [
     id: "status",
     header: "Status",
     cell: ({ row: { original: s } }) => (
-      <Badge variant="outline">
-        {s.held
-          ? "Held"
-          : !s.status
-            ? "Not running"
-            : s.status.isConnected
-              ? "Connected"
-              : s.status.isReconnecting
-                ? `Reconnecting in ${Math.max(0, Math.ceil(((s.status.reconnectingAt ?? Date.now()) - Date.now()) / 1000))}s`
-                : "Disconnected"}
-      </Badge>
+      <Hint
+        label={
+          s.held
+            ? "On hold: no worker connects until the hold is released"
+            : !s.status
+              ? "No worker currently runs this server's connection"
+              : s.status.isConnected
+                ? "A worker is connected to this server"
+                : s.status.isReconnecting
+                  ? "The worker is retrying the connection"
+                  : "A worker holds this server but is not connected"
+        }
+      >
+        <Badge variant="outline">
+          {s.held
+            ? "Held"
+            : !s.status
+              ? "Not running"
+              : s.status.isConnected
+                ? "Connected"
+                : s.status.isReconnecting
+                  ? `Reconnecting in ${Math.max(0, Math.ceil(((s.status.reconnectingAt ?? Date.now()) - Date.now()) / 1000))}s`
+                  : "Disconnected"}
+        </Badge>
+      </Hint>
     ),
   },
   {
@@ -317,22 +337,33 @@ export default function AdminClusterPage({
                         <span className="truncate font-mono text-sm font-medium">
                           {w.id}
                         </span>
-                        <Button
-                          size="sm"
-                          variant="outline"
-                          disabled={!canManage || pending}
-                          onClick={() =>
-                            setConfirmation({
-                              title: "Restart worker",
-                              description:
-                                "Gracefully restart this worker process. Its servers will reconnect.",
-                              action: () => cluster.restartWorker(w.id),
-                            })
+                        <Hint
+                          label={
+                            !canManage
+                              ? "You do not have permission to manage the cluster"
+                              : pending
+                                ? "Another cluster action is running"
+                                : undefined
                           }
+                          wrap
                         >
-                          <IconRefresh />
-                          Restart
-                        </Button>
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={!canManage || pending}
+                            onClick={() =>
+                              setConfirmation({
+                                title: "Restart worker",
+                                description:
+                                  "Gracefully restart this worker process. Its servers will reconnect.",
+                                action: () => cluster.restartWorker(w.id),
+                              })
+                            }
+                          >
+                            <IconRefresh />
+                            Restart
+                          </Button>
+                        </Hint>
                       </div>
                       <dl className="grid grid-cols-3 gap-2">
                         <WorkerStat label="PID" value={w.pid ?? "—"} />
@@ -349,9 +380,11 @@ export default function AdminClusterPage({
                       {w.servers.length > 0 ? (
                         <div className="flex flex-wrap gap-1">
                           {w.servers.map((id) => (
-                            <Badge key={id} variant="secondary">
-                              {serverNames.get(id) ?? id}
-                            </Badge>
+                            <Hint key={id} label="Server held by this worker">
+                              <Badge variant="secondary">
+                                {serverNames.get(id) ?? id}
+                              </Badge>
+                            </Hint>
                           ))}
                         </div>
                       ) : (

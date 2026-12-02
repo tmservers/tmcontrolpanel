@@ -10,11 +10,11 @@ export default async function LivePage({
 }) {
   const { id } = await params;
 
-  const { data: serverPlayerInfo, error } = await getServerPlayerInfo(id);
+  const [{ data: serverPlayerInfo, error }, { data: chatHistory }] =
+    await Promise.all([getServerPlayerInfo(id), getChatHistory(id)]);
   if (error) {
     return <ServerUnavailable error={error} />;
   }
-  const { data: chatHistory } = await getChatHistory(id);
 
   return (
     <div className="flex flex-col gap-6">

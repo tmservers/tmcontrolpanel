@@ -8,27 +8,13 @@ export default function CredentialFields({
 }) {
   return (
     <div className="grid items-start gap-4 sm:grid-cols-2">
-      <div className="flex flex-col gap-1">
-        <FormElement
-          name={`${prefix}dediLogin`}
-          label="Server login"
-          placeholder="Enter server login"
-          rootClassName="max-w-full"
-          isRequired
-        />
-        <p className="text-xs text-muted-foreground">
-          Create one on the{" "}
-          <a
-            href="https://www.trackmania.com/player/dedicated-servers"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="text-primary-text underline underline-offset-4"
-          >
-            Trackmania dedicated servers page
-          </a>
-          .
-        </p>
-      </div>
+      <FormElement
+        name={`${prefix}dediLogin`}
+        label="Server login"
+        placeholder="Enter server login"
+        rootClassName="max-w-full"
+        isRequired
+      />
 
       <FormElement
         name={`${prefix}dediPassword`}
@@ -38,6 +24,19 @@ export default function CredentialFields({
         rootClassName="max-w-full"
         isRequired
       />
+
+      <p className="-mt-2 text-xs text-muted-foreground sm:col-span-2">
+        Create one on the{" "}
+        <a
+          href="https://www.trackmania.com/player/dedicated-servers"
+          target="_blank"
+          rel="noopener noreferrer"
+          className="text-primary-text underline underline-offset-4"
+        >
+          Trackmania dedicated servers page
+        </a>
+        .
+      </p>
 
       <FormElement
         name={`${prefix}roomPassword`}

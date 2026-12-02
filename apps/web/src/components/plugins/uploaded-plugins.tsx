@@ -248,10 +248,12 @@ function UploadedPluginCard({
               }
               wrap={version.installs > 0}
               delay={600}
+              className="shrink-0 self-start sm:self-auto"
             >
               <Button
                 variant="ghost"
                 size="sm"
+                className="shrink-0 self-start sm:self-auto"
                 disabled={version.installs > 0}
                 onClick={() =>
                   setConfirm({

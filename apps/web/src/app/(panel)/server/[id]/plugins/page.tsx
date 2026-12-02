@@ -57,13 +57,16 @@ export default async function ServerPluginsPage({
         description="Plugins installed on this server, the HUD layout and the server theme."
       />
       <Tabs defaultValue="plugins" className="w-full">
-        <TabsList className="w-full">
-          <TabsTrigger value="plugins">Plugins</TabsTrigger>
-          <TabsTrigger value="server-plugins">Server Plugins</TabsTrigger>
-          <TabsTrigger value="chat">Chat</TabsTrigger>
-          <TabsTrigger value="theme">Theme</TabsTrigger>
-          <TabsTrigger value="hud">HUD Layout</TabsTrigger>
-        </TabsList>
+        {/* Scroll the tab bar on narrow screens instead of overflowing */}
+        <div className="w-full overflow-x-auto">
+          <TabsList className="w-max min-w-full">
+            <TabsTrigger value="plugins">Plugins</TabsTrigger>
+            <TabsTrigger value="server-plugins">Server Plugins</TabsTrigger>
+            <TabsTrigger value="chat">Chat</TabsTrigger>
+            <TabsTrigger value="theme">Theme</TabsTrigger>
+            <TabsTrigger value="hud">HUD Layout</TabsTrigger>
+          </TabsList>
+        </div>
 
         <TabsContent value="plugins" className="flex flex-col gap-6">
           <Card className="p-6">
@@ -103,8 +106,8 @@ export default async function ServerPluginsPage({
           </Card>
         </TabsContent>
 
-        <TabsContent value="hud" className="flex flex-col gap-6">
-          <Card className="p-6">
+        <TabsContent value="hud" className="flex min-w-0 flex-col gap-6">
+          <Card className="p-4 sm:p-6">
             <HudLayout serverId={id} />
           </Card>
         </TabsContent>

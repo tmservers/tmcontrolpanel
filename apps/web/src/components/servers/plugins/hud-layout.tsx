@@ -146,17 +146,17 @@ export default function HudLayout({ serverId }: { serverId: string }) {
   }
 
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
-        <div className="flex flex-col">
+        <div className="flex min-w-0 flex-1 basis-64 flex-col">
           <h2 className="text-lg font-bold">HUD Layout</h2>
-          <p className="text-sm text-muted-foreground truncate">
+          <p className="text-sm text-muted-foreground">
             Built-in UI modules of {data.script || "the current mode"}. The
             layout is saved for this mode script and reapplied on connect, mode
             change and map start.
           </p>
         </div>
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <Button
             variant="outline"
             disabled={busy || dirty.length === 0}
@@ -182,7 +182,7 @@ export default function HudLayout({ serverId }: { serverId: string }) {
           This mode script has no UI modules loaded.
         </p>
       ) : (
-        <div className="flex flex-col gap-6 2xl:flex-row">
+        <div className="flex min-w-0 flex-col gap-6 2xl:flex-row">
           <div
             ref={previewRef}
             className="relative aspect-video w-full 2xl:w-1/2 shrink-0 self-start overflow-hidden rounded-md border bg-muted touch-none select-none"
@@ -238,7 +238,7 @@ export default function HudLayout({ serverId }: { serverId: string }) {
 
           <div
             ref={listRef}
-            className="flex max-h-[50vh] w-full flex-col divide-y overflow-y-auto pr-2 2xl:max-h-[70vh]"
+            className="flex max-h-[50vh] w-full min-w-0 flex-col divide-y overflow-y-auto pr-2 2xl:max-h-[70vh]"
           >
             {data.modules.map((module) => {
               const v = values(module);
@@ -253,7 +253,7 @@ export default function HudLayout({ serverId }: { serverId: string }) {
                   )}
                   onFocus={() => setSelected(module.id)}
                 >
-                  <div className="flex min-w-48 flex-1 items-center gap-2">
+                  <div className="flex min-w-0 flex-1 basis-48 items-center gap-2">
                     <Checkbox
                       id={`${field}-visible`}
                       checked={v.visible}
@@ -273,7 +273,7 @@ export default function HudLayout({ serverId }: { serverId: string }) {
                     )}
                     {drafts[module.id] && <Badge>Unsaved</Badge>}
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <NumberField
                       label="X"
                       id={`${field}-x`}

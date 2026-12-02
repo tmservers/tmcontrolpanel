@@ -1,5 +1,6 @@
 "use client";
 
+import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import WatchdogForm from "@/forms/watchdog/watchdog-form";
 import { useQueryErrorToast } from "@/hooks/use-query-error-toast";
@@ -33,15 +34,17 @@ export function ServerWatchdogPanel({ serverId }: { serverId: string }) {
         </Link>
         .
       </p>
-      {query.data && query.isFetchedAfterMount ? (
-        <WatchdogForm
-          key={serverId}
-          serverId={serverId}
-          watchdog={query.data}
-        />
-      ) : (
-        <Skeleton className="h-96 max-w-92" />
-      )}
+      <Card className="p-4 sm:p-6">
+        {query.data && query.isFetchedAfterMount ? (
+          <WatchdogForm
+            key={serverId}
+            serverId={serverId}
+            watchdog={query.data}
+          />
+        ) : (
+          <Skeleton className="h-96 max-w-92" />
+        )}
+      </Card>
     </div>
   );
 }

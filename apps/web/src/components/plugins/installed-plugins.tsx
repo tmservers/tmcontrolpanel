@@ -292,6 +292,7 @@ function InstalledPluginCard({
           <IconButton
             variant="outline"
             label="Uninstall"
+            delay={600}
             onClick={() => setConfirmUninstall(true)}
           >
             <IconTrash />

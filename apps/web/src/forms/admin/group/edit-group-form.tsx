@@ -185,6 +185,7 @@ export default function EditGroupForm({
               />
               <IconButton
                 label="Remove Member"
+                delay={600}
                 type="button"
                 variant="destructive"
                 size={"icon"}

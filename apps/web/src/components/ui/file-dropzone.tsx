@@ -158,6 +158,7 @@ export function FileDropzone({
                 size="icon-sm"
                 disabled={disabled}
                 label={`Remove ${file.name}`}
+                delay={600}
                 onClick={() => {
                   setError(null);
                   onChange(value.filter((_, i) => i !== index));

@@ -327,6 +327,7 @@ export function PluginConfigForm({
                 <IconButton
                   variant="destructive"
                   label={`Remove ${label} item ${index + 1}`}
+                  delay={600}
                   onClick={() => {
                     keys.splice(index, 1);
                     update(items.filter((_, i) => i !== index));
@@ -549,6 +550,7 @@ export function PluginConfigForm({
                 <IconButton
                   variant="destructive"
                   label={`Remove step ${index + 1}`}
+                  delay={600}
                   onClick={() =>
                     update(steps.filter((_, i) => i !== index).join(","))
                   }

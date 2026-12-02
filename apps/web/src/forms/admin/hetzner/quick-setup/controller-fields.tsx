@@ -194,6 +194,7 @@ function StringList({
           </div>
           <IconButton
             label={`Remove ${item} ${index + 1}`}
+            delay={600}
             type="button"
             variant="destructive"
             size="icon"

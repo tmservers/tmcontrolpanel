@@ -209,6 +209,7 @@ function UploadedPluginCard({
           <IconButton
             variant="outline"
             label="Delete plugin"
+            delay={600}
             onClick={() =>
               setConfirm({
                 title: `Delete ${plugin.name} and all its versions?`,
@@ -246,6 +247,7 @@ function UploadedPluginCard({
                   : "Delete this version"
               }
               wrap={version.installs > 0}
+              delay={600}
             >
               <Button
                 variant="ghost"

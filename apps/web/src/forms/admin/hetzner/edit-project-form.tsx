@@ -99,6 +99,7 @@ export default function EditProjectForm({
               </div>
               <IconButton
                 label="Remove Token"
+                delay={600}
                 type="button"
                 variant="destructive"
                 size={"icon"}
@@ -158,6 +159,7 @@ export default function EditProjectForm({
               />
               <IconButton
                 label="Remove User"
+                delay={600}
                 type="button"
                 variant="destructive"
                 size="icon"

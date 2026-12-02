@@ -157,6 +157,7 @@ export default function AddHetznerNetworkForm({
 
                 <IconButton
                   label="Remove Subnet"
+                  delay={600}
                   type="button"
                   variant="destructive"
                   size={"icon"}

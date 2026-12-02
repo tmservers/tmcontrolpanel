@@ -73,6 +73,7 @@ export function TeamsEditor({
               <IconButton
                 variant="outline"
                 label={`Remove team ${team.name}`}
+                delay={600}
                 onClick={() => onChange(without(teams, index))}
               >
                 <IconTrash />
@@ -297,6 +298,7 @@ export function PickBanEditor({
             <IconButton
               variant="outline"
               label={`Remove step ${index + 1}`}
+              delay={600}
               onClick={() => onChange(without(steps, index))}
             >
               <IconTrash />

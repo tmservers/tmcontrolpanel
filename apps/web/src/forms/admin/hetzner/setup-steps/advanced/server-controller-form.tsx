@@ -97,6 +97,7 @@ function ManiaControlSettingsForm() {
 
           <IconButton
             label="Remove Admin"
+            delay={600}
             type="button"
             variant="destructive"
             size={"icon"}
@@ -165,6 +166,7 @@ function MiniControlSettingsForm() {
 
             <IconButton
               label="Remove Admin"
+              delay={600}
               type="button"
               variant="destructive"
               size={"icon"}
@@ -209,6 +211,7 @@ function MiniControlSettingsForm() {
 
             <IconButton
               label="Remove Plugin"
+              delay={600}
               type="button"
               variant="destructive"
               size={"icon"}
@@ -298,6 +301,7 @@ function PyPlanetSettingsForm() {
 
           <IconButton
             label="Remove Admin"
+            delay={600}
             type="button"
             variant="destructive"
             size={"icon"}

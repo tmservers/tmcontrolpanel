@@ -189,6 +189,7 @@ export default function AddServerForm({
               />
               <IconButton
                 label="Remove User"
+                delay={600}
                 type="button"
                 variant="destructive"
                 size={"icon"}

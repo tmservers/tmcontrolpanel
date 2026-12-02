@@ -178,6 +178,7 @@ export default function AddGroupForm({ callback }: { callback?: () => void }) {
               />
               <IconButton
                 label="Remove Member"
+                delay={600}
                 type="button"
                 variant="destructive"
                 size={"icon"}

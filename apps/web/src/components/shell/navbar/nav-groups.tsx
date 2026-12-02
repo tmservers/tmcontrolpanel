@@ -485,6 +485,7 @@ export default function NavGroups() {
         <div className="flex items-center gap-1">
           <IconButton
             label="Move group up"
+            delay={600}
             size="icon-xs"
             onClick={() => moveGroup(group.id, "up")}
           >
@@ -492,6 +493,7 @@ export default function NavGroups() {
           </IconButton>
           <IconButton
             label="Move group down"
+            delay={600}
             size="icon-xs"
             onClick={() => moveGroup(group.id, "down")}
           >

@@ -92,6 +92,7 @@ function IconButton({
   disabledReason,
   wrapperClassName,
   side,
+  delay,
   size = "icon",
   variant = "ghost",
   type = "button",
@@ -102,6 +103,7 @@ function IconButton({
   // Applied to the focusable wrapper used while disabled (e.g. responsive visibility)
   wrapperClassName?: string;
   side?: Side;
+  delay?: number;
 }) {
   const button = (
     <Button
@@ -118,6 +120,7 @@ function IconButton({
       <Hint
         label={disabledReason ?? label}
         side={side}
+        delay={delay}
         wrap
         className={wrapperClassName}
       >
@@ -127,7 +130,7 @@ function IconButton({
   }
 
   return (
-    <Hint label={label} side={side}>
+    <Hint label={label} side={side} delay={delay}>
       {button}
     </Hint>
   );

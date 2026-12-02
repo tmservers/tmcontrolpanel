@@ -283,7 +283,7 @@ function SidebarTrigger({
   const { toggleSidebar } = useSidebar();
 
   return (
-    <Hint label="Toggle sidebar">
+    <Hint label="Toggle sidebar" delay={600}>
       <Button
         data-sidebar="trigger"
         data-slot="sidebar-trigger"
@@ -307,7 +307,7 @@ function SidebarRail({ className, ...props }: React.ComponentProps<"button">) {
   const { toggleSidebar } = useSidebar();
 
   return (
-    <Hint label="Toggle sidebar" side="right">
+    <Hint label="Toggle sidebar" side="right" delay={600}>
       <button
         data-sidebar="rail"
         data-slot="sidebar-rail"

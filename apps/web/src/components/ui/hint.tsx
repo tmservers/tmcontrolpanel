@@ -17,12 +17,15 @@ type Side = React.ComponentProps<typeof TooltipContent>["side"];
 function Hint({
   label,
   side,
+  delay,
   wrap,
   className,
   children,
 }: {
   label: React.ReactNode;
   side?: Side;
+  // Milliseconds of hover before it opens; defaults to the provider's instant open
+  delay?: number;
   wrap?: boolean;
   className?: string;
   children: React.ReactNode;
@@ -30,7 +33,7 @@ function Hint({
   if (label === null || label === undefined || label === "") return children;
 
   return (
-    <Tooltip>
+    <Tooltip delayDuration={delay}>
       <TooltipTrigger asChild>
         {wrap ? (
           <span tabIndex={0} className={cn("inline-flex", className)}>

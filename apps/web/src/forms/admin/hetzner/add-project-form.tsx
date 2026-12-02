@@ -4,6 +4,7 @@ import FormElement from "@/components/form/form-element";
 import FormSkeleton from "@/components/skeletons/form";
 import { Button } from "@/components/ui/button";
 import { Form, FormLabel } from "@/components/ui/form";
+import { IconButton } from "@/components/ui/hint";
 import { useSearchUsers } from "@/hooks/use-search-users";
 import { getErrorMessage, getList } from "@/lib/utils";
 import { ServerError } from "@/types/responses";
@@ -100,7 +101,8 @@ export default function AddProjectForm({
                   isRequired
                 />
               </div>
-              <Button
+              <IconButton
+                label="Remove Token"
                 type="button"
                 variant="destructive"
                 size={"icon"}
@@ -113,8 +115,7 @@ export default function AddProjectForm({
                 }}
               >
                 <IconTrash />
-                <span className="sr-only">Remove Token</span>
-              </Button>
+              </IconButton>
             </div>
           ))}
           <Button
@@ -159,15 +160,15 @@ export default function AddProjectForm({
                 }))}
                 type="select"
               />
-              <Button
+              <IconButton
+                label="Remove User"
                 type="button"
                 variant="destructive"
                 size={"icon"}
                 onClick={() => remove(index)}
               >
                 <IconTrash />
-                <span className="sr-only">Remove User</span>
-              </Button>
+              </IconButton>
             </div>
           ))}
 

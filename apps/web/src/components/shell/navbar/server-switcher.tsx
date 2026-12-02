@@ -1,5 +1,6 @@
 "use client";
 
+import { Hint } from "@/components/ui/hint";
 import {
   SidebarMenu,
   SidebarMenuButton,
@@ -154,21 +155,32 @@ export function ServerSwitcher() {
                 {server?.name ?? "Select a server"}
               </span>
             )}
-            <span
-              className={cn(
-                "flex items-center gap-1.5 truncate text-xs text-muted-foreground",
-                loading && "hidden",
-              )}
+            <Hint
+              label={
+                status === "online"
+                  ? "The control panel is connected to this server"
+                  : status === "offline"
+                    ? "The control panel has no connection to this server"
+                    : undefined
+              }
+              side="right"
             >
-              {status !== "unknown" && (
-                <span
-                  aria-hidden
-                  data-status={status}
-                  className="size-1.5 shrink-0 rounded-full data-[status=offline]:bg-destructive data-[status=online]:bg-primary"
-                />
-              )}
-              {subtitle}
-            </span>
+              <span
+                className={cn(
+                  "flex items-center gap-1.5 truncate text-xs text-muted-foreground",
+                  loading && "hidden",
+                )}
+              >
+                {status !== "unknown" && (
+                  <span
+                    aria-hidden
+                    data-status={status}
+                    className="size-1.5 shrink-0 rounded-full data-[status=offline]:bg-destructive data-[status=online]:bg-primary"
+                  />
+                )}
+                {subtitle}
+              </span>
+            </Hint>
           </div>
           <ChevronsUpDown className="ml-auto size-4 text-muted-foreground" />
         </SidebarMenuButton>

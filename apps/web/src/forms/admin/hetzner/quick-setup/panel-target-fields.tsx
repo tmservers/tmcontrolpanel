@@ -1,6 +1,7 @@
 "use client";
 
 import FormElement from "@/components/form/form-element";
+import { Hint } from "@/components/ui/hint";
 import { Label } from "@/components/ui/label";
 import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { hasPermissionSync } from "@/lib/utils";
@@ -67,16 +68,24 @@ export default function PanelTargetFields({
           <RadioGroupItem id="quick-setup-create" value="create" />
           <Label htmlFor="quick-setup-create">Create a new panel server</Label>
         </div>
-        <div className="flex items-center gap-2">
-          <RadioGroupItem
-            id="quick-setup-replace"
-            value="replace"
-            disabled={servers.length === 0}
-          />
-          <Label htmlFor="quick-setup-replace">
-            Replace an existing panel server
-          </Label>
-        </div>
+        <Hint
+          label={
+            servers.length === 0
+              ? "You have no panel servers to replace"
+              : undefined
+          }
+        >
+          <div className="flex items-center gap-2">
+            <RadioGroupItem
+              id="quick-setup-replace"
+              value="replace"
+              disabled={servers.length === 0}
+            />
+            <Label htmlFor="quick-setup-replace">
+              Replace an existing panel server
+            </Label>
+          </div>
+        </Hint>
       </RadioGroup>
 
       {replace && (
@@ -116,6 +125,7 @@ export function GroupField({ groups }: { groups: UserGroup[] }) {
       key={`group-${clears}`}
       name="groupId"
       label="Add to group"
+      tooltip="Leave empty to create a new group named after the server."
       placeholder="New group"
       type="select"
       options={groups.map((g) => ({ label: g.name, value: g.id }))}

@@ -3,6 +3,7 @@ import { IconFlag, IconHash, IconPennant, IconX } from "@tabler/icons-react";
 import { ActiveRound, PlayerInfo } from "@tmcontrolpanel/shared";
 import { Badge } from "../ui/badge";
 import { Card } from "../ui/card";
+import { Hint } from "../ui/hint";
 import {
   Table,
   TableBody,
@@ -55,12 +56,16 @@ export default function LiveRound({
         <TableHeader>
           <TableRow className="hover:bg-transparent">
             <TableHead className="w-[50px] pl-4">
-              <IconHash size={14} />
+              <Hint label="Rank" wrap>
+                <IconHash size={14} />
+              </Hint>
             </TableHead>
             <TableHead className="font-bold">Player</TableHead>
             <TableHead className="font-bold text-end">Time</TableHead>
             <TableHead className="font-bold text-center">
-              <IconPennant size={20} />
+              <Hint label="Checkpoints passed" wrap>
+                <IconPennant size={20} />
+              </Hint>
             </TableHead>
           </TableRow>
         </TableHeader>
@@ -90,9 +95,13 @@ export default function LiveRound({
                   </TableCell>
                   <TableCell className="text-center">
                     {player.hasFinished ? (
-                      <IconFlag size={20} />
+                      <Hint label="Finished" wrap>
+                        <IconFlag size={20} />
+                      </Hint>
                     ) : player.hasGivenUp ? (
-                      <IconX size={20} />
+                      <Hint label="Gave up" wrap>
+                        <IconX size={20} />
+                      </Hint>
                     ) : (
                       player.checkpoint
                     )}

@@ -7,6 +7,7 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import { Hint } from "@/components/ui/hint";
 import {
   SidebarGroup,
   SidebarGroupContent,
@@ -52,9 +53,14 @@ function NavLink({
       {item.icon && <item.icon />}
       <span>{item.name}</span>
       {item.name === "Codriver" && (
-        <Badge variant="outline" className="ml-auto h-4 px-1 text-[10px]">
-          Experimental
-        </Badge>
+        <Hint
+          label="Codriver is experimental and can make mistakes"
+          side="right"
+        >
+          <Badge variant="outline" className="ml-auto h-4 px-1 text-[10px]">
+            Experimental
+          </Badge>
+        </Hint>
       )}
     </>
   );
@@ -64,7 +70,7 @@ function NavLink({
     <Link href={item.url}>{content}</Link>
   );
 
-  return sub ? (
+  const button = sub ? (
     <SidebarMenuSubButton asChild isActive={active} aria-disabled={disabled}>
       {inner}
     </SidebarMenuSubButton>
@@ -77,6 +83,18 @@ function NavLink({
     >
       {inner}
     </SidebarMenuButton>
+  );
+
+  if (!disabled) return button;
+  return (
+    <Hint
+      label="Unavailable while the server is offline"
+      side="right"
+      wrap
+      className="flex w-full"
+    >
+      {button}
+    </Hint>
   );
 }
 

@@ -5,7 +5,7 @@ import {
 } from "@/actions/database/groups";
 import IconNadeo from "@/components/icons/nadeo";
 import IconTmx from "@/components/icons/tmx-svg";
-import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/hint";
 import {
   SidebarGroup,
   SidebarGroupContent,
@@ -483,20 +483,20 @@ export default function NavGroups() {
       <SidebarGroupLabel className="flex items-center justify-between">
         <span>{group.name}</span>
         <div className="flex items-center gap-1">
-          <Button
+          <IconButton
+            label="Move group up"
             size="icon-xs"
-            variant="ghost"
             onClick={() => moveGroup(group.id, "up")}
           >
             <IconChevronUp className="w-4 h-4" />
-          </Button>
-          <Button
+          </IconButton>
+          <IconButton
+            label="Move group down"
             size="icon-xs"
-            variant="ghost"
             onClick={() => moveGroup(group.id, "down")}
           >
             <IconChevronDown className="w-4 h-4" />
-          </Button>
+          </IconButton>
         </div>
       </SidebarGroupLabel>
       <SidebarGroupContent className="flex flex-col gap-2">

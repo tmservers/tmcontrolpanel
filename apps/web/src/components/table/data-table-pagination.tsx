@@ -1,3 +1,4 @@
+import { IconButton } from "@/components/ui/hint";
 import { Table } from "@tanstack/react-table";
 import {
   ChevronLeft,
@@ -6,7 +7,6 @@ import {
   ChevronsRight,
 } from "lucide-react";
 
-import { Button } from "@/components/ui/button";
 import {
   Select,
   SelectContent,
@@ -57,44 +57,46 @@ export function DataTablePagination<TData>({
           of {table.getPageCount()}
         </div>
         <div className="flex items-center space-x-2">
-          <Button
+          <IconButton
+            label="First page"
             variant="outline"
             size="icon"
             className="hidden sm:flex"
+            wrapperClassName="hidden sm:inline-flex"
             onClick={() => table.setPageIndex(0)}
             disabled={!table.getCanPreviousPage()}
           >
-            <span className="sr-only">Go to first page</span>
             <ChevronsLeft />
-          </Button>
-          <Button
+          </IconButton>
+          <IconButton
+            label="Previous page"
             variant="outline"
             size="icon"
             onClick={() => table.previousPage()}
             disabled={!table.getCanPreviousPage()}
           >
-            <span className="sr-only">Go to previous page</span>
             <ChevronLeft />
-          </Button>
-          <Button
+          </IconButton>
+          <IconButton
+            label="Next page"
             variant="outline"
             size="icon"
             onClick={() => table.nextPage()}
             disabled={!table.getCanNextPage()}
           >
-            <span className="sr-only">Go to next page</span>
             <ChevronRight />
-          </Button>
-          <Button
+          </IconButton>
+          <IconButton
+            label="Last page"
             variant="outline"
             size="icon"
             className="hidden sm:flex"
+            wrapperClassName="hidden sm:inline-flex"
             onClick={() => table.setPageIndex(table.getPageCount() - 1)}
             disabled={!table.getCanNextPage()}
           >
-            <span className="sr-only">Go to last page</span>
             <ChevronsRight />
-          </Button>
+          </IconButton>
         </div>
       </div>
     </div>

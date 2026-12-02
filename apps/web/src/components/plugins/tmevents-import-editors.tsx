@@ -3,6 +3,7 @@
 import { TmText } from "@/components/tm-text";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Hint, IconButton } from "@/components/ui/hint";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -69,15 +70,13 @@ export function TeamsEditor({
                   update(index, { ...team, name: e.target.value })
                 }
               />
-              <Button
-                type="button"
+              <IconButton
                 variant="outline"
-                size="icon"
-                aria-label={`Remove team ${team.name}`}
+                label={`Remove team ${team.name}`}
                 onClick={() => onChange(without(teams, index))}
               >
                 <IconTrash />
-              </Button>
+              </IconButton>
             </div>
             <div className="flex flex-wrap gap-1">
               {team.players.map((player, playerIndex) => (
@@ -162,36 +161,31 @@ export function SeedingEditor<
               {index + 1}.
             </span>
             <TmText text={entry.name} className="min-w-0 flex-1 truncate" />
-            <span
-              className="shrink-0 text-xs text-muted-foreground tabular-nums"
-              title="Average position on Trackmania Events"
-            >
-              {typeof entry.averagePosition === "number"
-                ? `Avg. ${entry.averagePosition.toFixed(2)}`
-                : "Unranked"}
-            </span>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
+            <Hint label="Average position on Trackmania Events">
+              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                {typeof entry.averagePosition === "number"
+                  ? `Avg. ${entry.averagePosition.toFixed(2)}`
+                  : "Unranked"}
+              </span>
+            </Hint>
+            <IconButton
               className="size-7"
               disabled={index === 0}
-              aria-label={`Move ${entry.name} up`}
+              disabledReason="Already first"
+              label={`Move ${entry.name} up`}
               onClick={() => onChange(moved(entries, index, index - 1))}
             >
               <IconArrowUp />
-            </Button>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon"
+            </IconButton>
+            <IconButton
               className="size-7"
               disabled={index === entries.length - 1}
-              aria-label={`Move ${entry.name} down`}
+              disabledReason="Already last"
+              label={`Move ${entry.name} down`}
               onClick={() => onChange(moved(entries, index, index + 1))}
             >
               <IconArrowDown />
-            </Button>
+            </IconButton>
           </li>
         ))}
       </ol>
@@ -300,15 +294,13 @@ export function PickBanEditor({
                 </SelectContent>
               </Select>
             )}
-            <Button
-              type="button"
+            <IconButton
               variant="outline"
-              size="icon"
-              aria-label={`Remove step ${index + 1}`}
+              label={`Remove step ${index + 1}`}
               onClick={() => onChange(without(steps, index))}
             >
               <IconTrash />
-            </Button>
+            </IconButton>
           </li>
         ))}
       </ol>

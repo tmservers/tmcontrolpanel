@@ -10,7 +10,6 @@ import Modal from "@/components/modals/modal";
 import ScheduledTaskModal from "@/components/modals/scheduled-tasks/scheduled-task";
 import { DataTableColumnHeader } from "@/components/table/data-table-column-header";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -18,6 +17,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Hint, IconButton } from "@/components/ui/hint";
 import { Switch } from "@/components/ui/switch";
 import {
   Tooltip,
@@ -144,10 +144,14 @@ function RowActions({
     <div className="flex justify-end">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className="h-8 w-8 p-0" disabled={isPending}>
-            <span className="sr-only">Open menu</span>
+          <IconButton
+            label="Task actions"
+            className="h-8 w-8 p-0"
+            disabled={isPending}
+            disabledReason="Saving changes"
+          >
             <MoreHorizontal className="h-4 w-4" />
-          </Button>
+          </IconButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem onClick={() => setIsEditOpen(true)}>
@@ -220,12 +224,11 @@ export const createScheduledTaskColumns = (
         <div className="flex flex-col">
           <span>{SCHEDULED_TASK_TYPE_LABELS[row.original.type]}</span>
           {summary && (
-            <span
-              className="max-w-56 truncate text-xs text-muted-foreground"
-              title={summary}
-            >
-              {summary}
-            </span>
+            <Hint label={summary}>
+              <span className="max-w-56 truncate text-xs text-muted-foreground">
+                {summary}
+              </span>
+            </Hint>
           )}
         </div>
       );

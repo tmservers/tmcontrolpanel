@@ -1,6 +1,7 @@
 "use client";
 
 import { Button, buttonVariants } from "@/components/ui/button";
+import { Hint } from "@/components/ui/hint";
 import { useHetznerProvisioning } from "@/hooks/use-hetzner-queries";
 import { ProvisioningStage } from "@/lib/hetzner-provisioning";
 import { generatePath, getErrorMessage } from "@/lib/utils";
@@ -163,10 +164,12 @@ export default function LaunchStep({
             <IconArrowNarrowRight />
           </Link>
         ) : (
-          <Button type="button" disabled>
-            Open server
-            <IconArrowNarrowRight />
-          </Button>
+          <Hint label="Available once the server has connected" wrap>
+            <Button type="button" disabled>
+              Open server
+              <IconArrowNarrowRight />
+            </Button>
+          </Hint>
         )}
       </div>
     </div>

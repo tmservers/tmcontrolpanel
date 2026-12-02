@@ -7,6 +7,7 @@ import {
 } from "@tabler/icons-react";
 import { LiveInfo, PlayerRound } from "@tmcontrolpanel/shared";
 import { Badge } from "../ui/badge";
+import { Hint } from "../ui/hint";
 import {
   Table,
   TableBody,
@@ -28,7 +29,9 @@ export default function RoundScores({ liveInfo }: RoundScoresProps) {
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead className="w-[50px] pl-4">
-                <IconHash size={14} />
+                <Hint label="Rank" wrap>
+                  <IconHash size={14} />
+                </Hint>
               </TableHead>
               <TableHead className="font-bold">Name</TableHead>
               <TableHead className="font-bold">Points</TableHead>

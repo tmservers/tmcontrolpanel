@@ -14,6 +14,7 @@ import {
 import { useQuery } from "@tanstack/react-query";
 import Image from "next/image";
 import { Card } from "../ui/card";
+import { Hint } from "../ui/hint";
 import LiveActions from "./live-actions";
 
 interface MapInfoProps {
@@ -83,7 +84,9 @@ export default function MapInfo({
           ></h3>
 
           <div className="flex items-center gap-2">
-            <IconUser size={20} />
+            <Hint label="Map author" wrap>
+              <IconUser size={20} />
+            </Hint>
             <span
               className="text-sm truncate"
               dangerouslySetInnerHTML={{

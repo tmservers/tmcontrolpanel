@@ -2,6 +2,7 @@
 
 import FormElement from "@/components/form/form-element";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/hint";
 import { Label } from "@/components/ui/label";
 import {
   Select,
@@ -191,7 +192,8 @@ function StringList({
               className="w-full"
             />
           </div>
-          <Button
+          <IconButton
+            label={`Remove ${item} ${index + 1}`}
             type="button"
             variant="destructive"
             size="icon"
@@ -203,10 +205,7 @@ function StringList({
             }
           >
             <IconTrash />
-            <span className="sr-only">
-              Remove {item} {index + 1}
-            </span>
-          </Button>
+          </IconButton>
         </div>
       ))}
       <Button

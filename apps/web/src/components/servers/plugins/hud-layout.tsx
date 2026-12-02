@@ -5,6 +5,7 @@ import ConfirmModal from "@/components/modals/confirm-modal";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Hint, IconButton } from "@/components/ui/hint";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -195,39 +196,42 @@ export default function HudLayout({ serverId }: { serverId: string }) {
             {data.modules.map((module) => {
               const v = values(module);
               return (
-                <button
+                <Hint
                   key={module.id}
-                  type="button"
-                  title={`${module.id} (${v.position[0]}, ${v.position[1]})`}
-                  className={cn(
-                    "absolute -translate-x-1/2 -translate-y-1/2 cursor-grab rounded border bg-background/90 px-1.5 py-0.5 text-[10px] leading-tight whitespace-nowrap shadow-sm",
-                    !v.visible && "opacity-40 line-through",
-                    selected === module.id && "ring-2 ring-primary",
-                    drafts[module.id] && "border-primary",
-                  )}
-                  style={{
-                    left: `${((v.position[0] + LIMIT.x) / (2 * LIMIT.x)) * 100}%`,
-                    top: `${((LIMIT.y - v.position[1]) / (2 * LIMIT.y)) * 100}%`,
-                  }}
-                  onPointerDown={(event) => {
-                    event.currentTarget.parentElement?.setPointerCapture(
-                      event.pointerId,
-                    );
-                    dragging.current = module.id;
-                    setSelected(module.id);
-                    // The list scrolls on its own, so bring the picked row into view
-                    listRef.current
-                      ?.querySelector(
-                        `[data-module="${CSS.escape(module.id)}"]`,
-                      )
-                      ?.scrollIntoView({
-                        block: "nearest",
-                        behavior: "smooth",
-                      });
-                  }}
+                  label={`${module.id} (${v.position[0]}, ${v.position[1]})`}
                 >
-                  {module.id}
-                </button>
+                  <button
+                    type="button"
+                    className={cn(
+                      "absolute -translate-x-1/2 -translate-y-1/2 cursor-grab rounded border bg-background/90 px-1.5 py-0.5 text-[10px] leading-tight whitespace-nowrap shadow-sm",
+                      !v.visible && "opacity-40 line-through",
+                      selected === module.id && "ring-2 ring-primary",
+                      drafts[module.id] && "border-primary",
+                    )}
+                    style={{
+                      left: `${((v.position[0] + LIMIT.x) / (2 * LIMIT.x)) * 100}%`,
+                      top: `${((LIMIT.y - v.position[1]) / (2 * LIMIT.y)) * 100}%`,
+                    }}
+                    onPointerDown={(event) => {
+                      event.currentTarget.parentElement?.setPointerCapture(
+                        event.pointerId,
+                      );
+                      dragging.current = module.id;
+                      setSelected(module.id);
+                      // The list scrolls on its own, so bring the picked row into view
+                      listRef.current
+                        ?.querySelector(
+                          `[data-module="${CSS.escape(module.id)}"]`,
+                        )
+                        ?.scrollIntoView({
+                          block: "nearest",
+                          behavior: "smooth",
+                        });
+                    }}
+                  >
+                    {module.id}
+                  </button>
+                </Hint>
               );
             })}
           </div>
@@ -299,16 +303,14 @@ export default function HudLayout({ serverId }: { serverId: string }) {
                       step={0.1}
                       onChange={(scale) => update(module, { scale })}
                     />
-                    <Button
-                      variant="ghost"
-                      size="icon"
+                    <IconButton
+                      label="Reset to the mode default"
                       disabled={busy}
+                      disabledReason="Saving changes"
                       onClick={() => onReset([module.id])}
-                      aria-label={`Reset ${module.id}`}
-                      title="Reset to the mode default"
                     >
                       <IconRestore />
-                    </Button>
+                    </IconButton>
                   </div>
                 </div>
               );

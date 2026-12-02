@@ -1,5 +1,6 @@
 import { nextMap, restartMap } from "@/actions/gbx/game";
 import { jumpToMap } from "@/actions/gbx/map";
+import { Hint } from "@/components/ui/hint";
 import { parseTmTags, stripTmTags } from "@/lib/tmtags";
 import { cn, getErrorMessage } from "@/lib/utils";
 import { ServerError } from "@/types/responses";
@@ -167,7 +168,9 @@ export default function CarouselMapCard({
           ></h3>
 
           <div className="flex items-center gap-2">
-            <IconUser className="size-5! shrink-0" />
+            <Hint label="Map author" wrap>
+              <IconUser className="size-5! shrink-0" />
+            </Hint>
             <span
               className="text-sm truncate"
               dangerouslySetInnerHTML={{
@@ -185,6 +188,7 @@ export default function CarouselMapCard({
                 variant={"outline"}
                 size="sm"
                 collapse="sm"
+                aria-label="Previous map"
                 onClick={onPreviousMap}
               >
                 <IconPlayerTrackPrev />
@@ -195,6 +199,7 @@ export default function CarouselMapCard({
                 variant={"outline"}
                 size="sm"
                 collapse="sm"
+                aria-label="Restart map"
                 onClick={onRestartMap}
               >
                 <IconRotateClockwise className="rotate-180" />
@@ -205,6 +210,7 @@ export default function CarouselMapCard({
                 variant={"outline"}
                 size="sm"
                 collapse="sm"
+                aria-label="Next map"
                 onClick={onNextMap}
               >
                 <IconPlayerTrackNext />
@@ -216,6 +222,7 @@ export default function CarouselMapCard({
               variant={"outline"}
               size="sm"
               collapse="sm"
+              aria-label="Jump to map"
               onClick={onJumpToMap}
             >
               <IconBounceRight />
@@ -226,22 +233,31 @@ export default function CarouselMapCard({
       )}
 
       {isCurrent && (
-        <Badge
-          variant={"outline"}
-          className="absolute top-2 left-2 z-10 bg-white dark:bg-black flex gap-2"
+        <Hint
+          label={
+            isSwitching
+              ? "The server is loading the next map"
+              : "The map currently being played"
+          }
+          side="right"
         >
-          {isSwitching ? (
-            <>
-              <span className="bg-yellow-500 w-2 h-2 rounded-full"></span>
-              Switching Maps
-            </>
-          ) : (
-            <>
-              <span className="bg-green-500 w-2 h-2 rounded-full"></span>
-              Current Map
-            </>
-          )}
-        </Badge>
+          <Badge
+            variant={"outline"}
+            className="absolute top-2 left-2 z-10 bg-white dark:bg-black flex gap-2"
+          >
+            {isSwitching ? (
+              <>
+                <span className="bg-yellow-500 w-2 h-2 rounded-full"></span>
+                Switching Maps
+              </>
+            ) : (
+              <>
+                <span className="bg-green-500 w-2 h-2 rounded-full"></span>
+                Current Map
+              </>
+            )}
+          </Badge>
+        </Hint>
       )}
     </Card>
   );

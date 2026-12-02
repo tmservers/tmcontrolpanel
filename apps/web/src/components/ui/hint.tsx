@@ -1,0 +1,133 @@
+"use client";
+
+import { Button } from "@/components/ui/button";
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from "@/components/ui/tooltip";
+import { cn } from "@/lib/utils";
+import { IconInfoCircle } from "@tabler/icons-react";
+import * as React from "react";
+
+type Side = React.ComponentProps<typeof TooltipContent>["side"];
+
+// Shows a short tooltip on hover and keyboard focus. Renders the child unchanged when label is empty.
+// Set `wrap` for disabled controls or non-focusable content: disabled elements get no pointer events.
+function Hint({
+  label,
+  side,
+  wrap,
+  className,
+  children,
+}: {
+  label: React.ReactNode;
+  side?: Side;
+  wrap?: boolean;
+  className?: string;
+  children: React.ReactNode;
+}) {
+  if (label === null || label === undefined || label === "") return children;
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        {wrap ? (
+          <span tabIndex={0} className={cn("inline-flex", className)}>
+            {children}
+          </span>
+        ) : (
+          children
+        )}
+      </TooltipTrigger>
+      <TooltipContent side={side} className="max-w-64">
+        {label}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+// Info icon that explains a non-obvious setting
+function InfoHint({
+  text,
+  label = "More info",
+  side,
+  size = 14,
+  className,
+}: {
+  text: React.ReactNode;
+  label?: string;
+  side?: Side;
+  size?: number;
+  className?: string;
+}) {
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <button
+          type="button"
+          aria-label={label}
+          className={cn(
+            "inline-flex cursor-help text-muted-foreground hover:text-foreground",
+            className,
+          )}
+        >
+          <IconInfoCircle size={size} />
+        </button>
+      </TooltipTrigger>
+      <TooltipContent side={side} className="max-w-64">
+        {text}
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
+// Icon-only button with a tooltip and matching accessible name.
+// When disabled, `disabledReason` replaces the label in the tooltip.
+function IconButton({
+  label,
+  disabledReason,
+  wrapperClassName,
+  side,
+  size = "icon",
+  variant = "ghost",
+  type = "button",
+  ...props
+}: Omit<React.ComponentProps<typeof Button>, "aria-label"> & {
+  label: string;
+  disabledReason?: string;
+  // Applied to the focusable wrapper used while disabled (e.g. responsive visibility)
+  wrapperClassName?: string;
+  side?: Side;
+}) {
+  const button = (
+    <Button
+      aria-label={label}
+      size={size}
+      variant={variant}
+      type={type}
+      {...props}
+    />
+  );
+
+  if (props.disabled) {
+    return (
+      <Hint
+        label={disabledReason ?? label}
+        side={side}
+        wrap
+        className={wrapperClassName}
+      >
+        {button}
+      </Hint>
+    );
+  }
+
+  return (
+    <Hint label={label} side={side}>
+      {button}
+    </Hint>
+  );
+}
+
+export { Hint, IconButton, InfoHint };

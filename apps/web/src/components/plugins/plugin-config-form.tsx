@@ -4,6 +4,7 @@ import { TmText } from "@/components/tm-text";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FileUploadButton } from "@/components/ui/file-upload-button";
+import { IconButton } from "@/components/ui/hint";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchInput } from "@/components/ui/search-input";
@@ -323,18 +324,16 @@ export function PluginConfigForm({
                 [...path, String(index)],
                 true,
                 keys[index],
-                <Button
-                  type="button"
+                <IconButton
                   variant="destructive"
-                  size="icon"
-                  aria-label={`Remove ${label} item ${index + 1}`}
+                  label={`Remove ${label} item ${index + 1}`}
                   onClick={() => {
                     keys.splice(index, 1);
                     update(items.filter((_, i) => i !== index));
                   }}
                 >
                   <IconTrash />
-                </Button>,
+                </IconButton>,
               )}
             </div>
           ))}
@@ -547,17 +546,15 @@ export function PluginConfigForm({
                     }
                   />
                 )}
-                <Button
-                  type="button"
+                <IconButton
                   variant="destructive"
-                  size="icon"
-                  aria-label={`Remove step ${index + 1}`}
+                  label={`Remove step ${index + 1}`}
                   onClick={() =>
                     update(steps.filter((_, i) => i !== index).join(","))
                   }
                 >
                   <IconTrash />
-                </Button>
+                </IconButton>
               </div>
             );
           })}
@@ -620,15 +617,13 @@ export function PluginConfigForm({
             </SelectContent>
           </Select>
           {!required && (
-            <Button
-              type="button"
+            <IconButton
               variant="outline"
-              size="icon"
-              aria-label={`Clear ${label}`}
+              label={`Clear ${label}`}
               onClick={() => update("")}
             >
               <IconX />
-            </Button>
+            </IconButton>
           )}
         </div>
       );

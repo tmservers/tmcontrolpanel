@@ -14,6 +14,7 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Hint } from "@/components/ui/hint";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   useDashboardActivity,
@@ -314,10 +315,22 @@ function ServersCard({
                 <span className="flex-1 truncate font-medium">
                   {server.name}
                 </span>
-                {role && <Badge variant="outline">{role}</Badge>}
-                <Badge variant={server.isConnected ? "default" : "secondary"}>
-                  {server.isConnected ? "Online" : "Offline"}
-                </Badge>
+                {role && (
+                  <Hint label="Your role on this server">
+                    <Badge variant="outline">{role}</Badge>
+                  </Hint>
+                )}
+                <Hint
+                  label={
+                    server.isConnected
+                      ? "The panel is connected to this server"
+                      : "The panel has no connection to this server. Live pages are unavailable, records still work."
+                  }
+                >
+                  <Badge variant={server.isConnected ? "default" : "secondary"}>
+                    {server.isConnected ? "Online" : "Offline"}
+                  </Badge>
+                </Hint>
               </Link>
             );
           })
@@ -397,7 +410,9 @@ function HetznerProject({
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
         <span className="font-medium truncate">{project.name}</span>
-        <Badge variant="outline">{project.role}</Badge>
+        <Hint label="Your role in this Hetzner project">
+          <Badge variant="outline">{project.role}</Badge>
+        </Hint>
         {canOpen && (
           <Link
             href={generatePath(routes.admin.hetznerServers, {
@@ -433,9 +448,11 @@ function HetznerProject({
                   {server.ipv4 && ` · ${server.ipv4}`}
                 </span>
               </div>
-              <Badge variant={STATUS_VARIANT[server.status]}>
-                {server.status}
-              </Badge>
+              <Hint label="Server status reported by Hetzner">
+                <Badge variant={STATUS_VARIANT[server.status]}>
+                  {server.status}
+                </Badge>
+              </Hint>
             </li>
           ))}
           {project.totalServers > project.servers.length && (

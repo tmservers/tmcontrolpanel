@@ -3,6 +3,7 @@
 import FormElement from "@/components/form/form-element";
 import { Button } from "@/components/ui/button";
 import { FormLabel } from "@/components/ui/form";
+import { IconButton } from "@/components/ui/hint";
 import {
   IconArrowNarrowLeft,
   IconArrowNarrowRight,
@@ -94,7 +95,8 @@ function ManiaControlSettingsForm() {
             />
           </div>
 
-          <Button
+          <IconButton
+            label="Remove Admin"
             type="button"
             variant="destructive"
             size={"icon"}
@@ -107,8 +109,7 @@ function ManiaControlSettingsForm() {
             }}
           >
             <IconTrash />
-            <span className="sr-only">Remove Admin</span>
-          </Button>
+          </IconButton>
         </div>
       ))}
 
@@ -162,7 +163,8 @@ function MiniControlSettingsForm() {
               />
             </div>
 
-            <Button
+            <IconButton
+              label="Remove Admin"
               type="button"
               variant="destructive"
               size={"icon"}
@@ -175,8 +177,7 @@ function MiniControlSettingsForm() {
               }}
             >
               <IconTrash />
-              <span className="sr-only">Remove Admin</span>
-            </Button>
+            </IconButton>
           </div>
         ))}
 
@@ -206,7 +207,8 @@ function MiniControlSettingsForm() {
               />
             </div>
 
-            <Button
+            <IconButton
+              label="Remove Plugin"
               type="button"
               variant="destructive"
               size={"icon"}
@@ -221,8 +223,7 @@ function MiniControlSettingsForm() {
               }}
             >
               <IconTrash />
-              <span className="sr-only">Remove Plugin</span>
-            </Button>
+            </IconButton>
           </div>
         ))}
 
@@ -295,7 +296,8 @@ function PyPlanetSettingsForm() {
             />
           </div>
 
-          <Button
+          <IconButton
+            label="Remove Admin"
             type="button"
             variant="destructive"
             size={"icon"}
@@ -308,8 +310,7 @@ function PyPlanetSettingsForm() {
             }}
           >
             <IconTrash />
-            <span className="sr-only">Remove Admin</span>
-          </Button>
+          </IconButton>
         </div>
       ))}
 

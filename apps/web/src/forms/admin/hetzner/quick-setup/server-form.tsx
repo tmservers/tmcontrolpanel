@@ -3,6 +3,7 @@
 import { createSimpleServerSetup } from "@/actions/hetzner/server-setup";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
+import { Hint } from "@/components/ui/hint";
 import {
   defaultServerTypeId,
   serverNameFromLogin,
@@ -209,20 +210,24 @@ export default function ServerForm({
             <IconArrowNarrowLeft />
             Back
           </Button>
-          <Button
-            type="submit"
+          <Hint
+            label={
+              !price ? "Choose a server type and location first" : undefined
+            }
+            wrap
             className="sm:ml-auto"
-            disabled={!price || isSubmitting}
           >
-            {isSubmitting ? (
-              <IconLoader2 className="animate-spin" />
-            ) : (
-              <IconRocket />
-            )}
-            {isSubmitting
-              ? "Launching..."
-              : `Launch server${price ? ` · ${price}` : ""}`}
-          </Button>
+            <Button type="submit" disabled={!price || isSubmitting}>
+              {isSubmitting ? (
+                <IconLoader2 className="animate-spin" />
+              ) : (
+                <IconRocket />
+              )}
+              {isSubmitting
+                ? "Launching..."
+                : `Launch server${price ? ` · ${price}` : ""}`}
+            </Button>
+          </Hint>
         </div>
       </form>
     </Form>

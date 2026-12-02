@@ -1,3 +1,4 @@
+import { Hint } from "@/components/ui/hint";
 import { parseTmTags } from "@/lib/tmtags";
 import { cn } from "@/lib/utils";
 
@@ -12,10 +13,11 @@ export function TmText({
   title?: string;
 }) {
   return (
-    <span
-      className={cn(className)}
-      title={title}
-      dangerouslySetInnerHTML={{ __html: parseTmTags(text) }}
-    />
+    <Hint label={title}>
+      <span
+        className={cn(className)}
+        dangerouslySetInnerHTML={{ __html: parseTmTags(text) }}
+      />
+    </Hint>
   );
 }

@@ -6,7 +6,6 @@ import ConfirmModal from "@/components/modals/confirm-modal";
 import Modal from "@/components/modals/modal";
 import EditRoleModal from "@/components/modals/roles/edit-role";
 import { DataTableColumnHeader } from "@/components/table/data-table-column-header";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -14,11 +13,12 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { Roles } from "@tmcontrolpanel/db";
+import { Hint, IconButton } from "@/components/ui/hint";
 import { getErrorMessage, hasPermissionSync } from "@/lib/utils";
 import { routePermissions } from "@/routes";
 import { ServerError } from "@/types/responses";
 import { ColumnDef } from "@tanstack/react-table";
+import { Roles } from "@tmcontrolpanel/db";
 import { MoreHorizontal } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useState, useTransition } from "react";
@@ -46,14 +46,16 @@ export const createColumns = (refetch: () => void): ColumnDef<Roles>[] => [
       const permissions = row.getValue("permissions") as string[];
 
       return (
-        <span className="truncate">
-          {permissions.map((perm: string, index: number) => (
-            <span key={index} className="mr-1">
-              {perm}
-              {index < permissions.length - 1 ? ", " : ""}
-            </span>
-          ))}
-        </span>
+        <Hint label={permissions.join(", ")} wrap className="min-w-0">
+          <span className="truncate">
+            {permissions.map((perm: string, index: number) => (
+              <span key={index} className="mr-1">
+                {perm}
+                {index < permissions.length - 1 ? ", " : ""}
+              </span>
+            ))}
+          </span>
+        </Hint>
       );
     },
   },
@@ -119,10 +121,13 @@ export const createColumns = (refetch: () => void): ColumnDef<Roles>[] => [
         <div className="flex justify-end">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="h-8 w-8 p-0">
-                <span className="sr-only">Open menu</span>
+              <IconButton
+                label="Actions"
+                variant="ghost"
+                className="h-8 w-8 p-0"
+              >
                 <MoreHorizontal className="h-4 w-4" />
-              </Button>
+              </IconButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               {canEdit && (
@@ -155,7 +160,11 @@ export const createColumns = (refetch: () => void): ColumnDef<Roles>[] => [
           )}
 
           {canEdit && (
-            <Modal isOpen={isEditOpen} setIsOpen={setIsEditOpen} closeOnBackdropClick={false}>
+            <Modal
+              isOpen={isEditOpen}
+              setIsOpen={setIsEditOpen}
+              closeOnBackdropClick={false}
+            >
               <EditRoleModal onSubmit={refetch} data={role} />
             </Modal>
           )}

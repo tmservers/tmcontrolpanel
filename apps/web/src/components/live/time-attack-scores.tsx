@@ -2,6 +2,7 @@ import { cn, formatTime } from "@/lib/utils";
 import { IconHash } from "@tabler/icons-react";
 import { LiveInfo } from "@tmcontrolpanel/shared";
 import { Badge } from "../ui/badge";
+import { Hint } from "../ui/hint";
 import {
   Table,
   TableBody,
@@ -23,7 +24,9 @@ export default function TimeAttackScores({ liveInfo }: TimeAttackScoresProps) {
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead className="w-[50px] pl-4">
-                <IconHash size={14} />
+                <Hint label="Rank" wrap>
+                  <IconHash size={14} />
+                </Hint>
               </TableHead>
               <TableHead className="font-bold">Name</TableHead>
               <TableHead className="font-bold">Best Time</TableHead>

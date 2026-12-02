@@ -1,4 +1,4 @@
-import { IconInfoCircle, IconX } from "@tabler/icons-react";
+import { IconX } from "@tabler/icons-react";
 import clsx from "clsx";
 import { Path, useFormContext } from "react-hook-form";
 import { Button } from "../ui/button";
@@ -10,8 +10,8 @@ import {
   FormLabel,
   FormMessage,
 } from "../ui/form";
+import { InfoHint } from "../ui/hint";
 import type { SearchHandler } from "../ui/search-input";
-import { Tooltip, TooltipContent, TooltipTrigger } from "../ui/tooltip";
 import RenderInput from "./render-input";
 
 interface FormElementProps<TControl> {
@@ -107,20 +107,11 @@ export default function FormElement<TControl>({
                 <FormLabel className="flex items-center" data-error={!!error}>
                   {label}{" "}
                   {tooltip && (
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <button
-                          type="button"
-                          aria-label={`About ${label}`}
-                          className="mx-1 text-muted-foreground hover:text-foreground"
-                        >
-                          <IconInfoCircle size={14} />
-                        </button>
-                      </TooltipTrigger>
-                      <TooltipContent className="max-w-64">
-                        {tooltip}
-                      </TooltipContent>
-                    </Tooltip>
+                    <InfoHint
+                      text={tooltip}
+                      label={`About ${label}`}
+                      className="mx-1"
+                    />
                   )}
                   {isRequired && (
                     <span

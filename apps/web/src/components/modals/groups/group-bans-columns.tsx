@@ -5,6 +5,7 @@ import ConfirmModal from "@/components/modals/confirm-modal";
 import { DataTableColumnHeader } from "@/components/table/data-table-column-header";
 import { TmText } from "@/components/tm-text";
 import { Button } from "@/components/ui/button";
+import { Hint } from "@/components/ui/hint";
 import { getErrorMessage } from "@/lib/utils";
 import type { GroupBan } from "@/services/database/group-bans";
 import { ServerError } from "@/types/responses";
@@ -90,7 +91,9 @@ export const createColumns = (
     enableSorting: false,
     header: "Reason",
     cell: ({ row }) => (
-      <span title={row.original.reason}>{row.original.reason || "—"}</span>
+      <Hint label={row.original.reason}>
+        <span>{row.original.reason || "—"}</span>
+      </Hint>
     ),
   },
   {
@@ -103,9 +106,9 @@ export const createColumns = (
       if (!date) return <span>Never</span>;
       if (date.getTime() <= Date.now()) {
         return (
-          <span className="text-muted-foreground" title={formatDate(date)}>
-            Expired
-          </span>
+          <Hint label={formatDate(date)}>
+            <span className="text-muted-foreground">Expired</span>
+          </Hint>
         );
       }
       return <span>{formatDate(date)}</span>;

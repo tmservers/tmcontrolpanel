@@ -111,6 +111,7 @@ export default function SettingsForm({ serverId }: { serverId: string }) {
 
           <FormElement
             name={"defaultOptions.NextCallVoteTimeOut"}
+            tooltip="Time players have to vote on a call vote before it expires."
             label="Call Vote Timeout"
             description="The timeout for call vote in seconds."
             placeholder="Call vote timeout..."
@@ -121,6 +122,7 @@ export default function SettingsForm({ serverId }: { serverId: string }) {
 
           <FormElement
             name={"defaultOptions.CallVoteRatio"}
+            tooltip="Share of players that must vote yes for a call vote to pass."
             label="Call Vote Ratio"
             description="The ratio for call vote in %."
             placeholder="Call vote ratio..."
@@ -130,6 +132,7 @@ export default function SettingsForm({ serverId }: { serverId: string }) {
           />
           <FormElement
             name={"defaultOptions.HideServer"}
+            tooltip="Hidden servers are left out of the public server list; players can still join through a direct link or invite."
             label="Server Visibility"
             description="The visibility of the server."
             options={[
@@ -162,6 +165,7 @@ export default function SettingsForm({ serverId }: { serverId: string }) {
 
           <FormElement
             name={"defaultOptions.KeepPlayerSlots"}
+            tooltip="When on, slots taken by spectators stay reserved so players can still join up to the player limit."
             label="Keep Player Slots"
             description="Keep player slots for spectators."
             type="checkbox"
@@ -178,6 +182,7 @@ export default function SettingsForm({ serverId }: { serverId: string }) {
 
           <FormElement
             name={"defaultOptions.AutoSaveReplays"}
+            tooltip="Saves replays of finished runs on the server automatically."
             label="Auto Save Replays"
             description="Auto save replays."
             type="checkbox"
@@ -201,6 +206,7 @@ export default function SettingsForm({ serverId }: { serverId: string }) {
 
           <FormElement
             name={"downloadRate"}
+            tooltip="Download bandwidth limit of the server (kbps)."
             label="Download Rate"
             description="The download rate of the server."
             placeholder="Download rate..."
@@ -211,6 +217,7 @@ export default function SettingsForm({ serverId }: { serverId: string }) {
 
           <FormElement
             name={"uploadRate"}
+            tooltip="Upload bandwidth limit of the server (kbps)."
             label="Upload Rate"
             description="The upload rate of the server."
             placeholder="Upload rate..."
@@ -221,6 +228,7 @@ export default function SettingsForm({ serverId }: { serverId: string }) {
 
           <FormElement
             name={"profileSkins"}
+            tooltip="Lets players use the skins from their Nadeo profile on this server."
             label="Profile Skins"
             description="Enable profile skins."
             type="checkbox"

@@ -3,13 +3,13 @@
 import { removeMap } from "@/actions/gbx/map";
 import { DndListColumn } from "@/components/dnd/dnd-list";
 import ConfirmModal from "@/components/modals/confirm-modal";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/hint";
 import { parseTmTags } from "@/lib/tmtags";
 import { getErrorMessage } from "@/lib/utils";
 import { ServerError } from "@/types/responses";
@@ -53,10 +53,9 @@ const MapActionsCell = memo(function MapActionsCell({
     <div className="flex justify-end">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" className="h-8 w-8 p-0">
-            <span className="sr-only">Open menu</span>
+          <IconButton label="Actions" variant="ghost" className="h-8 w-8 p-0">
             <MoreHorizontal className="h-4 w-4" />
-          </Button>
+          </IconButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem

@@ -3,6 +3,7 @@
 import FormElement from "@/components/form/form-element";
 import { Button } from "@/components/ui/button";
 import { FormLabel, FormMessage } from "@/components/ui/form";
+import { IconButton, InfoHint } from "@/components/ui/hint";
 import { HetznerLocation } from "@/types/api/hetzner/locations";
 import { HetznerNetwork } from "@/types/api/hetzner/networks";
 import { HetznerServer } from "@/types/api/hetzner/servers";
@@ -143,6 +144,7 @@ export default function NetworkForm({
 
           <FormElement
             name="network.ipRange"
+            tooltip="Private range in CIDR notation. Subnets must fall inside it."
             label="IP Range"
             placeholder="Enter IP range (e.g., 10.0.0.0/16)"
             isRequired
@@ -157,6 +159,10 @@ export default function NetworkForm({
               >
                 (Required)
               </span>
+              <InfoHint
+                text="Each subnet has a type, an IP range inside the network range, and a network zone. Cloud subnets are for Hetzner Cloud servers (Server is the older name for the same type). Servers must be in a location within the zone."
+                label="About subnets"
+              />
             </FormLabel>
             {subnets.map((field, index) => (
               <div key={field.id} className="flex flex-col sm:flex-row gap-2">
@@ -192,15 +198,15 @@ export default function NetworkForm({
                     isRequired
                   />
 
-                  <Button
+                  <IconButton
+                    label="Remove Subnet"
                     type="button"
                     variant="destructive"
                     size={"icon"}
                     onClick={() => remove(index)}
                   >
                     <IconTrash />
-                    <span className="sr-only">Remove Subnet</span>
-                  </Button>
+                  </IconButton>
                 </div>
               </div>
             ))}

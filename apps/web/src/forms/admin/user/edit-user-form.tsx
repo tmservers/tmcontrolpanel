@@ -4,6 +4,7 @@ import FormElement from "@/components/form/form-element";
 import FormSkeleton from "@/components/skeletons/form";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
+import { Hint } from "@/components/ui/hint";
 import { useQueryErrorToast } from "@/hooks/use-query-error-toast";
 import { getRolesMinimal } from "@/lib/api-client/database";
 import { queryKeys, unwrap } from "@/lib/api-client/query";
@@ -129,15 +130,26 @@ export default function EditUserForm({
             }))}
           />
 
-          <Button
-            type="button"
-            variant="outline"
-            disabled={isAdmin || !selectedRole}
-            onClick={applyRolePreset}
+          <Hint
+            label={
+              isAdmin
+                ? "Admins always have all permissions"
+                : !selectedRole
+                  ? "Select a role first"
+                  : undefined
+            }
+            wrap
           >
-            <IconClipboardPlus />
-            Apply
-          </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isAdmin || !selectedRole}
+              onClick={applyRolePreset}
+            >
+              <IconClipboardPlus />
+              Apply
+            </Button>
+          </Hint>
         </div>
 
         <Button

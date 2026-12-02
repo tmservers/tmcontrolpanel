@@ -73,7 +73,12 @@ export default function WebhookActions({
     <div className="flex justify-end">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <IconButton label="Actions" variant="ghost" className="h-8 w-8 p-0">
+          <IconButton
+            label="Actions"
+            delay={600}
+            variant="ghost"
+            className="h-8 w-8 p-0"
+          >
             <MoreHorizontal className="h-4 w-4" />
           </IconButton>
         </DropdownMenuTrigger>

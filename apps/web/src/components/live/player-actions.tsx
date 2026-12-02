@@ -26,7 +26,11 @@ export default function PlayerActions({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <IconButton label="Player actions" className="h-8 w-8 p-0">
+          <IconButton
+            label="Player actions"
+            delay={600}
+            className="h-8 w-8 p-0"
+          >
             <MoreHorizontal className="h-4 w-4" />
           </IconButton>
         </DropdownMenuTrigger>

@@ -39,7 +39,7 @@ function RuleActions({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <IconButton label="Rule actions">
+          <IconButton label="Rule actions" delay={600}>
             <MoreHorizontal />
           </IconButton>
         </DropdownMenuTrigger>

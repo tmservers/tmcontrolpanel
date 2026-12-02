@@ -31,7 +31,7 @@ function RequestActions({ row }: { row: CodriverRequestRow }) {
     <div className="flex justify-end">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <IconButton label="Request actions">
+          <IconButton label="Request actions" delay={600}>
             <MoreHorizontal />
           </IconButton>
         </DropdownMenuTrigger>

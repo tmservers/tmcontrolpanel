@@ -56,6 +56,7 @@ function ServerActions({ server: s }: { server: Row }) {
         <DropdownMenuTrigger asChild>
           <IconButton
             label="Server actions"
+            delay={600}
             className="h-8 w-8 p-0"
             disabled={!canManage || pending}
             disabledReason={

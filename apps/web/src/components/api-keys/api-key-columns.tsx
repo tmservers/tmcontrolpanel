@@ -151,6 +151,7 @@ export const createApiKeyColumns = (
             <DropdownMenuTrigger asChild>
               <IconButton
                 label="Actions"
+                delay={600}
                 variant="ghost"
                 className="h-8 w-8 p-0"
               >

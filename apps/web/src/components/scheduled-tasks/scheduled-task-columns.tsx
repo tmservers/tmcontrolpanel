@@ -146,6 +146,7 @@ function RowActions({
         <DropdownMenuTrigger asChild>
           <IconButton
             label="Task actions"
+            delay={600}
             className="h-8 w-8 p-0"
             disabled={isPending}
             disabledReason="Saving changes"

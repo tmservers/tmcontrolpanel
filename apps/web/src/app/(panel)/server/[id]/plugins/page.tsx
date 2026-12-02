@@ -32,18 +32,23 @@ export default async function ServerPluginsPage({
     redirect(routes.dashboard);
   }
 
-  const { data } = await getServerChatConfig(id);
-  const { data: theme } = await getServerTheme(id);
-
-  const { data: serverPlugin } = await getServerPlugin(id);
-  const { data: scripts } = await getPluginScripts(id);
-
-  const [{ data: installed }, { data: available }, { data: context }] =
-    await Promise.all([
-      getInstalledPlugins(id),
-      getAvailablePlugins(id),
-      getServerPluginsContext(id),
-    ]);
+  const [
+    { data },
+    { data: theme },
+    { data: serverPlugin },
+    { data: scripts },
+    { data: installed },
+    { data: available },
+    { data: context },
+  ] = await Promise.all([
+    getServerChatConfig(id),
+    getServerTheme(id),
+    getServerPlugin(id),
+    getPluginScripts(id),
+    getInstalledPlugins(id),
+    getAvailablePlugins(id),
+    getServerPluginsContext(id),
+  ]);
 
   return (
     <div className="flex flex-col gap-6 h-full">

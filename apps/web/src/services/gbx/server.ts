@@ -27,7 +27,13 @@ export async function getServerSettingsAs(
   serverId: string,
 ): Promise<ServerSettingsSchemaType> {
   requirePermission(actor, serverPermissions.admin, serverId);
+  return readServerSettings(serverId);
+}
 
+// The same read without a permission check, for snapshots taken on behalf of the system
+export async function readServerSettings(
+  serverId: string,
+): Promise<ServerSettingsSchemaType> {
   const meta = {
     type: "gbx",
     module: "server",

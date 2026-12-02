@@ -7,6 +7,7 @@ import { ServerError } from "@/types/responses";
 import { serverPermissions } from "@tmcontrolpanel/shared";
 import "server-only";
 import { logAudit } from "../../database/server-only/audit-logs";
+import { autoSnapshot } from "../../database/server-only/snapshots";
 
 // Game operations for an actor; the Server Actions and Codriver both call these
 
@@ -114,6 +115,15 @@ export async function matchSettingsFileAs(
 
   const file = validateListFilename(filename);
   const client = getGbxClient(serverId);
+  if (operation !== "save") {
+    await autoSnapshot(
+      serverId,
+      actor.userId,
+      operation === "load"
+        ? "server.game.matchsettings.load"
+        : `server.game.playlist.${operation}`,
+    );
+  }
   switch (operation) {
     case "load":
       await gbxService.loadMatchSettings(serverId, file);

@@ -11,6 +11,7 @@ import type * as Roles from "@/services/database/roles";
 import type * as ScheduledTasks from "@/services/database/scheduled-tasks";
 import type * as ServerPlugins from "@/services/database/server-plugins";
 import type * as Servers from "@/services/database/servers";
+import type * as Snapshots from "@/services/database/snapshots";
 import type * as Users from "@/services/database/users";
 import type * as Watchdog from "@/services/database/watchdog";
 import type * as Webhooks from "@/services/database/webhooks";
@@ -131,6 +132,26 @@ export const getServerWatchdog = (
   signal?: AbortSignal,
 ): ReturnType<typeof Watchdog.getServerWatchdog> =>
   apiGet(`${server(serverId)}/watchdog`, undefined, { signal });
+
+export const getServerSnapshots = (
+  serverId: string,
+  signal?: AbortSignal,
+): ReturnType<typeof Snapshots.getServerSnapshots> =>
+  apiGet(`${server(serverId)}/snapshots`, undefined, { ...dates, signal });
+
+export const getServerSnapshotDiff = (
+  serverId: string,
+  from: string,
+  to: string,
+  signal?: AbortSignal,
+): ReturnType<typeof Snapshots.getServerSnapshotDiff> =>
+  apiGet(`${server(serverId)}/snapshots/diff`, { from, to }, { signal });
+
+export const getSnapshotCloneTargets = (
+  serverId: string,
+  signal?: AbortSignal,
+): ReturnType<typeof Snapshots.getSnapshotCloneTargets> =>
+  apiGet(`${server(serverId)}/snapshots/clone-targets`, undefined, { signal });
 
 export const getGroupWebhooks = (
   groupId: string,

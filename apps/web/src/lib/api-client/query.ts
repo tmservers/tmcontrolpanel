@@ -43,6 +43,12 @@ export const queryKeys = {
   groupWebhooks: (groupId: string) => ["groups", groupId, "webhooks"] as const,
   serverWatchdog: (serverId: string) =>
     ["servers", serverId, "watchdog"] as const,
+  serverSnapshots: (serverId: string) =>
+    ["servers", serverId, "snapshots"] as const,
+  serverSnapshotDiff: (serverId: string, from: string, to: string) =>
+    ["servers", serverId, "snapshots", "diff", from, to] as const,
+  snapshotCloneTargets: (serverId: string) =>
+    ["servers", serverId, "snapshots", "clone-targets"] as const,
   scriptName: (serverId: string) =>
     ["servers", serverId, "script-name"] as const,
   modeScript: (serverId: string) =>

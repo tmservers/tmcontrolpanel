@@ -8,12 +8,14 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { IconInfoCircle } from "@tabler/icons-react";
+import { Slot } from "radix-ui";
 import * as React from "react";
 
 type Side = React.ComponentProps<typeof TooltipContent>["side"];
 
 // Shows a short tooltip on hover and keyboard focus. Renders the child unchanged when label is empty.
 // Set `wrap` for disabled controls or non-focusable content: disabled elements get no pointer events.
+// Other props (from an asChild parent such as DialogTrigger) are forwarded to the child.
 function Hint({
   label,
   side,
@@ -21,6 +23,7 @@ function Hint({
   wrap,
   className,
   children,
+  ...rest
 }: {
   label: React.ReactNode;
   side?: Side;
@@ -29,18 +32,27 @@ function Hint({
   wrap?: boolean;
   className?: string;
   children: React.ReactNode;
-}) {
-  if (label === null || label === undefined || label === "") return children;
+} & Omit<React.HTMLAttributes<HTMLElement>, "children"> & {
+    ref?: React.Ref<HTMLElement>;
+  }) {
+  const forwarded =
+    Object.keys(rest).length > 0 ? (
+      <Slot.Root {...rest}>{children}</Slot.Root>
+    ) : (
+      children
+    );
+
+  if (label === null || label === undefined || label === "") return forwarded;
 
   return (
     <Tooltip delayDuration={delay}>
       <TooltipTrigger asChild>
         {wrap ? (
           <span tabIndex={0} className={cn("inline-flex", className)}>
-            {children}
+            {forwarded}
           </span>
         ) : (
-          children
+          forwarded
         )}
       </TooltipTrigger>
       <TooltipContent side={side} className="max-w-64">

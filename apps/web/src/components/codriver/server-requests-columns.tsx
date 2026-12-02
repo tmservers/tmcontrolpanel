@@ -72,7 +72,7 @@ export const createServerRequestColumns = (
     header: "Request",
     size: 240,
     cell: ({ row }) => (
-      <Hint label={row.original.text}>
+      <Hint label={row.original.text} delay={600}>
         <span className="block truncate max-w-64">{row.original.text}</span>
       </Hint>
     ),

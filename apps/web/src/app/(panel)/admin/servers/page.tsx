@@ -15,14 +15,14 @@ export default async function AdminServersPage() {
     redirect(routes.dashboard);
   }
 
-  const canCreate = await hasPermission(routePermissions.admin.servers.create);
-  const canQuickSetup = await hasPermission(
-    routePermissions.admin.hetzner.create,
-  );
-  const canViewClients = (await auth())?.user.admin === true;
-
-  const { data: recentlyCreatedServers } =
-    await getRecentlyCreatedHetznerServers();
+  const [canCreate, canQuickSetup, session, { data: recentlyCreatedServers }] =
+    await Promise.all([
+      hasPermission(routePermissions.admin.servers.create),
+      hasPermission(routePermissions.admin.hetzner.create),
+      auth(),
+      getRecentlyCreatedHetznerServers(),
+    ]);
+  const canViewClients = session?.user.admin === true;
 
   return (
     <div className="flex flex-col gap-6">

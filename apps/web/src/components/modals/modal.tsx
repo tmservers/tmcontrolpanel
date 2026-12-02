@@ -24,8 +24,12 @@ export function ModalContent(props: ComponentProps<typeof DialogContent>) {
     <DialogContent
       aria-describedby={undefined}
       {...props}
-      // Tall modals scroll inside the viewport.
-      className={cn("max-h-[90vh] overflow-y-auto", props.className)}
+      // Tall modals scroll inside the viewport; the single column stops wide children
+      // (tables) from widening the modal so they scroll on their own instead.
+      className={cn(
+        "max-h-[90vh] grid-cols-[minmax(0,1fr)] overflow-y-auto",
+        props.className,
+      )}
       onClick={(event) => {
         props.onClick?.(event);
         event.stopPropagation();

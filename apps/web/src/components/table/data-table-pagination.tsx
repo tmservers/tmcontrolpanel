@@ -59,6 +59,7 @@ export function DataTablePagination<TData>({
         <div className="flex items-center space-x-2">
           <IconButton
             label="First page"
+            delay={600}
             variant="outline"
             size="icon"
             className="hidden sm:flex"
@@ -70,6 +71,7 @@ export function DataTablePagination<TData>({
           </IconButton>
           <IconButton
             label="Previous page"
+            delay={600}
             variant="outline"
             size="icon"
             onClick={() => table.previousPage()}
@@ -79,6 +81,7 @@ export function DataTablePagination<TData>({
           </IconButton>
           <IconButton
             label="Next page"
+            delay={600}
             variant="outline"
             size="icon"
             onClick={() => table.nextPage()}
@@ -88,6 +91,7 @@ export function DataTablePagination<TData>({
           </IconButton>
           <IconButton
             label="Last page"
+            delay={600}
             variant="outline"
             size="icon"
             className="hidden sm:flex"

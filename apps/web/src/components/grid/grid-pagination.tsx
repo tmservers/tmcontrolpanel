@@ -27,6 +27,7 @@ export default function GridPagination({
         <div className="flex items-center space-x-2">
           <IconButton
             label="First page"
+            delay={600}
             variant="outline"
             className="hidden h-8 w-8 p-0 sm:flex"
             wrapperClassName="hidden sm:inline-flex"
@@ -37,6 +38,7 @@ export default function GridPagination({
           </IconButton>
           <IconButton
             label="Previous page"
+            delay={600}
             variant="outline"
             className="h-8 w-8 p-0"
             onClick={() =>
@@ -51,6 +53,7 @@ export default function GridPagination({
           </IconButton>
           <IconButton
             label="Next page"
+            delay={600}
             variant="outline"
             className="h-8 w-8 p-0"
             onClick={() =>
@@ -65,6 +68,7 @@ export default function GridPagination({
           </IconButton>
           <IconButton
             label="Last page"
+            delay={600}
             variant="outline"
             className="hidden h-8 w-8 p-0 sm:flex"
             wrapperClassName="hidden sm:inline-flex"

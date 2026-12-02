@@ -104,7 +104,10 @@ export default function FormElement<TControl>({
           {(label || description) && (
             <div>
               {label && (
-                <FormLabel className="flex items-center" data-error={!!error}>
+                <FormLabel
+                  className="flex min-h-4 items-center"
+                  data-error={!!error}
+                >
                   {label}{" "}
                   {tooltip && (
                     <InfoHint

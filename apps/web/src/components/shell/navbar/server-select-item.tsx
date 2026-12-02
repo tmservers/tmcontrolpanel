@@ -82,6 +82,7 @@ export function ServerSelectItem({
           <div className="ml-auto hidden items-end group-hover/item:flex">
             <IconButton
               label="Move server up"
+              delay={600}
               size="icon-xs"
               onClick={(e) => {
                 e.stopPropagation();
@@ -92,6 +93,7 @@ export function ServerSelectItem({
             </IconButton>
             <IconButton
               label="Move server down"
+              delay={600}
               size="icon-xs"
               onClick={(e) => {
                 e.stopPropagation();

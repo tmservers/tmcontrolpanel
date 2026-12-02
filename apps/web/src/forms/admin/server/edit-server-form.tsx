@@ -139,7 +139,7 @@ export default function EditServerForm({
           <FormLabel className="text-sm">Users</FormLabel>
           {userFields.map((field, index) => (
             <div key={field.id} className="flex gap-2">
-              <div className="flex-1">
+              <div className="min-w-0 flex-1">
                 <FormElement
                   name={`userServers.${index}.userId`}
                   className="w-full"

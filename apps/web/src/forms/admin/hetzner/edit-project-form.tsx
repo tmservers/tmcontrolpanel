@@ -89,7 +89,7 @@ export default function EditProjectForm({
           <FormLabel className="text-sm">API Tokens</FormLabel>
           {form.watch("apiTokens")?.map((_, index) => (
             <div key={index} className="flex gap-2">
-              <div className="flex-1">
+              <div className="min-w-0 flex-1">
                 <FormElement
                   name={`apiTokens.${index}`}
                   className="w-full"
@@ -132,7 +132,7 @@ export default function EditProjectForm({
           <FormLabel className="text-sm">Users</FormLabel>
           {form.watch("hetznerProjectUsers")?.map((_, index) => (
             <div key={index} className="flex gap-2">
-              <div className="flex-1">
+              <div className="min-w-0 flex-1">
                 <FormElement
                   name={`hetznerProjectUsers.${index}.userId`}
                   className="w-full"

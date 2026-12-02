@@ -87,7 +87,7 @@ function ManiaControlSettingsForm() {
       <FormLabel className="text-sm">Admins</FormLabel>
       {form.watch("serverController.admins")?.map((_, index) => (
         <div key={index} className="flex items-end gap-2">
-          <div className="flex-1">
+          <div className="min-w-0 flex-1">
             <FormElement
               name={`serverController.admins.${index}`}
               className="w-full"
@@ -155,7 +155,7 @@ function MiniControlSettingsForm() {
         <FormLabel className="text-sm">Admins</FormLabel>
         {form.watch("serverController.admins")?.map((_, index) => (
           <div key={index} className="flex items-end gap-2">
-            <div className="flex-1">
+            <div className="min-w-0 flex-1">
               <FormElement
                 name={`serverController.admins.${index}`}
                 className="w-full"
@@ -199,7 +199,7 @@ function MiniControlSettingsForm() {
         <FormLabel className="text-sm">Excluded Plugins</FormLabel>
         {form.watch("serverController.excludedPlugins")?.map((_, index) => (
           <div key={index} className="flex items-end gap-2">
-            <div className="flex-1">
+            <div className="min-w-0 flex-1">
               <FormElement
                 name={`serverController.excludedPlugins.${index}`}
                 className="w-full"
@@ -288,7 +288,7 @@ function PyPlanetSettingsForm() {
       <FormLabel className="text-sm">Admins</FormLabel>
       {form.watch("serverController.admins")?.map((_, index) => (
         <div key={index} className="flex items-end gap-2">
-          <div className="flex-1">
+          <div className="min-w-0 flex-1">
             <FormElement
               name={`serverController.admins.${index}`}
               className="w-full"

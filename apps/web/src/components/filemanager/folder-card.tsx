@@ -1,5 +1,6 @@
 "use client";
 import { Card } from "@/components/ui/card";
+import { Hint } from "@/components/ui/hint";
 import { cn, formatTimeToAgo, generatePath } from "@/lib/utils";
 import { routes } from "@/routes";
 import { FileEntry } from "@/types/filemanager";
@@ -37,7 +38,9 @@ export default function FolderCard({
     >
       <IconFolder size={48} className="min-w-12" />
       <div className="flex flex-col min-w-0">
-        <h1 className="text-md font-bold truncate">{fileEntry.name}</h1>
+        <Hint label={fileEntry.name}>
+          <h1 className="text-md font-bold truncate">{fileEntry.name}</h1>
+        </Hint>
         <p className="text-sm text-muted-foreground" suppressHydrationWarning>
           {fileEntry.lastModified
             ? formatTimeToAgo(fileEntry.lastModified)

@@ -18,24 +18,26 @@ export default function MapRecordsModal({
   const columns = createColumns();
 
   return (
-    <ModalContent className="max-w-[min(64rem,calc(100vw-2rem))]">
+    <ModalContent className="sm:max-w-[min(64rem,calc(100vw-2rem))]">
       <DialogHeader className="pr-6">
         <DialogTitle>Map Records</DialogTitle>
       </DialogHeader>
 
       <div className="flex flex-col-reverse sm:flex-row gap-4 flex-1 min-h-0 max-w-full">
-        <DataTable
-          columns={columns}
-          data={data.records.sort((a, b) =>
-            a.time === b.time
-              ? a.createdAt.getTime() - b.createdAt.getTime()
-              : a.time - b.time,
-          )} // stable sort by time, then by date
-          pagination
-          className="overflow-y-auto flex-none"
-        />
+        <div className="min-w-0 flex-1">
+          <DataTable
+            columns={columns}
+            data={[...data.records].sort((a, b) =>
+              a.time === b.time
+                ? a.createdAt.getTime() - b.createdAt.getTime()
+                : a.time - b.time,
+            )} // stable sort by time, then by date
+            pagination
+            className="overflow-y-auto"
+          />
+        </div>
 
-        <Card className="flex h-min flex-col min-w-72">
+        <Card className="flex h-min w-full shrink-0 flex-col sm:w-80">
           <div className="relative">
             {data.thumbnailUrl ? (
               <Image

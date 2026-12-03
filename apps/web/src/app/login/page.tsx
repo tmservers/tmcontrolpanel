@@ -10,12 +10,13 @@ import { redirect } from "next/navigation";
 export const metadata: Metadata = {
   title: { absolute: SITE_TITLE },
   description: SITE_DESCRIPTION,
-  // One canonical URL for the ?callbackUrl, ?error and ?signingIn variants
-  alternates: { canonical: "/login" },
+  // The landing page is served at / for signed-out visitors, so /login and its
+  // ?callbackUrl, ?error and ?signingIn variants all point there
+  alternates: { canonical: "/" },
   openGraph: {
     title: SITE_TITLE,
     description: SITE_DESCRIPTION,
-    url: "/login",
+    url: "/",
     siteName: SITE_NAME,
     locale: "en_US",
     type: "website",
@@ -23,9 +24,9 @@ export const metadata: Metadata = {
     images: [
       {
         url: "/opengraph-image.png",
-        width: 1000,
-        height: 1000,
-        alt: `${SITE_NAME} logo`,
+        width: 1200,
+        height: 630,
+        alt: `${SITE_NAME}: Trackmania server management`,
       },
     ],
   },

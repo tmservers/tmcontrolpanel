@@ -13,6 +13,7 @@ import { PackageLoader } from "../../src/core/plugins/sandbox/package-loader";
 import type { SandboxAssets } from "../../src/core/plugins/sandbox/sandboxed-plugin";
 import type { PluginDefinition } from "../../src/core/plugins/sdk";
 import type {
+  ChatLogRepository,
   ErrorReporter,
   EventArchive,
   ServerPluginRecord,
@@ -25,6 +26,7 @@ import { FakeClock, flush } from "./clock";
 import { FakeGbxSession } from "./fake-gbx";
 import { silentLogger } from "./logger";
 import {
+  FakeFiles,
   FakeHttpClient,
   FakeNadeo,
   InMemoryJukeboxStore,
@@ -113,6 +115,7 @@ export function serverRecord(
     password: "secret",
     enableHelpCommand: true,
     recordEvents: false,
+    chatLog: { enabled: false, retentionDays: 30 },
     theme: DEFAULT_THEME,
     chat: {
       manualRouting: false,
@@ -184,6 +187,7 @@ export interface HarnessOptions {
   errors?: ErrorReporter;
   controller?: string;
   archive?: EventArchive;
+  chatLog?: ChatLogRepository;
 }
 
 export type Harness = Awaited<ReturnType<typeof createHarness>>;
@@ -200,6 +204,7 @@ export async function createHarness(options: HarnessOptions = {}) {
   const notifications = new InMemoryNotificationRepository();
   const jukebox = new InMemoryJukeboxStore();
   const nadeo = new FakeNadeo();
+  const files = new FakeFiles();
   const sessions: FakeGbxSession[] = [];
   const pluginPackages = new InMemoryPluginPackages();
   const pluginStorage = new InMemoryPluginStorage();
@@ -281,11 +286,13 @@ export async function createHarness(options: HarnessOptions = {}) {
     jukebox,
     mapMetadata: nadeo,
     nadeo,
+    files,
     errors: options.errors,
     systemCommands: options.systemCommands,
     controller: options.controller,
     codriver: options.codriver,
     archive: options.archive,
+    chatLog: options.chatLog,
   });
 
   if (options.connect !== false) {
@@ -310,6 +317,7 @@ export async function createHarness(options: HarnessOptions = {}) {
     notifications,
     jukebox,
     nadeo,
+    files,
     pluginPackages,
     pluginStorage,
     http,

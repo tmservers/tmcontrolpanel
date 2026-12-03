@@ -23,6 +23,7 @@ export async function updateUser(
     | "path"
     | "ubiUid"
     | "authenticated"
+    | "guideCompletedAt"
     | "createdAt"
     | "updatedAt"
     | "deletedAt"

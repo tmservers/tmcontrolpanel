@@ -1,14 +1,15 @@
 import MapCarousel from "@/components/maps/map-carousel";
 import ServerUnavailable from "@/components/servers/server-unavailable";
+import { PageHeader } from "@/components/shell/page-header";
+import FormElementSkeleton from "@/components/skeletons/form-element";
 import { Card } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import MatchSettingsForm from "@/forms/server/game/match-settings-form";
-import ModeScriptSettingsForm from "@/forms/server/game/mode-script-settings-form";
+import ModeScriptSettingsCard from "@/forms/server/game/mode-script-settings-card";
 import PlaylistForm from "@/forms/server/game/playlist-form";
 import ScriptNameForm from "@/forms/server/game/script-name-form";
 import ShowOpponentsForm from "@/forms/server/game/show-opponents-form";
 import { hasPermission } from "@/lib/auth";
-import { parseTmTags } from "@/lib/tmtags";
 import { routePermissions } from "@/routes";
 import { getMapList } from "@/services/database/maps";
 import { getMatchSettings, getScripts } from "@/services/filemanager";
@@ -20,6 +21,29 @@ import {
 } from "@/services/gbx/game";
 import { getCurrentMapIndex } from "@/services/gbx/map";
 import { ModeScriptInfo } from "@/types/gbx";
+import { Suspense } from "react";
+
+const emptyModeScriptInfo: ModeScriptInfo = {
+  Name: "",
+  CompatibleMapTypes: "",
+  Description: "",
+  Version: "",
+  ParamDescs: [],
+  CommandDescs: [],
+};
+
+function loadGameSettings(id: string) {
+  return Promise.all([
+    getShowOpponents(id),
+    getScriptName(id),
+    getScripts(id),
+    getMatchSettings(id),
+  ]);
+}
+
+function loadScriptSettings(id: string) {
+  return Promise.all([getModeScriptInfo(id), getModeScriptSettings(id)]);
+}
 
 export default async function ServerGamePage({
   params,
@@ -28,66 +52,29 @@ export default async function ServerGamePage({
 }) {
   const { id } = await params;
 
-  const canGameSettings = await hasPermission(
-    routePermissions.servers.game.gameSettings,
-    id,
-  );
-  const canScriptSettings = await hasPermission(
-    routePermissions.servers.game.scriptSettings,
-    id,
-  );
+  const [canGameSettings, canScriptSettings] = await Promise.all([
+    hasPermission(routePermissions.servers.game.gameSettings, id),
+    hasPermission(routePermissions.servers.game.scriptSettings, id),
+  ]);
 
-  const { data: mapList } = await getMapList(id);
-  const { data: currentIndex, error } = await getCurrentMapIndex(id);
+  // Start the settings requests now and stream them in, so they run alongside the map list
+  const gameSettings = canGameSettings ? loadGameSettings(id) : null;
+  const scriptSettings = canScriptSettings ? loadScriptSettings(id) : null;
+
+  const [{ data: mapList }, { data: currentIndex, error }] = await Promise.all([
+    getMapList(id),
+    getCurrentMapIndex(id),
+  ]);
   if (error) {
     return <ServerUnavailable error={error} />;
   }
 
-  let showOpponents = 0;
-  let scriptName = "";
-  let scripts: string[] = [];
-  let matchSettings: string[] = [];
-
-  if (canGameSettings) {
-    const [showOpponentsRes, scriptNameRes, scriptsRes, matchSettingsRes] =
-      await Promise.all([
-        getShowOpponents(id),
-        getScriptName(id),
-        getScripts(id),
-        getMatchSettings(id),
-      ]);
-
-    showOpponents = showOpponentsRes.data?.NextValue || 0;
-    scriptName = scriptNameRes.data?.NextValue || "";
-    scripts = scriptsRes.data || [];
-    matchSettings = matchSettingsRes.data || [];
-  }
-
-  let modeScriptInfo: ModeScriptInfo = {
-    Name: "",
-    CompatibleMapTypes: "",
-    Description: "",
-    Version: "",
-    ParamDescs: [],
-    CommandDescs: [],
-  };
-
-  let modeScriptSettings: {
-    [key: string]: string | number | boolean;
-  } = {};
-
-  if (canScriptSettings) {
-    const [modeScriptInfoRes, modeScriptSettingsRes] = await Promise.all([
-      getModeScriptInfo(id),
-      getModeScriptSettings(id),
-    ]);
-
-    modeScriptInfo = modeScriptInfoRes.data ?? modeScriptInfo;
-    modeScriptSettings = modeScriptSettingsRes.data ?? modeScriptSettings;
-  }
-
   return (
     <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Game"
+        description="The map rotation and the mode script settings of the running match."
+      />
       <Tabs defaultValue="map" className="w-full">
         <TabsList className="w-full">
           <TabsTrigger value="map">Map Rotation</TabsTrigger>
@@ -105,60 +92,106 @@ export default async function ServerGamePage({
             className="w-full"
           />
 
-          {canGameSettings && (
+          {gameSettings && (
             <Card className="p-6">
-              <div className="flex gap-6 flex-col xl:flex-row">
-                <div className="flex flex-col gap-4 flex-1">
-                  <ShowOpponentsForm
-                    serverId={id}
-                    showOpponents={showOpponents}
-                  />
-                  <ScriptNameForm
-                    serverId={id}
-                    scriptName={scriptName}
-                    scripts={scripts}
-                  />
-                </div>
-                <div className="flex flex-col gap-4 flex-1">
-                  <MatchSettingsForm
-                    serverId={id}
-                    matchSettings={matchSettings}
-                  />
-                  <PlaylistForm serverId={id} />
-                </div>
-              </div>
+              <Suspense fallback={<GameSettingsSkeleton />}>
+                <GameSettings serverId={id} data={gameSettings} />
+              </Suspense>
             </Card>
           )}
         </TabsContent>
-        {canScriptSettings && (
-          <TabsContent value="script">
-            <Card className="p-6">
-              <div className="flex flex-col gap-4">
-                <div className="flex flex-col gap-2 min-[960px]:w-1/2">
-                  <div className="flex flex-col">
-                    <h2 className="text-lg font-bold">Mode Script Settings </h2>
-                    <p className="text-base text-muted-foreground font-medium truncate">
-                      ({modeScriptInfo.Name})
-                    </p>
-                  </div>
-                  <p
-                    className="text-base"
-                    dangerouslySetInnerHTML={{
-                      __html: parseTmTags(modeScriptInfo.Description),
-                    }}
-                  />
-                </div>
-
-                <ModeScriptSettingsForm
-                  serverId={id}
-                  modeScriptSettings={modeScriptSettings}
-                  modeScriptInfo={modeScriptInfo}
-                />
-              </div>
-            </Card>
+        {scriptSettings && (
+          // Kept mounted so the live form keeps its state while another tab is open
+          <TabsContent
+            value="script"
+            forceMount
+            className="data-[state=inactive]:hidden"
+          >
+            <Suspense fallback={<ScriptSettingsSkeleton />}>
+              <ScriptSettings serverId={id} data={scriptSettings} />
+            </Suspense>
           </TabsContent>
         )}
       </Tabs>
     </div>
+  );
+}
+
+async function GameSettings({
+  serverId,
+  data,
+}: {
+  serverId: string;
+  data: ReturnType<typeof loadGameSettings>;
+}) {
+  const [showOpponentsRes, scriptNameRes, scriptsRes, matchSettingsRes] =
+    await data;
+
+  return (
+    <div className="flex gap-6 flex-col xl:flex-row">
+      <div className="flex flex-col gap-4 flex-1">
+        <ShowOpponentsForm
+          serverId={serverId}
+          showOpponents={showOpponentsRes.data?.NextValue || 0}
+        />
+        <ScriptNameForm
+          serverId={serverId}
+          scriptName={scriptNameRes.data?.NextValue || ""}
+          scripts={scriptsRes.data || []}
+        />
+      </div>
+      <div className="flex flex-col gap-4 flex-1">
+        <MatchSettingsForm
+          serverId={serverId}
+          matchSettings={matchSettingsRes.data || []}
+        />
+        <PlaylistForm serverId={serverId} />
+      </div>
+    </div>
+  );
+}
+
+async function ScriptSettings({
+  serverId,
+  data,
+}: {
+  serverId: string;
+  data: ReturnType<typeof loadScriptSettings>;
+}) {
+  const [infoRes, settingsRes] = await data;
+
+  return (
+    <ModeScriptSettingsCard
+      serverId={serverId}
+      initial={{
+        info: infoRes.data ?? emptyModeScriptInfo,
+        settings: settingsRes.data ?? {},
+      }}
+    />
+  );
+}
+
+function GameSettingsSkeleton() {
+  return (
+    <div className="flex gap-6 flex-col xl:flex-row">
+      <div className="flex flex-col gap-4 flex-1">
+        <FormElementSkeleton />
+        <FormElementSkeleton />
+      </div>
+      <div className="flex flex-col gap-4 flex-1">
+        <FormElementSkeleton />
+        <FormElementSkeleton />
+      </div>
+    </div>
+  );
+}
+
+function ScriptSettingsSkeleton() {
+  return (
+    <Card className="p-6 flex flex-col gap-4">
+      <FormElementSkeleton />
+      <FormElementSkeleton />
+      <FormElementSkeleton />
+    </Card>
   );
 }

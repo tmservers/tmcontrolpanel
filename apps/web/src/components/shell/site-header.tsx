@@ -1,11 +1,11 @@
 "use client";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Hint, IconButton } from "@/components/ui/hint";
 import { Separator } from "@/components/ui/separator";
 import { SidebarTrigger } from "@/components/ui/sidebar";
 import { generatePath } from "@/lib/utils";
@@ -103,22 +103,19 @@ export function SiteHeader() {
 
         <div className="ml-auto hidden gap-2 md:flex lg:gap-4">
           {headerLinks.map(({ label, href, icon: Icon }) => (
-            <a key={label} href={href} target="_blank" title={label}>
-              <Icon />
-            </a>
+            <Hint key={label} label={label}>
+              <a href={href} target="_blank" aria-label={label}>
+                <Icon />
+              </a>
+            </Hint>
           ))}
         </div>
 
         <DropdownMenu>
           <DropdownMenuTrigger asChild>
-            <Button
-              variant="ghost"
-              size="icon"
-              className="ml-auto md:hidden"
-              aria-label="Links"
-            >
+            <IconButton label="Links" className="ml-auto md:hidden">
               <IconDotsVertical />
-            </Button>
+            </IconButton>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
             {headerLinks.map(({ label, href, icon: Icon }) => (

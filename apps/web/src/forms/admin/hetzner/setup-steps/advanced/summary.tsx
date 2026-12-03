@@ -4,14 +4,15 @@ import { createAdvancedServerSetup } from "@/actions/hetzner/server-setup";
 import BooleanDisplay from "@/components/boolean-display";
 import FormElement from "@/components/form/form-element";
 import { Button } from "@/components/ui/button";
+import { Hint } from "@/components/ui/hint";
 import { getErrorMessage } from "@/lib/utils";
+import { ServerError } from "@/types/responses";
 import { IconArrowNarrowLeft, IconPlus } from "@tabler/icons-react";
 import { useSession } from "next-auth/react";
 import { useEffect, useMemo } from "react";
 import { UseFormReturn } from "react-hook-form";
 import { toast } from "sonner";
 import { AdvancedServerSetupSchemaType } from "./server-setup-schema";
-import { ServerError } from "@/types/responses";
 
 export default function Summary({
   form,
@@ -214,14 +215,24 @@ export default function Summary({
             <IconArrowNarrowLeft />
             Previous
           </Button>
-          <Button
-            type="submit"
+          <Hint
+            label={
+              !form.formState.isValid
+                ? "Complete all required fields in the previous steps"
+                : undefined
+            }
+            wrap
             className="flex-1 max-w-32"
-            disabled={!form.formState.isValid || form.formState.isSubmitting}
           >
-            <IconPlus />
-            Finish Setup
-          </Button>
+            <Button
+              type="submit"
+              className="flex-1 max-w-32"
+              disabled={!form.formState.isValid || form.formState.isSubmitting}
+            >
+              <IconPlus />
+              Finish Setup
+            </Button>
+          </Hint>
         </div>
       </div>
     </form>

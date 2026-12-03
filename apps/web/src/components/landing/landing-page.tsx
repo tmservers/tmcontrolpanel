@@ -2,8 +2,10 @@ import { BrandMark } from "@/components/brand-mark";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Hint } from "@/components/ui/hint";
 import { GITHUB_URL, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 import { cn } from "@/lib/utils";
+import { routes } from "@/routes";
 import type { PublicStats } from "@/services/stats";
 import {
   IconAdjustmentsHorizontal,
@@ -153,7 +155,8 @@ const jsonLd = {
   "@type": "SoftwareApplication",
   name: SITE_NAME,
   description: SITE_DESCRIPTION,
-  url: `${SITE_URL}/login`,
+  url: SITE_URL,
+  image: `${SITE_URL}/opengraph-image.png`,
   applicationCategory: "GameApplication",
   operatingSystem: "Web",
   license: "https://opensource.org/licenses/MIT",
@@ -313,12 +316,11 @@ export default function LandingPage({
               <Card className="grid grid-cols-2 gap-0 divide-border p-0 sm:grid-cols-3 lg:grid-cols-5 lg:divide-x">
                 {statLabels.map(({ key, label }) => (
                   <div key={key} className="flex flex-col gap-1 p-6">
-                    <span
-                      className="text-3xl font-bold tabular-nums text-primary"
-                      title={exact.format(stats[key])}
-                    >
-                      {compact.format(stats[key])}
-                    </span>
+                    <Hint label={exact.format(stats[key])}>
+                      <span className="text-3xl font-bold tabular-nums text-primary">
+                        {compact.format(stats[key])}
+                      </span>
+                    </Hint>
                     <span className="text-sm text-muted-foreground">
                       {label}
                     </span>
@@ -374,7 +376,7 @@ export default function LandingPage({
                 href={`${DOCS_URL}/plugin-sdk.md`}
                 target="_blank"
                 rel="noreferrer"
-                className="text-sm font-medium text-primary hover:underline"
+                className="text-sm font-medium text-primary-text hover:underline"
               >
                 Build your own with the plugin SDK
               </a>
@@ -443,6 +445,9 @@ export default function LandingPage({
             TMControlPanel · MIT licensed · Not affiliated with Ubisoft Nadeo
           </span>
           <div className="flex items-center gap-4">
+            <a href={routes.privacy} className="hover:text-foreground">
+              Privacy
+            </a>
             <a
               href={GITHUB_URL}
               target="_blank"

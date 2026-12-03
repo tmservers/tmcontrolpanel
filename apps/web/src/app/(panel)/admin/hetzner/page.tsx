@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/shell/page-header";
 import { PaginationTable } from "@/components/table/pagination-table";
 import { hasPermission } from "@/lib/auth";
 import { routePermissions, routes } from "@/routes";
@@ -15,6 +16,10 @@ export default async function AdminHetznerPage() {
 
   return (
     <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Hetzner"
+        description="Connect Hetzner Cloud projects to create and manage dedicated server hosts."
+      />
       <PaginationTable
         endpoint="/api/hetzner/projects"
         createColumns={createColumns}

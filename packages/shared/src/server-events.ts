@@ -10,11 +10,22 @@ export const serverLifecycleEventSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("server.deleted"), serverId: z.string() }),
   // server_plugins rows changed (enabled flags or config)
   z.object({ type: z.literal("server.plugins.updated"), serverId: z.string() }),
+  // scheduled_tasks rows changed (created, edited, toggled or removed)
+  z.object({ type: z.literal("server.tasks.updated"), serverId: z.string() }),
+  // group_bans of one of the server's groups changed; connected players are checked again
+  z.object({ type: z.literal("server.bans.updated"), serverId: z.string() }),
+  // server_watchdogs row changed
+  z.object({
+    type: z.literal("server.watchdog.updated"),
+    serverId: z.string(),
+  }),
 ]);
 
 export type ServerLifecycleEvent = z.infer<typeof serverLifecycleEventSchema>;
 
-export function encodeServerLifecycleEvent(event: ServerLifecycleEvent): string {
+export function encodeServerLifecycleEvent(
+  event: ServerLifecycleEvent,
+): string {
   return JSON.stringify(serverLifecycleEventSchema.parse(event));
 }
 

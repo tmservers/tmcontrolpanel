@@ -24,6 +24,7 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { Hint, IconButton } from "@/components/ui/hint";
 import {
   Select,
   SelectContent,
@@ -117,7 +118,7 @@ function ConfigDialog({
           Configure
         </Button>
       </DialogTrigger>
-      <DialogContent className="w-[calc(100vw-2rem)] max-w-lg max-h-[90vh] overflow-y-auto">
+      <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{plugin.name} settings</DialogTitle>
           <DialogDescription>
@@ -279,25 +280,23 @@ function InstalledPluginCard({
               versions={versions}
               install={switchVersion}
               trigger={
-                <Button
-                  variant="outline"
-                  collapse="sm"
-                  title="Switch to another version"
-                >
-                  <IconHistory />
-                  Versions
-                </Button>
+                <Hint label="Switch to another version" delay={600}>
+                  <Button variant="outline" collapse="sm">
+                    <IconHistory />
+                    Versions
+                  </Button>
+                </Hint>
               }
             />
           )}
-          <Button
+          <IconButton
             variant="outline"
-            size="icon"
-            title="Uninstall"
+            label="Uninstall"
+            delay={600}
             onClick={() => setConfirmUninstall(true)}
           >
             <IconTrash />
-          </Button>
+          </IconButton>
         </div>
       </div>
 

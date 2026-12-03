@@ -3,6 +3,7 @@
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
+import { Spinner } from "@/components/ui/spinner";
 import { useTmeventsConnection, useTmeventsStatus } from "@/hooks/use-tmevents";
 import { getErrorMessage } from "@/lib/utils";
 import { IconCalendarEvent, IconLink, IconUnlink } from "@tabler/icons-react";
@@ -42,15 +43,17 @@ export default function ConnectedApps() {
               events the panel may read.
             </p>
             <p className="text-xs text-muted-foreground">
-              {status.isPending
-                ? "Checking the connection..."
-                : status.error
-                  ? getErrorMessage(status.error)
-                  : !status.data?.configured
-                    ? "Trackmania Events is not set up on this panel"
-                    : status.data.connected
-                      ? `Connected as ${status.data.name}`
-                      : "Not connected"}
+              {status.isPending ? (
+                <Spinner className="text-xs">Checking the connection</Spinner>
+              ) : status.error ? (
+                getErrorMessage(status.error)
+              ) : !status.data?.configured ? (
+                "Trackmania Events is not set up on this panel"
+              ) : status.data.connected ? (
+                `Connected as ${status.data.name}`
+              ) : (
+                "Not connected"
+              )}
             </p>
           </div>
         </div>

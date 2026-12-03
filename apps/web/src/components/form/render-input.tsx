@@ -10,9 +10,9 @@ import {
   FieldValues,
   Merge,
 } from "react-hook-form";
-import { Button } from "../ui/button";
 import { Checkbox } from "../ui/checkbox";
 import { FilterInput } from "../ui/filter-input";
+import { IconButton } from "../ui/hint";
 import { Input } from "../ui/input";
 import { MultiSelect } from "../ui/multi-select";
 import { SearchInput, type SearchHandler } from "../ui/search-input";
@@ -23,6 +23,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../ui/select";
+import { Switch } from "../ui/switch";
 
 interface RenderInputProps<TControl extends FieldValues> {
   field: ControllerRenderProps<TControl>;
@@ -79,6 +80,8 @@ export default function RenderInput<TControl extends FieldValues>({
           placeholder={placeholder}
           disabled={isDisabled || isLoading}
           {...field}
+          // RHF fields are always controlled; values may load after the first render.
+          value={field.value ?? ""}
           onChange={(e) =>
             type === "number"
               ? field.onChange(e.target.value ? e.target.valueAsNumber : "")
@@ -100,15 +103,14 @@ export default function RenderInput<TControl extends FieldValues>({
             placeholder={placeholder}
             disabled={isDisabled || isLoading}
             {...field}
+            value={field.value ?? ""}
             className={"pr-10"}
             error={!!error}
             autoFocus={autoFocus}
           />
-          <Button
-            type="button"
-            variant="ghost"
+          <IconButton
             size="icon-sm"
-            aria-label={showPassword ? "Hide password" : "Show password"}
+            label={showPassword ? "Hide password" : "Show password"}
             disabled={isDisabled || isLoading}
             className="absolute right-0.5 top-1/2 -translate-y-1/2 text-muted-foreground"
             onClick={() => {
@@ -116,7 +118,7 @@ export default function RenderInput<TControl extends FieldValues>({
             }}
           >
             {showPassword ? <IconEyeOff size={20} /> : <IconEye size={20} />}
-          </Button>
+          </IconButton>
         </div>
       );
     case "select":
@@ -157,7 +159,21 @@ export default function RenderInput<TControl extends FieldValues>({
             checked={field.value}
             onCheckedChange={field.onChange}
           />
-          <label htmlFor={name} className="text-sm">
+          <label htmlFor={name} className="text-xs/relaxed">
+            {placeholder || label}
+          </label>
+        </div>
+      );
+    case "switch":
+      return (
+        <div className={cn("flex items-center gap-2", className)}>
+          <Switch
+            id={name}
+            disabled={isDisabled || isLoading}
+            checked={field.value}
+            onCheckedChange={field.onChange}
+          />
+          <label htmlFor={name} className="text-xs/relaxed">
             {placeholder || label}
           </label>
         </div>
@@ -183,7 +199,10 @@ export default function RenderInput<TControl extends FieldValues>({
                   }
                 }}
               />
-              <label htmlFor={`${name}-${option.value}`} className="text-sm">
+              <label
+                htmlFor={`${name}-${option.value}`}
+                className="text-xs/relaxed"
+              >
                 {option.label}
               </label>
             </div>
@@ -240,6 +259,7 @@ export default function RenderInput<TControl extends FieldValues>({
           placeholder={placeholder}
           disabled={isDisabled || isLoading}
           {...field}
+          value={field.value ?? ""}
           error={!!error}
           className={className}
           autoFocus={autoFocus}

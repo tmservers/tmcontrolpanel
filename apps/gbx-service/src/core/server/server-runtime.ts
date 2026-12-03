@@ -4,8 +4,12 @@ import {
   type CommandResult,
   type LiveSnapshot,
   type PluginCustomEvent,
+  type ScheduledTaskRunEvent,
   type ServerClient,
+  type WebhookEventData,
+  type WebhookEventType,
 } from "@tmcontrolpanel/shared";
+import { ChatLogRecorder } from "../chat/chat-log-recorder";
 import { ChatService } from "../chat/chat-service";
 import {
   CODRIVER_HELP,
@@ -21,6 +25,7 @@ import {
 } from "../chat/system-commands";
 import { AppError, errorMessage } from "../errors";
 import { TypedEventBus } from "../events";
+import { GAME_HELP, GameWindows } from "../game/game-windows";
 import { ActiveConnection } from "../gbx/active-connection";
 import { parseCallback, toGbxCallback } from "../gbx/callbacks";
 import type {
@@ -34,15 +39,20 @@ import { ActionRouter } from "../manialink/action-router";
 import { ActionGroup } from "../manialink/components/action-group";
 import { ManialinkService } from "../manialink/manialink-service";
 import type { TemplateRenderer } from "../manialink/template-renderer";
+import { GroupBanGuard } from "../moderation/group-ban-guard";
+import { PlayerSessionTracker } from "../players/player-session-tracker";
 import { createPluginContext } from "../plugins/plugin-context";
 import { PluginHost } from "../plugins/plugin-host";
 import type { PackageLoader } from "../plugins/sandbox/package-loader";
 import type { PluginDefinition } from "../plugins/sdk";
 import {
   noopErrorReporter,
+  type ChatLogRepository,
   type Clock,
+  type ConnectionStateStore,
   type ErrorReporter,
   type EventArchive,
+  type GroupBanRepository,
   type JukeboxStore,
   type MapMetadataProvider,
   type MapRepository,
@@ -50,11 +60,17 @@ import {
   type NadeoRecordsProvider,
   type NotificationRepository,
   type PlayerRepository,
+  type PlayerSessionRepository,
   type RecordRepository,
+  type ScheduledTaskRepository,
+  type ServerFileLister,
   type ServerRecord,
   type ServerRepository,
+  type UiModuleRepository,
   type UserRepository,
 } from "../ports";
+import { ServerNotifier } from "../webhooks/server-notifier";
+import type { PanelEventEmitter } from "../webhooks/webhook-dispatcher";
 import { ConnectionSupervisor } from "./connection-supervisor";
 import { GameEventHandler } from "./game-event-handler";
 import { Jukebox } from "./jukebox";
@@ -62,9 +78,13 @@ import { LiveSync } from "./live-sync";
 import { MapCatalog } from "./map-catalog";
 import { MapList } from "./map-list";
 import { MatchRecorder } from "./match-recorder";
+import { runScheduledAction } from "./scheduled-actions";
 import { ServerAdmins } from "./server-admins";
 import { ServerCommands } from "./server-commands";
 import type { ServerEventMap } from "./server-events";
+import { TaskScheduler } from "./task-scheduler";
+import { UiModules } from "./ui-modules";
+import { Watchdog, type WatchdogRecoveryClient } from "./watchdog";
 
 // Shared, server-independent dependencies; one set per process
 export interface RuntimeDependencies {
@@ -87,6 +107,8 @@ export interface RuntimeDependencies {
   jukebox: JukeboxStore;
   mapMetadata: MapMetadataProvider;
   nadeo: NadeoRecordsProvider;
+  // File manager lists for the files:read capability
+  files?: ServerFileLister;
   // Where plugins' captureException goes; reports are dropped without it
   errors?: ErrorReporter;
   connectTimeoutMs?: number;
@@ -99,6 +121,24 @@ export interface RuntimeDependencies {
   codriver?: CodriverClient;
   // Keeps the raw callbacks of servers that have recording on
   archive?: EventArchive;
+  // Scheduled tasks are off without it
+  scheduledTasks?: ScheduledTaskRepository;
+  // Hook point for task-run events, e.g. webhooks
+  onTaskRun?: (event: ScheduledTaskRunEvent) => void | Promise<void>;
+  // Webhook events; only runtimes that hold the server's lease exist, so only they emit
+  events?: PanelEventEmitter;
+  connectionStates?: ConnectionStateStore;
+  // Saved HUD layouts; without it nothing is reapplied
+  uiModules?: UiModuleRepository;
+  // Group bans are not enforced without it
+  groupBans?: GroupBanRepository;
+  // Stored player chat; without it chat is never kept
+  chatLog?: ChatLogRepository;
+  // Player visits; without it playtime and first/last seen aren't recorded
+  playerSessions?: PlayerSessionRepository;
+  // Health watchdog recovery through the panel; without it the watchdog only notifies
+  watchdogRecovery?: WatchdogRecoveryClient;
+  watchdogTickMs?: number;
 }
 
 const API_VERSION = "2023-04-24";
@@ -130,14 +170,23 @@ export class ServerRuntime {
   readonly commands: ServerCommands;
   readonly manialinks: ManialinkService;
   readonly plugins: PluginHost;
+  readonly uiModules: UiModules;
 
   private readonly log: Logger;
   private readonly chatCommands: CommandRouter;
   private readonly chat: ChatService;
   private readonly codriverWindows: CodriverWindows | null;
+  private readonly gameWindows: GameWindows;
   private readonly liveSync: LiveSync;
   private readonly handler: GameEventHandler;
   private readonly supervisor: ConnectionSupervisor;
+  private readonly scheduler: TaskScheduler | null;
+  private readonly banGuard: GroupBanGuard | null;
+  private readonly chatLog: ChatLogRecorder | null;
+  private readonly playerSessions: PlayerSessionTracker | null;
+  private readonly watchdog: Watchdog;
+  // An admin disconnected or stopped reconnecting; the watchdog leaves the server alone
+  private manualOffline = false;
   private session: GbxSession | null = null;
   private connected = false;
   private readonly pluginWarnings = new Map<
@@ -145,6 +194,8 @@ export class ServerRuntime {
     { at: number; suppressed: number }
   >();
   private connectedAt: number | null = null;
+  private disposing = false;
+  private readonly notifier: ServerNotifier | null;
   private recordEvents = false;
   private name: string | null = null;
   // Details of the last connection attempt, whether or not it succeeded
@@ -163,7 +214,26 @@ export class ServerRuntime {
     this.events = new TypedEventBus<ServerEventMap>(log);
     const bus = this.events;
 
-    const gbx = new ActiveConnection(() => this.session);
+    const notifier = deps.events
+      ? new ServerNotifier({
+          serverId,
+          serverName: () => this.name,
+          bus,
+          state,
+          events: deps.events,
+          connections: deps.connectionStates,
+          disposing: () => this.disposing,
+          log,
+        })
+      : null;
+    this.notifier = notifier;
+
+    const gbx = new ActiveConnection(
+      () => this.session,
+      notifier
+        ? (method, params) => notifier.gbxCall(method, params)
+        : undefined,
+    );
     this.gbx = gbx;
 
     const chat = new ChatService(gbx, state, log);
@@ -199,6 +269,9 @@ export class ServerRuntime {
       users: deps.users,
       syncMap: () => this.liveSync.syncMap(),
       log,
+      onServerRecord: notifier
+        ? (record) => notifier.serverRecord(record)
+        : undefined,
     });
     this.liveSync = new LiveSync({
       gbx,
@@ -245,6 +318,18 @@ export class ServerRuntime {
         })
       : null;
     this.codriverWindows = codriverWindows;
+    const gameWindows = new GameWindows({
+      serverId,
+      gbx,
+      actions,
+      actionGroup,
+      deps: manialinkDeps,
+      isAdmin: (login) => admins.isAdmin(login),
+      files: deps.files ?? null,
+      log,
+      now: () => clock.now(),
+    });
+    this.gameWindows = gameWindows;
     const codriver = new CodriverCommand({
       serverId,
       log,
@@ -260,10 +345,17 @@ export class ServerRuntime {
       log,
       (login, message) => chat.sendTo(login, message),
       () => ({ enabled: state.enableHelpCommand, provider: this.plugins }),
-      async (name, login, args) =>
-        (await codriver.dispatch(name, args, login)) ||
-        systemCommands.dispatch(name, login),
-      () => (deps.codriver ? CODRIVER_HELP : {}),
+      async (name, login, args) => {
+        if (name === "game") {
+          await gameWindows.open(login);
+          return true;
+        }
+        return (
+          (await codriver.dispatch(name, args, login)) ||
+          systemCommands.dispatch(name, login)
+        );
+      },
+      () => ({ ...GAME_HELP, ...(deps.codriver ? CODRIVER_HELP : {}) }),
     );
 
     this.chatCommands = commandRouter;
@@ -292,6 +384,7 @@ export class ServerRuntime {
             servers: deps.servers,
             notifications: deps.notifications,
             nadeo: deps.nadeo,
+            files: deps.files ?? null,
             clock,
             manialinks: this.manialinks,
             errors: deps.errors ?? noopErrorReporter,
@@ -305,6 +398,8 @@ export class ServerRuntime {
         ),
       log,
       async (record) => (deps.packages ? deps.packages.resolve(record) : null),
+      (pluginId, error) =>
+        notifier?.pluginCrashed(pluginId, errorMessage(error)),
     );
 
     this.handler = new GameEventHandler({
@@ -334,9 +429,117 @@ export class ServerRuntime {
     bus.on("playerDisconnect", (login) => {
       admins.playerDisconnected(login);
       this.codriverWindows?.forget(login);
+      gameWindows.forget(login);
       this.manialinks.onPlayerDisconnect(login);
     });
     bus.on("modeChange", () => this.syncPlugins(false));
+    bus.on("modeChange", () => gameWindows.refresh());
+    bus.on("beginMap", () => gameWindows.refresh());
+
+    this.banGuard = deps.groupBans
+      ? new GroupBanGuard({
+          serverId,
+          repo: deps.groupBans,
+          gbx,
+          clock,
+          log: log.child({ module: "group-bans" }),
+        })
+      : null;
+    bus.on("playerConnect", (player) =>
+      this.banGuard?.checkPlayer(player.login),
+    );
+    // Players already on the server when the controller connects
+    bus.on("playerList", (players) =>
+      this.banGuard?.checkPlayers(players.map((player) => player.login)),
+    );
+
+    this.chatLog = deps.chatLog
+      ? new ChatLogRecorder({
+          serverId,
+          repo: deps.chatLog,
+          clock,
+          log: log.child({ module: "chat-log" }),
+        })
+      : null;
+    // Uid 0 is the server's own echo; panel messages are recorded with their sender instead
+    bus.on("playerChat", (chat) => {
+      if (chat.PlayerUid !== 0) {
+        this.chatLog?.record(chat.Login, chat.Name, chat.Text);
+      }
+    });
+
+    const sessions = deps.playerSessions
+      ? new PlayerSessionTracker({
+          serverId,
+          repo: deps.playerSessions,
+          clock,
+          log: log.child({ module: "player-sessions" }),
+        })
+      : null;
+    this.playerSessions = sessions;
+    bus.on("playerConnect", (player) =>
+      sessions?.connect({ login: player.login, nickName: player.nickName }),
+    );
+    bus.on("playerDisconnect", (login) => sessions?.disconnect(login));
+    bus.on("playerList", (players) =>
+      sessions?.sync(
+        players.map((p) => ({ login: p.login, nickName: p.nickName })),
+      ),
+    );
+    bus.on("disconnect", () => sessions?.connectionLost());
+
+    this.scheduler = deps.scheduledTasks
+      ? new TaskScheduler({
+          serverId,
+          tasks: deps.scheduledTasks,
+          clock,
+          log: log.child({ module: "tasks" }),
+          execute: (action, scheduledFor) =>
+            runScheduledAction(
+              {
+                gbx,
+                commands: this.commands,
+                connected: () => this.connected,
+              },
+              action,
+              scheduledFor,
+            ),
+          onRun: deps.onTaskRun,
+        })
+      : null;
+    this.uiModules = new UiModules({
+      serverId,
+      gbx,
+      clock,
+      log,
+      repository: deps.uiModules,
+    });
+    // The mode resets its UI modules when it reloads, so the saved layout goes back on
+    bus.on("connect", () => this.uiModules.reapply());
+    bus.on("modeChange", () => {
+      this.uiModules.forgetApiVersion();
+      return this.uiModules.reapply();
+    });
+    bus.on("startMap", () => this.uiModules.reapply());
+
+    this.watchdog = new Watchdog({
+      serverId,
+      clock,
+      log,
+      recovery: deps.watchdogRecovery,
+      tickMs: deps.watchdogTickMs,
+      emit: (type, data) => deps.events?.emit(serverId, this.name, type, data),
+      probe: {
+        connected: () => this.connected,
+        manuallyOffline: () => this.manualOffline,
+        ping: (timeoutMs) => this.ping(timeoutMs),
+        callScript: (method, ...params) =>
+          this.gbx.callScript(method, ...params),
+        playerCount: () => state.activePlayers.length,
+        reconnect: () => this.supervisor.triggerNow(),
+      },
+    });
+    bus.on("connect", () => this.watchdog.connected());
 
     this.supervisor = new ConnectionSupervisor({
       connect: () => this.connectOnce(),
@@ -379,14 +582,20 @@ export class ServerRuntime {
   }
 
   start(): Promise<boolean> {
+    // Runs from the moment this worker owns the server; tasks fail while it's offline
+    this.scheduler?.start();
+    this.manualOffline = false;
+    this.watchdog.start();
     return this.supervisor.start();
   }
 
   reconnect(): Promise<boolean> {
+    this.manualOffline = false;
     return this.supervisor.triggerNow();
   }
 
   stopReconnect(): void {
+    this.manualOffline = true;
     this.supervisor.stop();
   }
 
@@ -394,13 +603,28 @@ export class ServerRuntime {
   async disconnect(
     reason = "Disconnected by an admin, chat commands and widgets are off until it reconnects",
   ): Promise<void> {
+    this.manualOffline = true;
     this.supervisor.stop();
     await this.closeSession(reason);
   }
 
+  recordPanelChat(
+    login: string,
+    nickName: string,
+    message: string,
+    recipient?: string,
+  ): void {
+    this.chatLog?.record(login, nickName, message, recipient);
+  }
+
   async dispose(reason?: string): Promise<void> {
+    this.scheduler?.stop();
+    this.watchdog.stop();
+    await this.chatLog?.stop();
+    this.disposing = true;
     this.supervisor.stop();
     await this.closeSession(reason);
+    await this.playerSessions?.stop();
     this.events.clear();
   }
 
@@ -468,6 +692,16 @@ export class ServerRuntime {
     queueMicrotask(() => this.events.emit("pluginEvent", copy));
   }
 
+  // Publishes a panel event (webhooks) for this server; the entry point for other features
+  emitPanelEvent(type: WebhookEventType, data: Record<string, unknown>): void {
+    this.deps.events?.emit(
+      this.serverId,
+      this.name,
+      type,
+      data as WebhookEventData[typeof type],
+    );
+  }
+
   async reloadPlugins(): Promise<void> {
     this.assertConnected();
     await this.plugins.reload(this.state.plugins, this.state.liveInfo.type);
@@ -480,6 +714,7 @@ export class ServerRuntime {
     reason: string,
   ): Promise<void> {
     await this.deps.servers.setPluginEnabled(this.serverId, pluginId, false);
+    this.notifier?.pluginDisabled(name, reason);
     try {
       const notifications = await this.deps.notifications.createForServerAdmins(
         {
@@ -535,6 +770,23 @@ export class ServerRuntime {
   }
 
   // server_plugins changed in the database
+  // group_bans changed: kick connected players that are banned now
+  async refreshBans(): Promise<void> {
+    if (!this.connected || !this.banGuard) return;
+    await this.banGuard.checkPlayers(
+      this.state.activePlayers.map((player) => player.login),
+    );
+  }
+
+  async refreshWatchdog(): Promise<void> {
+    const record = await this.deps.servers.findById(this.serverId);
+    if (record) this.watchdog.configure(record.watchdog ?? null);
+  }
+
+  refreshTasks(): Promise<void> {
+    return this.scheduler?.refresh() ?? Promise.resolve();
+  }
+
   async refreshPlugins(): Promise<void> {
     this.state.plugins = await this.deps.servers.findPlugins(this.serverId);
     if (this.connected) await this.syncPlugins(true);
@@ -549,6 +801,8 @@ export class ServerRuntime {
     this.name = record.name;
     this.state.enableHelpCommand = record.enableHelpCommand;
     this.setRecording(record.recordEvents);
+    this.chatLog?.configure(record.chatLog);
+    this.watchdog.configure(record.watchdog ?? null);
     await this.refreshChatConfig(record.chat);
     await this.refreshTheme(record.theme, record.themeData);
 
@@ -616,6 +870,22 @@ export class ServerRuntime {
     }
   }
 
+  // A cheap call that a hung server never answers
+  private async ping(timeoutMs: number): Promise<void> {
+    let timer: unknown = null;
+    const timeout = new Promise<never>((_, reject) => {
+      timer = this.deps.clock.setTimeout(
+        () => reject(new Error(`No answer within ${timeoutMs}ms`)),
+        timeoutMs,
+      );
+    });
+    try {
+      await Promise.race([this.gbx.call("GetStatus"), timeout]);
+    } finally {
+      this.deps.clock.clearTimeout(timer);
+    }
+  }
+
   private assertConnected(): void {
     if (!this.connected) {
       throw new AppError("ServerNotConnected", "Server is not connected");
@@ -637,6 +907,9 @@ export class ServerRuntime {
     }
     this.name = server.name;
     this.attemptedTarget = server;
+    // Before connecting, so retention also runs for a server that stays offline
+    this.chatLog?.configure(server.chatLog);
+    this.watchdog.configure(server.watchdog ?? null);
 
     // A fresh session per attempt, so listeners never pile up across reconnects
     const session = this.deps.sessionFactory();
@@ -682,6 +955,7 @@ export class ServerRuntime {
     void this.notice(`Connected${about}.${note ? ` ${note}` : ""}`);
     // Pages were cleared for the new session; plugins add their buttons as they load
     this.codriverWindows?.showButton();
+    this.gameWindows.showButton();
 
     await this.syncPlugins(false);
   }
@@ -703,6 +977,7 @@ export class ServerRuntime {
     );
 
     this.state.reset();
+    this.uiModules.resetSession();
     this.manialinks.clear();
 
     await session.call("ChatEnableManualRouting", server.chat.manualRouting);
@@ -753,6 +1028,8 @@ export class ServerRuntime {
   }
 
   private onCallback(method: string, data: unknown): void {
+    this.watchdog.callback(method, data);
+    this.uiModules.handleCallback(method, data);
     // Raw, for plugins that need a callback the runtime doesn't handle
     if (this.events.listenerCount("gbxCallback") > 0) {
       this.events.emit("gbxCallback", toGbxCallback(method, data));
@@ -780,6 +1057,7 @@ export class ServerRuntime {
     await this.plugins.unloadAll();
     this.manialinks.clear();
     this.codriverWindows?.reset();
+    this.gameWindows.reset();
     this.events.emit("disconnect");
     this.supervisor.handleConnectionLost();
   }
@@ -795,6 +1073,7 @@ export class ServerRuntime {
       this.connected = false;
       this.connectedAt = null;
       this.codriverWindows?.reset();
+      this.gameWindows.reset();
       this.events.emit("disconnect");
     }
 

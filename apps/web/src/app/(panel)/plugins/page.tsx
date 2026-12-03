@@ -1,5 +1,6 @@
 import MarketplaceCatalog from "@/components/plugins/marketplace-catalog";
 import UploadedPlugins from "@/components/plugins/uploaded-plugins";
+import { PageHeader } from "@/components/shell/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { hasPermission } from "@/lib/auth";
 import { routePermissions, routes } from "@/routes";
@@ -25,6 +26,10 @@ export default async function PluginsPage() {
 
   return (
     <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Plugins"
+        description="Browse the marketplace and manage uploaded plugins that your servers can install."
+      />
       <Tabs defaultValue="marketplace" className="w-full">
         <TabsList className="w-full">
           <TabsTrigger value="marketplace">Marketplace</TabsTrigger>

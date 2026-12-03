@@ -14,16 +14,22 @@ export async function unwrap<T>(
 
 // One place for the cache keys, so a write can invalidate the reads it affects
 export const queryKeys = {
+  accountDeletionImpact: () => ["account", "deletion-impact"] as const,
   server: (serverId: string) => ["servers", serverId] as const,
   banlist: (serverId: string) => ["servers", serverId, "banlist"] as const,
   blacklist: (serverId: string) => ["servers", serverId, "blacklist"] as const,
   guestlist: (serverId: string) => ["servers", serverId, "guestlist"] as const,
   players: (serverId: string) => ["servers", serverId, "players"] as const,
+  playerChat: (serverId: string, login: string) =>
+    ["servers", serverId, "players", login, "chat"] as const,
+  playerProfile: (login: string) => ["players", login, "profile"] as const,
+  playerSearch: (query: string) => ["players", "search", query] as const,
   jukebox: (serverId: string) => ["servers", serverId, "jukebox"] as const,
   mapList: (serverId: string) => ["servers", serverId, "maps"] as const,
   localMaps: (serverId: string) => ["servers", serverId, "local-maps"] as const,
   scripts: (serverId: string) => ["servers", serverId, "scripts"] as const,
   settings: (serverId: string) => ["servers", serverId, "settings"] as const,
+  uiModules: (serverId: string) => ["servers", serverId, "ui-modules"] as const,
   serverPlugin: (serverId: string) =>
     ["servers", serverId, "server-plugin"] as const,
   ecmApiKey: (serverId: string) =>
@@ -31,6 +37,36 @@ export const queryKeys = {
   serverApiKeys: (serverId: string) =>
     ["servers", serverId, "api-keys"] as const,
   groupApiKeys: (groupId: string) => ["groups", groupId, "api-keys"] as const,
+  scheduledTasks: (serverId: string) =>
+    ["servers", serverId, "scheduled-tasks"] as const,
+  serverWebhooks: (serverId: string) =>
+    ["servers", serverId, "webhooks"] as const,
+  groupWebhooks: (groupId: string) => ["groups", groupId, "webhooks"] as const,
+  serverWatchdog: (serverId: string) =>
+    ["servers", serverId, "watchdog"] as const,
+  serverSnapshots: (serverId: string) =>
+    ["servers", serverId, "snapshots"] as const,
+  serverSnapshot: (serverId: string, snapshotId: string) =>
+    ["servers", serverId, "snapshots", "detail", snapshotId] as const,
+  serverSnapshotDiff: (serverId: string, from: string, to: string) =>
+    ["servers", serverId, "snapshots", "diff", from, to] as const,
+  snapshotCloneTargets: (serverId: string) =>
+    ["servers", serverId, "snapshots", "clone-targets"] as const,
+  snapshotClonePreview: (serverId: string, snapshot: string, target: string) =>
+    [
+      "servers",
+      serverId,
+      "snapshots",
+      "clone-preview",
+      snapshot,
+      target,
+    ] as const,
+  scriptName: (serverId: string) =>
+    ["servers", serverId, "script-name"] as const,
+  modeScript: (serverId: string) =>
+    ["servers", serverId, "mode-script"] as const,
+  webhookDeliveries: (webhookId: string) =>
+    ["webhooks", webhookId, "deliveries"] as const,
   codriverServer: (serverId: string) =>
     ["servers", serverId, "codriver"] as const,
   codriverChat: (serverId: string) =>
@@ -38,6 +74,7 @@ export const queryKeys = {
   codriverUsage: (serverId?: string) =>
     ["codriver", "usage", serverId ?? "panel"] as const,
   codriverPanel: ["codriver", "panel"] as const,
+  adminMetrics: ["admin", "metrics"] as const,
   codriverAccess: (serverId: string, login: string) =>
     ["codriver", "access", serverId, login] as const,
   map: (uid: string) => ["maps", uid] as const,

@@ -4,13 +4,18 @@ import { setScriptName } from "@/actions/gbx/game";
 import FormElement from "@/components/form/form-element";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
+import useMapEvents from "@/hooks/use-map-events";
+import { useScriptName } from "@/hooks/use-script-name";
+import { queryKeys } from "@/lib/api-client/query";
 import { getErrorMessage } from "@/lib/utils";
+import { ServerError } from "@/types/responses";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { IconScriptPlus } from "@tabler/icons-react";
+import { useQueryClient } from "@tanstack/react-query";
+import { useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { ScriptNameSchema, ScriptNameSchemaType } from "./game-schema";
-import { ServerError } from "@/types/responses";
 
 export default function ScriptNameForm({
   scriptName,
@@ -27,6 +32,22 @@ export default function ScriptNameForm({
       scriptName,
     },
   });
+  const queryClient = useQueryClient();
+  const { data: currentScript } = useScriptName(serverId, scriptName);
+  const { isDirty } = scriptNameForm.formState;
+
+  useMapEvents(serverId, (type) => {
+    if (type === "startMap") {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.scriptName(serverId),
+      });
+    }
+  });
+
+  // Follow the server's script unless the user is picking another one
+  useEffect(() => {
+    if (!isDirty) scriptNameForm.reset({ scriptName: currentScript });
+  }, [currentScript, isDirty, scriptNameForm]);
 
   async function onSubmitScriptName(values: ScriptNameSchemaType) {
     try {
@@ -35,6 +56,11 @@ export default function ScriptNameForm({
         throw new ServerError(error, "SetScriptNameError");
       }
       toast.success("Script successfully loaded");
+      // The loaded script becomes the new baseline, so later map starts can update it again
+      scriptNameForm.reset({ scriptName: values.scriptName });
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.scriptName(serverId),
+      });
     } catch (error) {
       toast.error("Failed to update Script Name", {
         description: getErrorMessage(error),

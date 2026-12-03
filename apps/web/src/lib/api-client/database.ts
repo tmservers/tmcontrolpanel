@@ -1,13 +1,21 @@
+import type * as Account from "@/services/database/account";
 import type * as ApiKeys from "@/services/database/api-keys";
+import type * as ChatMessages from "@/services/database/chat-messages";
 import type * as Ecircuitmania from "@/services/database/ecircuitmania";
+import type * as GroupBans from "@/services/database/group-bans";
 import type * as Maps from "@/services/database/maps";
 import type * as Matches from "@/services/database/matches";
 import type * as Notifications from "@/services/database/notifications";
+import type * as PlayerProfiles from "@/services/database/player-profiles";
 import type * as Records from "@/services/database/records";
 import type * as Roles from "@/services/database/roles";
+import type * as ScheduledTasks from "@/services/database/scheduled-tasks";
 import type * as ServerPlugins from "@/services/database/server-plugins";
 import type * as Servers from "@/services/database/servers";
+import type * as Snapshots from "@/services/database/snapshots";
 import type * as Users from "@/services/database/users";
+import type * as Watchdog from "@/services/database/watchdog";
+import type * as Webhooks from "@/services/database/webhooks";
 import { apiGet } from "./http";
 
 // The database returns Date objects, so every call turns the timestamps back into Dates
@@ -99,3 +107,122 @@ export const getGroupApiKeys = (
     ...dates,
     signal,
   });
+
+export const exportGroupBans = (
+  groupId: string,
+): ReturnType<typeof GroupBans.exportGroupBans> =>
+  apiGet(`/api/groups/${encodeURIComponent(groupId)}/bans/export`);
+
+export const getScheduledTasks = (
+  serverId: string,
+  signal?: AbortSignal,
+): ReturnType<typeof ScheduledTasks.getScheduledTasks> =>
+  apiGet(`${server(serverId)}/scheduled-tasks`, undefined, {
+    ...dates,
+    signal,
+  });
+
+export const getServerWebhooks = (
+  serverId: string,
+  signal?: AbortSignal,
+): ReturnType<typeof Webhooks.getServerWebhooks> =>
+  apiGet(`${server(serverId)}/webhooks`, undefined, { ...dates, signal });
+
+export const getServerWatchdog = (
+  serverId: string,
+  signal?: AbortSignal,
+): ReturnType<typeof Watchdog.getServerWatchdog> =>
+  apiGet(`${server(serverId)}/watchdog`, undefined, { signal });
+
+export const getServerSnapshots = (
+  serverId: string,
+  signal?: AbortSignal,
+): ReturnType<typeof Snapshots.getServerSnapshots> =>
+  apiGet(`${server(serverId)}/snapshots`, undefined, { ...dates, signal });
+
+export const getServerSnapshot = (
+  serverId: string,
+  snapshotId: string,
+  signal?: AbortSignal,
+): ReturnType<typeof Snapshots.getServerSnapshot> =>
+  apiGet(
+    `${server(serverId)}/snapshots/${encodeURIComponent(snapshotId)}`,
+    undefined,
+    { ...dates, signal },
+  );
+
+export const getServerSnapshotDiff = (
+  serverId: string,
+  from: string,
+  to: string,
+  signal?: AbortSignal,
+): ReturnType<typeof Snapshots.getServerSnapshotDiff> =>
+  apiGet(`${server(serverId)}/snapshots/diff`, { from, to }, { signal });
+
+export const getSnapshotCloneTargets = (
+  serverId: string,
+  signal?: AbortSignal,
+): ReturnType<typeof Snapshots.getSnapshotCloneTargets> =>
+  apiGet(`${server(serverId)}/snapshots/clone-targets`, undefined, { signal });
+
+export const getSnapshotClonePreview = (
+  serverId: string,
+  snapshot: string,
+  target: string,
+  signal?: AbortSignal,
+): ReturnType<typeof Snapshots.getSnapshotClonePreview> =>
+  apiGet(
+    `${server(serverId)}/snapshots/clone-preview`,
+    { snapshot, target },
+    { signal },
+  );
+
+export const getGroupWebhooks = (
+  groupId: string,
+  signal?: AbortSignal,
+): ReturnType<typeof Webhooks.getGroupWebhooks> =>
+  apiGet(`/api/groups/${encodeURIComponent(groupId)}/webhooks`, undefined, {
+    ...dates,
+    signal,
+  });
+
+export const getWebhookDeliveries = (
+  webhookId: string,
+  signal?: AbortSignal,
+): ReturnType<typeof Webhooks.getWebhookDeliveries> =>
+  apiGet(
+    `/api/webhooks/${encodeURIComponent(webhookId)}/deliveries`,
+    undefined,
+    { ...dates, signal },
+  );
+
+export const getRecentPlayerChat = (
+  serverId: string,
+  login: string,
+  signal?: AbortSignal,
+): ReturnType<typeof ChatMessages.getRecentPlayerChat> =>
+  apiGet(
+    `${server(serverId)}/players/${encodeURIComponent(login)}/chat`,
+    undefined,
+    { ...dates, signal },
+  );
+
+export const searchPlayers = (
+  query: string,
+  signal?: AbortSignal,
+): ReturnType<typeof PlayerProfiles.searchPlayers> =>
+  apiGet("/api/players", { q: query }, { ...dates, signal });
+
+export const getPlayerProfile = (
+  login: string,
+  signal?: AbortSignal,
+): ReturnType<typeof PlayerProfiles.getPlayerProfile> =>
+  apiGet(`/api/players/${encodeURIComponent(login)}`, undefined, {
+    ...dates,
+    signal,
+  });
+
+export const getAccountDeletionImpact = (
+  signal?: AbortSignal,
+): ReturnType<typeof Account.getAccountDeletionImpact> =>
+  apiGet("/api/account/deletion-impact", undefined, { signal });

@@ -3,12 +3,14 @@ import { assertResourceId } from "@/lib/resource-id";
 
 import { doServerActionWithAuth } from "@/lib/actions";
 import { connectToSSHServer, executeSSHScript, runSSHScript } from "@/lib/ssh";
+import { getErrorMessage } from "@/lib/utils";
 import { ServerError, ServerResponse } from "@/types/responses";
 import { readFileSync } from "fs";
 import path from "path";
 import { packageDirectorySync } from "pkg-dir";
 import { logAudit } from "../database/server-only/audit-logs";
 import { getDBHetznerServer } from "../database/server-only/hetzner-servers";
+import { restartTrackmaniaStack } from "./server-only/recovery";
 import { HETZNER_DIR_SHELL, getHetznerServer } from "./util";
 
 export async function restartTrackmaniaServer(
@@ -32,66 +34,11 @@ export async function restartTrackmaniaServer(
           error,
         );
 
-      if (isNaN(tmServerNumber)) {
-        la("Invalid Trackmania server number");
-        throw new ServerError(
-          "Invalid Trackmania server number",
-          "InvalidTMServerNumber",
-        );
-      }
-
-      const hetznerServer = await getHetznerServer(projectId, serverId);
-
-      if (!hetznerServer) {
-        la("Server not found");
-        throw new ServerError("Server not found", "HetznerServerNotFound");
-      }
-
-      const labels = hetznerServer.labels || {};
-
-      if (parseInt(labels[`${tmServerNumber}.version`] || "0") < 1) {
-        la("Server version is outdated");
-        throw new ServerError(
-          "Server version is outdated",
-          "OutdatedServerVersion",
-        );
-      }
-
-      const dbHetznerServer = await getDBHetznerServer(serverId);
-
-      if (!dbHetznerServer) {
-        la("DB Server not found");
-        throw new ServerError("DB Server not found", "DBHetznerServerNotFound");
-      }
-
-      if (!dbHetznerServer.privateKey) {
-        la("SSH private key not found for the server");
-        throw new ServerError(
-          "SSH private key not found for the server",
-          "SSHPrivateKeyNotFound",
-        );
-      }
-
-      const script = `${HETZNER_DIR_SHELL}/stack-${tmServerNumber}/restart.sh`;
-
-      const sshConn = await connectToSSHServer(
-        hetznerServer.public_net.ipv4?.ip || "",
-        22,
-        "root",
-        Buffer.from(dbHetznerServer.privateKey),
-        dbHetznerServer,
-      );
-
-      const result = await executeSSHScript(sshConn, script);
-
-      sshConn.end();
-
-      if (result.stderr) {
-        la(`Error executing command on server: ${result.stderr.slice(-100)}`);
-        throw new ServerError(
-          `Error executing command on server: ${result.stderr}`,
-          "SSHCommandExecutionError",
-        );
+      try {
+        await restartTrackmaniaStack(projectId, serverId, tmServerNumber);
+      } catch (error) {
+        la(getErrorMessage(error).slice(-100));
+        throw error;
       }
 
       la();

@@ -1,12 +1,15 @@
 "use client";
 
+import { Hint } from "@/components/ui/hint";
 import {
   IconBell,
   IconDotsVertical,
+  IconHelpCircle,
   IconLogout,
   IconSettings,
 } from "@tabler/icons-react";
 
+import { useTour } from "@/components/tour/tour-provider";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import {
   DropdownMenu,
@@ -36,6 +39,7 @@ export function SiteUser() {
   const router = useRouter();
   const { data: session } = useSession();
   const { unreadCount } = useNotifications();
+  const { start: startTour } = useTour();
 
   const signOutHandler = async () => {
     const data = await signOut({
@@ -52,6 +56,7 @@ export function SiteUser() {
           <DropdownMenuTrigger asChild>
             <SidebarMenuButton
               size="lg"
+              data-tour="site-user"
               className="data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground"
             >
               <Avatar className="h-8 w-8 rounded-lg">
@@ -72,9 +77,14 @@ export function SiteUser() {
                 <div className="relative">
                   <IconBell className="size-4" />
                   {unreadCount > 0 && (
-                    <span className="absolute -top-1 -right-1 h-3 w-3 text-center rounded-full bg-destructive text-[8px]">
-                      {unreadCount}
-                    </span>
+                    <Hint
+                      label={`${unreadCount} unread notification${unreadCount === 1 ? "" : "s"}`}
+                      side="top"
+                    >
+                      <span className="absolute -top-1 -right-1 h-3 w-3 text-center rounded-full bg-destructive text-[8px]">
+                        {unreadCount}
+                      </span>
+                    </Hint>
                   )}
                 </div>
 
@@ -113,6 +123,10 @@ export function SiteUser() {
                   <IconSettings />
                   Settings
                 </Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem onSelect={() => startTour("welcome")}>
+                <IconHelpCircle />
+                Show guide
               </DropdownMenuItem>
               <ThemeToggle />
             </DropdownMenuGroup>

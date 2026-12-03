@@ -1,5 +1,6 @@
 "use client";
 
+import TableRowsSkeleton from "@/components/skeletons/table-rows";
 import {
   ColumnDef,
   flexRender,
@@ -156,14 +157,10 @@ export function DataTable<TData, TValue>({
                 </TableRow>
               ))
             ) : isLoading ? (
-              <TableRow>
-                <TableCell
-                  colSpan={table.getAllColumns().length}
-                  className="h-24"
-                >
-                  <p className="text-muted-foreground">Loading...</p>
-                </TableCell>
-              </TableRow>
+              <TableRowsSkeleton
+                columns={table.getVisibleLeafColumns().length}
+                rows={5}
+              />
             ) : (
               <TableRow>
                 <TableCell

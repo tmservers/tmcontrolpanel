@@ -1,17 +1,17 @@
 "use client";
 
 import { nextMap } from "@/actions/gbx/game";
-import useWebSocket from "@/hooks/use-websocket";
-import { wsPaths } from "@tmcontrolpanel/shared";
-import { Maps } from "@tmcontrolpanel/db";
+import useMapEvents from "@/hooks/use-map-events";
 import { cn, getErrorMessage, hasPermissionSync } from "@/lib/utils";
 import { routePermissions } from "@/routes";
+import { ServerError } from "@/types/responses";
 import {
   IconArrowForwardUp,
   IconLock,
   IconLockOpen,
   IconPlayerTrackNext,
 } from "@tabler/icons-react";
+import { Maps } from "@tmcontrolpanel/db";
 import { useSession } from "next-auth/react";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
@@ -25,7 +25,6 @@ import {
   CarouselPrevious,
 } from "../ui/carousel";
 import CarouselMapCard from "./carousel-map-card";
-import { ServerError } from "@/types/responses";
 
 interface MapCarouselProps {
   serverId: string;
@@ -93,10 +92,7 @@ export default function MapCarousel({
     }
   }, []);
 
-  useWebSocket({
-    path: wsPaths.map(serverId),
-    onMessage: handleMessage,
-  });
+  useMapEvents(serverId, handleMessage);
 
   const onNextMap = async () => {
     if (!canMapActions) {
@@ -147,8 +143,9 @@ export default function MapCarousel({
             </CarouselItem>
           ))}
         </CarouselContent>
-        <CarouselPrevious />
-        <CarouselNext />
+        {/* Sit inside the px-12 gutter instead of outside the carousel */}
+        <CarouselPrevious className="left-3" />
+        <CarouselNext className="right-3" />
       </Carousel>
 
       <div className="flex items-center justify-center gap-6">
@@ -172,6 +169,7 @@ export default function MapCarousel({
           <Button
             variant="outline"
             collapse="sm"
+            aria-label="Next map"
             onClick={onNextMap}
             disabled={!canMapActions}
           >

@@ -1,4 +1,5 @@
 import ServerTypesPricing from "@/components/hetzner/pricing/server-types";
+import { PageHeader } from "@/components/shell/page-header";
 import { PaginationTable } from "@/components/table/pagination-table";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -24,26 +25,32 @@ export default async function ProjectPage({
 }) {
   const { id } = await params;
 
-  const canView = await hasPermission(
-    routePermissions.admin.hetzner.servers.view,
-    id,
-  );
+  const [canView, canCreate] = await Promise.all([
+    hasPermission(routePermissions.admin.hetzner.servers.view, id),
+    hasPermission(routePermissions.admin.hetzner.servers.create, id),
+  ]);
   if (!canView) {
     redirect(routes.dashboard);
   }
 
-  const canCreate = await hasPermission(
-    routePermissions.admin.hetzner.servers.create,
-    id,
-  );
-
-  const { data: rateLimit } = await getRateLimit(id);
-  const { data: pricing } = await getHetznerPricing(id);
-  const { data: serverTypes } = await getServerTypes(id);
-  const { data: locations } = await getHetznerLocations(id);
+  const [
+    { data: rateLimit },
+    { data: pricing },
+    { data: serverTypes },
+    { data: locations },
+  ] = await Promise.all([
+    getRateLimit(id),
+    getHetznerPricing(id),
+    getServerTypes(id),
+    getHetznerLocations(id),
+  ]);
 
   return (
     <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Hetzner Project"
+        description="Servers, networks and volumes in this Hetzner Cloud project, with current pricing."
+      />
       {rateLimit && (
         <div className="flex justify-end">
           <div className="flex flex-col gap-1">

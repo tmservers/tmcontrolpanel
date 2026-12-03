@@ -111,13 +111,15 @@ describe("TemplateRenderer", () => {
 });
 
 describe("ManialinkService", () => {
-  it("hides then shows a public page and remembers it", () => {
+  it("shows a public page in one call, without hiding it first", () => {
     const { gbx, manialinks } = setup();
     manialinks.display("w", '<manialink id="w">x</manialink>');
+    manialinks.display("w", '<manialink id="w">y</manialink>');
 
-    expect(gbx.sent.map((s) => s.method)).toEqual([
-      "SendDisplayManialinkPage",
-      "SendDisplayManialinkPage",
+    // A hide in between would blank the page for a frame
+    expect(gbx.sent.map((s) => s.params[0])).toEqual([
+      '<manialink id="w">x</manialink>',
+      '<manialink id="w">y</manialink>',
     ]);
     expect(manialinks.displayedIds()).toEqual(["w"]);
   });
@@ -274,8 +276,6 @@ describe("components", () => {
 
     expect(gbx.sentManialinkIds()).toEqual([
       "map-info-widget",
-      "map-info-widget",
-      "map-info-widget-update",
       "map-info-widget-update",
     ]);
 

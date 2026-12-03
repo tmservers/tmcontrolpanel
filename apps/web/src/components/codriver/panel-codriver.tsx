@@ -1,6 +1,7 @@
 "use client";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCodriverPanelOverview } from "@/hooks/use-codriver";
 import { getErrorMessage, hasPermissionSync } from "@/lib/utils";
@@ -21,7 +22,14 @@ export default function PanelCodriver() {
   );
 
   if (isPending) {
-    return <span className="text-muted-foreground">Loading...</span>;
+    return (
+      <div role="status" aria-busy="true" className="flex flex-col gap-6">
+        <span className="sr-only">Loading Codriver</span>
+        <Skeleton className="h-8 w-full" />
+        <Skeleton className="h-72 w-full" />
+        <Skeleton className="h-40 w-full" />
+      </div>
+    );
   }
   if (error || !data) {
     return (

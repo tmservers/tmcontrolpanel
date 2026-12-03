@@ -1,8 +1,15 @@
 import * as Sentry from "@sentry/node";
 import { loadConfig } from "./config";
 import { createBase, createContainer } from "./container";
-import { HEARTBEAT_MESSAGE } from "./core/cluster/supervisor";
+import {
+  HEARTBEAT_MESSAGE,
+  METRICS_MESSAGE,
+  workerSlot,
+  type MetricsReply,
+  type MetricsRequest,
+} from "./core/cluster/supervisor";
 import { WorkerNode } from "./core/cluster/worker-node";
+import { metrics, registerProcessMetrics } from "./core/metrics";
 import { systemClock } from "./core/ports";
 
 // A worker process: holds the GBX connections, plugins and recording of the servers it owns.
@@ -25,6 +32,22 @@ async function main() {
       environment: config.SENTRY_ENVIRONMENT ?? config.NODE_ENV,
     });
   }
+
+  registerProcessMetrics();
+  metrics.setDefaultLabels({
+    node: config.GBX_NODE_ID,
+    worker: workerSlot(workerId),
+  });
+  // The front scrapes workers over IPC, as they have no port of their own
+  process.on("message", (message: MetricsRequest) => {
+    if (message?.type !== METRICS_MESSAGE) return;
+    const reply: MetricsReply = {
+      type: METRICS_MESSAGE,
+      id: message.id,
+      families: metrics.collect(),
+    };
+    process.send?.(reply);
+  });
 
   const base = createBase(config, `worker ${workerId}`);
   const container = await createContainer(config, base);

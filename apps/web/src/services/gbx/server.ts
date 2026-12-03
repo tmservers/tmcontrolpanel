@@ -27,7 +27,13 @@ export async function getServerSettingsAs(
   serverId: string,
 ): Promise<ServerSettingsSchemaType> {
   requirePermission(actor, serverPermissions.admin, serverId);
+  return readServerSettings(serverId);
+}
 
+// The same read without a permission check, for snapshots taken on behalf of the system
+export async function readServerSettings(
+  serverId: string,
+): Promise<ServerSettingsSchemaType> {
   const meta = {
     type: "gbx",
     module: "server",
@@ -38,7 +44,12 @@ export async function getServerSettingsAs(
   const [server, settings] = await Promise.all([
     getClient().servers.findUnique({
       where: { id: serverId },
-      select: { enableHelpCommand: true, recordEvents: true },
+      select: {
+        enableHelpCommand: true,
+        recordEvents: true,
+        chatLogEnabled: true,
+        chatLogRetentionDays: true,
+      },
     }),
     client.multicall([
       ["GetServerOptions"],
@@ -95,6 +106,8 @@ export async function getServerSettingsAs(
       profileSkins: !profileSkinsDisabled,
       enableHelpCommand: server?.enableHelpCommand ?? false,
       recordEvents: server?.recordEvents ?? false,
+      chatLogEnabled: server?.chatLogEnabled ?? false,
+      chatLogRetentionDays: server?.chatLogRetentionDays ?? 30,
     };
 
     return serverSettings;

@@ -75,7 +75,10 @@ export function fileManagerUrl(baseUrl: string, path: string): string {
     throw new ServerError("Invalid file path", "InvalidFilePath");
   }
   const base = new URL(baseUrl);
-  const url = new URL(baseUrl + path);
+  // Paths are decoded file names; a raw # or % would cut or garble the URL
+  const url = new URL(
+    baseUrl + path.split("/").map(encodeURIComponent).join("/"),
+  );
   if (url.origin !== base.origin) {
     throw new ServerError("Invalid file path", "InvalidFilePath");
   }

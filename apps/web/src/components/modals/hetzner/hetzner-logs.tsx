@@ -9,8 +9,10 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { getLogs } from "@/lib/api-client/hetzner";
+import { cn } from "@/lib/utils";
 import { HetznerServer } from "@/types/api/hetzner/servers";
 import { ServerError } from "@/types/responses";
+import { IconRefresh } from "@tabler/icons-react";
 import { useState } from "react";
 import { DefaultModalProps } from "../default-props";
 
@@ -60,7 +62,7 @@ export default function HetznerLogsModal({
   };
 
   return (
-    <ModalContent className="max-w-[min(56rem,calc(100vw-2rem))]">
+    <ModalContent className="sm:max-w-[min(56rem,calc(100vw-2rem))]">
       <DialogHeader className="flex-row flex-wrap items-center justify-between pr-6">
         <DialogTitle>Logs</DialogTitle>
 
@@ -93,7 +95,8 @@ export default function HetznerLogsModal({
 
       <div className="flex gap-2">
         <Button variant="outline" onClick={loadLogs} disabled={isLoadingLogs}>
-          {isLoadingLogs ? "Loading..." : "Refresh Logs"}
+          <IconRefresh className={cn(isLoadingLogs && "animate-spin")} />
+          Refresh Logs
         </Button>
       </div>
 

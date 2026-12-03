@@ -1,8 +1,8 @@
 "use client";
-import { getMapList } from "@/lib/api-client/database";
 import { removeMapList, reorderMapList } from "@/actions/gbx/map";
 import { createColumns } from "@/app/(panel)/server/[id]/maps/map-order-columns";
-import { Maps } from "@tmcontrolpanel/db";
+import { Hint } from "@/components/ui/hint";
+import { getMapList } from "@/lib/api-client/database";
 import { getDivergingList, getErrorMessage } from "@/lib/utils";
 import { ServerError } from "@/types/responses";
 import {
@@ -12,6 +12,7 @@ import {
   IconRefresh,
   IconRotate,
 } from "@tabler/icons-react";
+import { Maps } from "@tmcontrolpanel/db";
 import { Dispatch, SetStateAction, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { DndList } from "../dnd/dnd-list";
@@ -133,24 +134,41 @@ export default function MapOrder({
         />
       </div>
       <div className="flex gap-2 ml-auto">
-        <Button variant="outline" collapse="sm" onClick={onRefreshMapList}>
-          <IconRefresh />
-          Refresh
-        </Button>
+        <Hint label="Refresh map list from the server">
+          <Button
+            aria-label="Refresh map list"
+            variant="outline"
+            collapse="sm"
+            onClick={onRefreshMapList}
+          >
+            <IconRefresh />
+            Refresh
+          </Button>
+        </Hint>
 
-        <Button variant="outline" collapse="sm" onClick={randomizeMapOrder}>
-          <IconArrowsShuffle />
-          Randomize
-        </Button>
+        <Hint label="Shuffle the map order">
+          <Button
+            aria-label="Randomize order"
+            variant="outline"
+            collapse="sm"
+            onClick={randomizeMapOrder}
+          >
+            <IconArrowsShuffle />
+            Randomize
+          </Button>
+        </Hint>
 
-        <Button
-          variant="destructive"
-          collapse="sm"
-          onClick={() => setIsConfirmOpen(true)}
-        >
-          <IconMapMinus />
-          Remove All
-        </Button>
+        <Hint label="Remove all maps from the server">
+          <Button
+            aria-label="Remove all maps"
+            variant="destructive"
+            collapse="sm"
+            onClick={() => setIsConfirmOpen(true)}
+          >
+            <IconMapMinus />
+            Remove All
+          </Button>
+        </Hint>
 
         <ConfirmModal
           isOpen={isConfirmOpen}
@@ -162,14 +180,27 @@ export default function MapOrder({
           cancelText="Cancel"
         />
 
-        <Button variant="outline" collapse="sm" onClick={resetMapOrder}>
-          <IconRotate className="rotate-180" />
-          Reset
-        </Button>
-        <Button onClick={saveMapOrder} collapse="sm">
-          <IconDeviceFloppy />
-          Save
-        </Button>
+        <Hint label="Restore the order from the server">
+          <Button
+            aria-label="Reset order"
+            variant="outline"
+            collapse="sm"
+            onClick={resetMapOrder}
+          >
+            <IconRotate className="rotate-180" />
+            Reset
+          </Button>
+        </Hint>
+        <Hint label="Save the map order to the server">
+          <Button
+            aria-label="Save map order"
+            onClick={saveMapOrder}
+            collapse="sm"
+          >
+            <IconDeviceFloppy />
+            Save
+          </Button>
+        </Hint>
       </div>
     </div>
   );

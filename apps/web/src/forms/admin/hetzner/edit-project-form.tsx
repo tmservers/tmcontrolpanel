@@ -1,21 +1,23 @@
 "use client";
 import { updateHetznerProject } from "@/actions/database/hetzner-projects";
-import type { HetznerProjectsWithUsers } from "@/services/database/hetzner-projects";
 import FormElement from "@/components/form/form-element";
+import FormSkeleton from "@/components/skeletons/form";
 import { Button } from "@/components/ui/button";
 import { Form, FormLabel } from "@/components/ui/form";
+import { IconButton } from "@/components/ui/hint";
 import { useSearchUsers } from "@/hooks/use-search-users";
-import { HetznerProjectRole } from "@tmcontrolpanel/db";
 import { getErrorMessage, getList } from "@/lib/utils";
+import type { HetznerProjectsWithUsers } from "@/services/database/hetzner-projects";
+import { ServerError } from "@/types/responses";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { IconDeviceFloppy, IconPlus, IconTrash } from "@tabler/icons-react";
+import { HetznerProjectRole } from "@tmcontrolpanel/db";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import {
   EditProjectSchema,
   EditProjectSchemaType,
 } from "./edit-project-schema";
-import { ServerError } from "@/types/responses";
 
 export default function EditProjectForm({
   project,
@@ -65,7 +67,7 @@ export default function EditProjectForm({
   }
 
   if (loading) {
-    return <span className="text-muted-foreground">Loading...</span>;
+    return <FormSkeleton fields={4} />;
   }
 
   return (
@@ -87,7 +89,7 @@ export default function EditProjectForm({
           <FormLabel className="text-sm">API Tokens</FormLabel>
           {form.watch("apiTokens")?.map((_, index) => (
             <div key={index} className="flex gap-2">
-              <div className="flex-1">
+              <div className="min-w-0 flex-1">
                 <FormElement
                   name={`apiTokens.${index}`}
                   className="w-full"
@@ -95,7 +97,9 @@ export default function EditProjectForm({
                   isRequired
                 />
               </div>
-              <Button
+              <IconButton
+                label="Remove Token"
+                delay={600}
                 type="button"
                 variant="destructive"
                 size={"icon"}
@@ -108,8 +112,7 @@ export default function EditProjectForm({
                 }}
               >
                 <IconTrash />
-                <span className="sr-only">Remove Token</span>
-              </Button>
+              </IconButton>
             </div>
           ))}
           <Button
@@ -130,7 +133,7 @@ export default function EditProjectForm({
           <FormLabel className="text-sm">Users</FormLabel>
           {form.watch("hetznerProjectUsers")?.map((_, index) => (
             <div key={index} className="flex gap-2">
-              <div className="flex-1">
+              <div className="min-w-0 flex-1">
                 <FormElement
                   name={`hetznerProjectUsers.${index}.userId`}
                   className="w-full"
@@ -154,7 +157,9 @@ export default function EditProjectForm({
                 }))}
                 type="select"
               />
-              <Button
+              <IconButton
+                label="Remove User"
+                delay={600}
                 type="button"
                 variant="destructive"
                 size="icon"
@@ -167,8 +172,7 @@ export default function EditProjectForm({
                 }}
               >
                 <IconTrash />
-                <span className="sr-only">Remove User</span>
-              </Button>
+              </IconButton>
             </div>
           ))}
         </div>

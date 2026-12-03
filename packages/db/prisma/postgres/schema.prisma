@@ -45,6 +45,8 @@ model Users {
   ubiUid        String?
   permissions   String[] @default([])
   authenticated Boolean  @default(false)
+  // Set once the user finishes or dismisses the first-visit guide
+  guideCompletedAt DateTime?
   deletedAt DateTime?
 
   notifications Notifications[]
@@ -58,6 +60,9 @@ model Users {
   codriverRules       CodriverAccessRules[]
   codriverRequests    CodriverRequests[]
   apiKeys             ApiKeys[]
+  webhooks            Webhooks[]
+  groupBans           GroupBans[]
+  serverSnapshots     ServerSnapshots[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -106,6 +111,8 @@ model Groups {
   groupServers GroupServers[]
   groupMembers GroupMember[]
   apiKeys      ApiKeys[]
+  webhooks     Webhooks[]
+  bans         GroupBans[]
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -191,6 +198,9 @@ model Servers {
   enableHelpCommand Boolean @default(true)
   // Opt-in: store raw dedicated-server callbacks in the event archive
   recordEvents      Boolean @default(false)
+  // Opt-in: keep player chat in chat_messages for moderators
+  chatLogEnabled       Boolean @default(false)
+  chatLogRetentionDays Int     @default(30)
   // Manialink theme; null falls back to a group's theme, then the default
   theme             Json?
 
@@ -203,6 +213,14 @@ model Servers {
   codriverSettings CodriverSettings?
   codriverRequests CodriverRequests[]
   apiKeys          ApiKeys[]
+  scheduledTasks   ScheduledTasks[]
+  webhooks         Webhooks[]
+  webhookDeliveries WebhookDeliveries[]
+  uiModules        ServerUiModules[]
+  chatMessages     ChatMessages[]
+  playerSessions   PlayerSessions[]
+  watchdog         ServerWatchdogs?
+  snapshots        ServerSnapshots[]
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -329,6 +347,20 @@ model ServerPlugins {
   @@id([serverId, pluginId])
   @@index([versionId])
   @@map("server_plugins")
+}
+
+// Saved HUD layout overrides (Common.UIModules) per server and mode script
+model ServerUiModules {
+  serverId  String
+  script    String
+  // UiModuleOverride[] from @tmcontrolpanel/shared
+  modules   Json
+  updatedAt DateTime @updatedAt
+
+  server Servers @relation(fields: [serverId], references: [id], onDelete: Cascade)
+
+  @@id([serverId, script])
+  @@map("server_ui_modules")
 }
 
 // Key-value data a sandboxed plugin keeps per server
@@ -593,4 +625,192 @@ model ApiKeys {
   @@index([groupId])
   @@index([createdById])
   @@map("api_keys")
+}
+
+// Outbound webhook of a server or a group (exactly one is set; the app enforces it)
+model Webhooks {
+  id          String    @id @default(uuid())
+  name        String
+  // "discord" (embed) or "generic" (signed JSON)
+  type        String    @db.VarChar(16)
+  url         String
+  // url and secret (HMAC key) are encrypted with SECRETS_KEY, like server credentials
+  secret      String?
+  events      String[]  @default([])
+  enabled     Boolean   @default(true)
+  serverId    String?
+  server      Servers?  @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  groupId     String?
+  group       Groups?   @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  createdById String?
+  createdBy   Users?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  deliveries WebhookDeliveries[]
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@index([serverId])
+  @@index([groupId])
+  @@index([deletedAt])
+  @@map("webhooks")
+}
+
+// One event sent to one webhook, with its retry state; doubles as the delivery log
+model WebhookDeliveries {
+  id             String    @id @default(uuid())
+  webhookId      String
+  webhook        Webhooks  @relation(fields: [webhookId], references: [id], onDelete: Cascade)
+  // Server the event came from; only the worker holding its lease sends it
+  serverId       String
+  server         Servers   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  eventId        String    @db.VarChar(64)
+  event          String    @db.VarChar(64)
+  payload        Json
+  // pending, sending, success or failed
+  status         String    @db.VarChar(16)
+  attempts       Int       @default(0)
+  nextAttemptAt  DateTime?
+  responseStatus Int?
+  error          String?   @db.VarChar(1000)
+  durationMs     Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([webhookId, createdAt])
+  @@index([status, nextAttemptAt])
+  @@index([serverId])
+  @@map("webhook_deliveries")
+}
+
+model ScheduledTasks {
+  id              String    @id @default(uuid())
+  serverId        String
+  server          Servers   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  name            String
+  // One of SCHEDULED_TASK_TYPES in @tmcontrolpanel/shared
+  type            String    @db.VarChar(32)
+  params          Json
+  // Either a 5-field cron expression (in timezone) or a fixed interval
+  cron            String?   @db.VarChar(100)
+  intervalMinutes Int?
+  timezone        String    @default("UTC") @db.VarChar(64)
+  enabled         Boolean   @default(true)
+  // Claimed with a compare-and-set by the worker holding the server's lease
+  nextRunAt       DateTime?
+  lastRunAt       DateTime?
+  lastStatus      String?   @db.VarChar(16)
+  lastError       String?   @db.Text
+  lastDurationMs  Int?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@index([serverId, deletedAt])
+  @@map("scheduled_tasks")
+}
+
+// A saved copy of a server's settings, mode, map list and plugin config (ServerSnapshotData)
+model ServerSnapshots {
+  id          String    @id @default(uuid())
+  serverId    String
+  server      Servers   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  name        String    @db.VarChar(100)
+  // One of SNAPSHOT_TRIGGERS in @tmcontrolpanel/shared
+  trigger     String    @default("manual") @db.VarChar(16)
+  // Audit action that caused an automatic snapshot
+  reason      String?   @db.VarChar(100)
+  data        Json
+  createdById String?
+  createdBy   Users?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  createdAt DateTime  @default(now())
+  deletedAt DateTime?
+
+  @@index([serverId, createdAt])
+  @@index([createdById])
+  @@map("server_snapshots")
+}
+
+// Health watchdog of one server; recovery targets a Hetzner machine and stack when one is linked
+model ServerWatchdogs {
+  serverId          String   @id
+  server            Servers  @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  enabled           Boolean  @default(false)
+  // One of WATCHDOG_ACTIONS in @tmcontrolpanel/shared
+  action            String   @default("notify") @db.VarChar(16)
+  pingTimeoutSec    Int      @default(10)
+  pingFailures      Int      @default(3)
+  offlineSec        Int      @default(180)
+  callbackSilenceSec Int     @default(0)
+  playerStallSec    Int      @default(900)
+  maxAttempts       Int      @default(3)
+  backoffSec        Int      @default(120)
+  hetznerProjectId  String?
+  hetznerServerId   Int?
+  tmServerNumber    Int?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("server_watchdogs")
+}
+
+// A player banned on every server of a group; unbanning deletes the row, the audit log keeps history
+model GroupBans {
+  id          String    @id @default(uuid())
+  groupId     String
+  group       Groups    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  login       String
+  nickName    String    @default("")
+  reason      String    @default("") @db.VarChar(255)
+  // null: permanent
+  expiresAt   DateTime?
+  bannedById  String?
+  bannedBy    Users?    @relation(fields: [bannedById], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@unique([groupId, login])
+  @@index([login])
+  @@map("group_bans")
+}
+
+model ChatMessages {
+  id        String  @id @default(uuid())
+  serverId  String
+  server    Servers @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  login     String
+  nickName  String
+  message   String  @db.Text
+  // Login a whisper was sent to; null for public chat
+  recipient String?
+
+  createdAt DateTime @default(now())
+
+  @@index([serverId, createdAt])
+  @@index([serverId, login, createdAt])
+  @@map("chat_messages")
+}
+
+// One visit of a player to a server; feeds playtime, nicknames and first/last seen
+model PlayerSessions {
+  id          String    @id @default(uuid())
+  serverId    String
+  server      Servers   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  login       String
+  nickName    String
+  connectedAt DateTime
+  // Refreshed periodically, so a session cut off by a crash still has a sane end
+  lastSeenAt  DateTime
+  // null while the player is online
+  endedAt     DateTime?
+
+  @@index([serverId, endedAt])
+  @@index([login, connectedAt])
+  @@map("player_sessions")
 }

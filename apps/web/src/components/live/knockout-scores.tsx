@@ -2,6 +2,7 @@ import { cn, formatTime } from "@/lib/utils";
 import { IconHash, IconX } from "@tabler/icons-react";
 import { LiveInfo } from "@tmcontrolpanel/shared";
 import { Badge } from "../ui/badge";
+import { Hint } from "../ui/hint";
 import {
   Table,
   TableBody,
@@ -23,7 +24,9 @@ export default function KnockoutScores({ liveInfo }: KnockoutScoresProps) {
           <TableHeader>
             <TableRow className="hover:bg-transparent">
               <TableHead className="w-[50px] pl-4">
-                <IconHash size={14} />
+                <Hint label="Rank" wrap>
+                  <IconHash size={14} />
+                </Hint>
               </TableHead>
               <TableHead className="font-bold">Name</TableHead>
               <TableHead className="font-bold">Eliminated</TableHead>
@@ -55,7 +58,13 @@ export default function KnockoutScores({ liveInfo }: KnockoutScoresProps) {
                     </TableCell>
                     <TableCell>{player.name}</TableCell>
                     <TableCell>
-                      {player.eliminated ? <IconX size={16} /> : <span>-</span>}
+                      {player.eliminated ? (
+                        <Hint label="Eliminated" wrap>
+                          <IconX size={16} />
+                        </Hint>
+                      ) : (
+                        <span>-</span>
+                      )}
                     </TableCell>
 
                     <TableCell>{formatTime(player.bestTime)}</TableCell>

@@ -2,13 +2,13 @@
 
 import Modal from "@/components/modals/modal";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Hint, IconButton } from "@/components/ui/hint";
 import type { CodriverRequestRow } from "@/types/codriver";
 import { ColumnDef } from "@tanstack/react-table";
 import { MoreHorizontal } from "lucide-react";
@@ -31,9 +31,9 @@ function RequestActions({ row }: { row: CodriverRequestRow }) {
     <div className="flex justify-end">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label="Request actions">
+          <IconButton label="Request actions" delay={600}>
             <MoreHorizontal />
-          </Button>
+          </IconButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem onClick={() => setDetailsOpen(true)}>
@@ -72,9 +72,9 @@ export const createServerRequestColumns = (
     header: "Request",
     size: 240,
     cell: ({ row }) => (
-      <span title={row.original.text} className="block truncate max-w-64">
-        {row.original.text}
-      </span>
+      <Hint label={row.original.text} delay={600}>
+        <span className="block truncate max-w-64">{row.original.text}</span>
+      </Hint>
     ),
   },
   {
@@ -94,9 +94,11 @@ export const createServerRequestColumns = (
     header: "Feedback",
     cell: ({ row }) =>
       row.original.feedback ? (
-        <span title={row.original.feedback} className="block truncate max-w-48">
-          {row.original.feedback}
-        </span>
+        <Hint label={row.original.feedback}>
+          <span className="block truncate max-w-48">
+            {row.original.feedback}
+          </span>
+        </Hint>
       ) : (
         "-"
       ),

@@ -17,6 +17,10 @@ export const routes = {
     advanced: "/server/:id/advanced",
     codriver: "/server/:id/codriver",
     apiKeys: "/server/:id/api-keys",
+    scheduledTasks: "/server/:id/scheduled-tasks",
+    webhooks: "/server/:id/webhooks",
+    watchdog: "/server/:id/watchdog",
+    snapshots: "/server/:id/snapshots",
   },
   admin: {
     users: "/admin/users",
@@ -28,14 +32,18 @@ export const routes = {
     auditLogs: "/admin/audit-logs",
     codriver: "/admin/codriver",
     apiKeys: "/admin/api-keys",
+    metrics: "/admin/metrics",
   },
   plugins: {
     index: "/plugins",
     detail: "/plugins/:slug",
   },
+  players: "/players",
+  playerProfile: "/players/:login",
   apiDocs: "/api/v1/docs",
   settings: "/settings",
   login: "/login",
+  privacy: "/privacy",
 };
 
 // Routes that require the trackmania server to be connected.
@@ -131,6 +139,10 @@ export const routePermissions = {
       "group:servers:id:admin",
     ],
     apiKeys: ["servers:id:admin", "group:servers:id:admin"],
+    scheduledTasks: ["servers:id:admin", "group:servers:id:admin"],
+    webhooks: ["servers:id:admin", "group:servers:id:admin"],
+    watchdog: ["servers:id:admin", "group:servers:id:admin"],
+    snapshots: ["servers:id:admin", "group:servers:id:admin"],
   },
   admin: {
     users: {
@@ -150,6 +162,8 @@ export const routePermissions = {
       delete: ["groups:delete", "groups:id:admin"],
       // Only the group's own admins; groups:edit alone does not hand out keys
       apiKeys: ["groups:id:admin"],
+      webhooks: ["groups:id:admin"],
+      bans: ["groups:id:admin", "groups:id:moderator"],
     },
     servers: {
       view: [
@@ -201,6 +215,9 @@ export const routePermissions = {
       view: ["api-keys:view", "api-keys:revoke"],
       revoke: ["api-keys:revoke"],
     },
+    metrics: {
+      view: ["metrics:view"],
+    },
     auditLogs: {
       view: [
         "audit-logs:view",
@@ -223,6 +240,26 @@ export const breadCrumbs: {
     breadCrumbs: [
       {
         label: "Dashboard",
+      },
+    ],
+  },
+  {
+    path: routes.players,
+    breadCrumbs: [
+      {
+        label: "Players",
+      },
+    ],
+  },
+  {
+    path: routes.playerProfile,
+    breadCrumbs: [
+      {
+        label: "Players",
+        path: routes.players,
+      },
+      {
+        label: "Profile",
       },
     ],
   },
@@ -373,6 +410,50 @@ export const breadCrumbs: {
     ],
   },
   {
+    path: routes.servers.scheduledTasks,
+    breadCrumbs: [
+      {
+        label: "Server",
+      },
+      {
+        label: "Scheduled tasks",
+      },
+    ],
+  },
+  {
+    path: routes.servers.webhooks,
+    breadCrumbs: [
+      {
+        label: "Server",
+      },
+      {
+        label: "Webhooks",
+      },
+    ],
+  },
+  {
+    path: routes.servers.watchdog,
+    breadCrumbs: [
+      {
+        label: "Server",
+      },
+      {
+        label: "Health watchdog",
+      },
+    ],
+  },
+  {
+    path: routes.servers.snapshots,
+    breadCrumbs: [
+      {
+        label: "Server",
+      },
+      {
+        label: "Snapshots",
+      },
+    ],
+  },
+  {
     path: routes.admin.users,
     breadCrumbs: [
       {
@@ -450,6 +531,17 @@ export const breadCrumbs: {
       },
       {
         label: "Audit Logs",
+      },
+    ],
+  },
+  {
+    path: routes.admin.metrics,
+    breadCrumbs: [
+      {
+        label: "Admin",
+      },
+      {
+        label: "Metrics",
       },
     ],
   },

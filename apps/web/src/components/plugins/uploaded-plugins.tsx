@@ -20,9 +20,10 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
-import { Input } from "@/components/ui/input";
-import { getErrorMessage } from "@/lib/utils";
+import { FileDropzone } from "@/components/ui/file-dropzone";
+import { Hint, IconButton } from "@/components/ui/hint";
 import type { ServerSummary } from "@/lib/plugin-access";
+import { getErrorMessage } from "@/lib/utils";
 import type { UploadedPlugin } from "@/types/plugins/catalog";
 import { ServerError } from "@/types/responses";
 import { IconDownload, IconTrash, IconUpload } from "@tabler/icons-react";
@@ -32,7 +33,11 @@ import { toast } from "sonner";
 import { CapabilityBadges } from "./capability-list";
 import { InstallDialog } from "./install-dialog";
 
-const SDK_GUIDE = "https://github.com/tmservers/tmcontrolpanel/blob/master/docs/plugin-sdk.md";
+// Mirrors PACKAGE_LIMITS.maxPackageBytes, which lives in a server-only module.
+const MAX_PACKAGE_BYTES = 5 * 1024 * 1024;
+
+const SDK_GUIDE =
+  "https://github.com/tmservers/tmcontrolpanel/blob/master/docs/plugin-sdk.md";
 
 function UploadDialog() {
   const router = useRouter();
@@ -55,14 +60,22 @@ function UploadDialog() {
       setFile(null);
       router.refresh();
     } catch (error) {
-      toast.error("Failed to upload the plugin", { description: getErrorMessage(error) });
+      toast.error("Failed to upload the plugin", {
+        description: getErrorMessage(error),
+      });
     } finally {
       setBusy(false);
     }
   }
 
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (!next) setFile(null);
+      }}
+    >
       <DialogTrigger asChild>
         <Button>
           <IconUpload />
@@ -73,16 +86,32 @@ function UploadDialog() {
         <DialogHeader>
           <DialogTitle>Upload a plugin</DialogTitle>
           <DialogDescription>
-            A zip made with <code>tmcp-plugin pack</code>. Uploaded plugins are private: only you can
-            install them, on servers you are an admin of. They are not reviewed, but run in the
-            same sandbox as marketplace plugins.
+            A zip made with <code>tmcp-plugin pack</code>. Uploaded plugins are
+            private: only you can install them, on servers you are an admin of.
+            They are not reviewed, but run in the same sandbox as marketplace
+            plugins.
           </DialogDescription>
         </DialogHeader>
-        <Input type="file" accept=".zip,application/zip" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        <FileDropzone
+          value={file ? [file] : []}
+          onChange={(files) => setFile(files[0] ?? null)}
+          accept=".zip,application/zip"
+          maxSize={MAX_PACKAGE_BYTES}
+          disabled={busy}
+          label={
+            <>
+              <span className="font-medium text-primary-text">
+                Click to browse
+              </span>{" "}
+              or drag a plugin zip here
+            </>
+          }
+          hint="A .zip package, up to 5 MB"
+        />
         <DialogFooter>
           <Button onClick={upload} disabled={!file || busy}>
             <IconUpload />
-            Upload
+            {busy ? "Uploading..." : "Upload"}
           </Button>
         </DialogFooter>
       </DialogContent>
@@ -90,14 +119,24 @@ function UploadDialog() {
   );
 }
 
-function UploadedPluginCard({ plugin, servers }: { plugin: UploadedPlugin; servers: ServerSummary[] }) {
+function UploadedPluginCard({
+  plugin,
+  servers,
+}: {
+  plugin: UploadedPlugin;
+  servers: ServerSummary[];
+}) {
   const router = useRouter();
-  const [confirm, setConfirm] = useState<{ title: string; run: () => Promise<{ error?: string }> } | null>(null);
+  const [confirm, setConfirm] = useState<{
+    title: string;
+    run: () => Promise<{ error?: string }>;
+  } | null>(null);
 
   const targets = servers.map((server) => ({
     id: server.id,
     name: server.name,
-    installedVersion: plugin.installedOn.find((i) => i.serverId === server.id)?.version ?? null,
+    installedVersion:
+      plugin.installedOn.find((i) => i.serverId === server.id)?.version ?? null,
   }));
 
   async function runConfirmed() {
@@ -119,22 +158,46 @@ function UploadedPluginCard({ plugin, servers }: { plugin: UploadedPlugin; serve
       <div className="flex flex-col gap-2 sm:flex-row sm:items-start sm:justify-between">
         <div className="flex flex-col gap-1">
           <span className="font-semibold">
-            {plugin.name} <span className="text-sm font-normal text-muted-foreground">{plugin.slug}</span>
+            {plugin.name}{" "}
+            <span className="text-sm font-normal text-muted-foreground">
+              {plugin.slug}
+            </span>
           </span>
-          {plugin.description && <p className="text-sm text-muted-foreground">{plugin.description}</p>}
-          {plugin.owner && <span className="text-xs text-muted-foreground">Uploaded by {plugin.owner}</span>}
+          {plugin.description && (
+            <p className="text-sm text-muted-foreground">
+              {plugin.description}
+            </p>
+          )}
+          {plugin.owner && (
+            <span className="text-xs text-muted-foreground">
+              Uploaded by {plugin.owner}
+            </span>
+          )}
         </div>
         <div className="flex gap-2">
           <InstallDialog
             name={plugin.name}
             targets={targets}
-            versions={plugin.versions.map((v) => ({ version: v.version, capabilities: v.capabilities }))}
+            versions={plugin.versions.map((v) => ({
+              version: v.version,
+              capabilities: v.capabilities,
+            }))}
             install={(serverId, version, accepted) => {
               const target = targets.find((t) => t.id === serverId);
               const chosen = plugin.versions.find((v) => v.version === version);
               return target?.installedVersion
-                ? changeServerPluginVersion(serverId, plugin.pluginId, version, accepted)
-                : installUploadedPlugin(serverId, plugin.pluginId, chosen?.id ?? "", accepted);
+                ? changeServerPluginVersion(
+                    serverId,
+                    plugin.pluginId,
+                    version,
+                    accepted,
+                  )
+                : installUploadedPlugin(
+                    serverId,
+                    plugin.pluginId,
+                    chosen?.id ?? "",
+                    accepted,
+                  );
             }}
             trigger={
               <Button variant="outline">
@@ -143,10 +206,10 @@ function UploadedPluginCard({ plugin, servers }: { plugin: UploadedPlugin; serve
               </Button>
             }
           />
-          <Button
+          <IconButton
             variant="outline"
-            size="icon"
-            title="Delete the plugin"
+            label="Delete plugin"
+            delay={600}
             onClick={() =>
               setConfirm({
                 title: `Delete ${plugin.name} and all its versions?`,
@@ -155,38 +218,54 @@ function UploadedPluginCard({ plugin, servers }: { plugin: UploadedPlugin; serve
             }
           >
             <IconTrash />
-          </Button>
+          </IconButton>
         </div>
       </div>
 
       <Card className="divide-y overflow-hidden">
         {plugin.versions.map((version) => (
-          <div key={version.id} className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between">
+          <div
+            key={version.id}
+            className="flex flex-col gap-2 p-3 sm:flex-row sm:items-center sm:justify-between"
+          >
             <div className="flex flex-col gap-1">
               <span className="text-sm font-medium">
                 {version.version}{" "}
                 <span className="text-xs font-normal text-muted-foreground">
-                  {(version.size / 1024).toFixed(1)} KB · {new Date(version.createdAt).toLocaleString()}
-                  {version.installs > 0 && ` · on ${version.installs} server${version.installs === 1 ? "" : "s"}`}
+                  {(version.size / 1024).toFixed(1)} KB ·{" "}
+                  {new Date(version.createdAt).toLocaleString()}
+                  {version.installs > 0 &&
+                    ` · on ${version.installs} server${version.installs === 1 ? "" : "s"}`}
                 </span>
               </span>
               <CapabilityBadges capabilities={version.capabilities} />
             </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              disabled={version.installs > 0}
-              title={version.installs > 0 ? "Uninstall it from its servers first" : "Delete this version"}
-              onClick={() =>
-                setConfirm({
-                  title: `Delete version ${version.version}?`,
-                  run: () => deleteUploadedPluginVersion(version.id),
-                })
+            <Hint
+              label={
+                version.installs > 0
+                  ? "Uninstall it from its servers first"
+                  : "Delete this version"
               }
+              wrap={version.installs > 0}
+              delay={600}
+              className="shrink-0 self-start sm:self-auto"
             >
-              <IconTrash />
-              Delete
-            </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className="shrink-0 self-start sm:self-auto"
+                disabled={version.installs > 0}
+                onClick={() =>
+                  setConfirm({
+                    title: `Delete version ${version.version}?`,
+                    run: () => deleteUploadedPluginVersion(version.id),
+                  })
+                }
+              >
+                <IconTrash />
+                Delete
+              </Button>
+            </Hint>
           </div>
         ))}
       </Card>
@@ -228,7 +307,12 @@ export default function UploadedPlugins({
       <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
         <p className="text-sm text-muted-foreground">
           Private plugins you uploaded. Build one with the{" "}
-          <a href={SDK_GUIDE} target="_blank" rel="noopener noreferrer" className="underline">
+          <a
+            href={SDK_GUIDE}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline"
+          >
             plugin SDK
           </a>
           , or submit it to the marketplace once it is ready for others.
@@ -237,10 +321,16 @@ export default function UploadedPlugins({
       </div>
 
       {uploads.length === 0 ? (
-        <p className="py-8 text-center text-sm text-muted-foreground">No uploaded plugins yet.</p>
+        <p className="py-8 text-center text-sm text-muted-foreground">
+          No uploaded plugins yet.
+        </p>
       ) : (
         uploads.map((plugin) => (
-          <UploadedPluginCard key={plugin.pluginId} plugin={plugin} servers={servers} />
+          <UploadedPluginCard
+            key={plugin.pluginId}
+            plugin={plugin}
+            servers={servers}
+          />
         ))
       )}
     </div>

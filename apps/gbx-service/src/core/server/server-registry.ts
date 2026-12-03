@@ -114,6 +114,15 @@ export class ServerRegistry {
       case "server.plugins.updated":
         await this.runtimes.get(serverId)?.refreshPlugins();
         return;
+      case "server.tasks.updated":
+        await this.runtimes.get(serverId)?.refreshTasks();
+        return;
+      case "server.bans.updated":
+        await this.runtimes.get(serverId)?.refreshBans();
+        return;
+      case "server.watchdog.updated":
+        await this.runtimes.get(serverId)?.refreshWatchdog();
+        return;
     }
   }
 

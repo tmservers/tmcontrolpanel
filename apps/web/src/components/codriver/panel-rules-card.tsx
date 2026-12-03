@@ -13,6 +13,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { IconButton } from "@/components/ui/hint";
 import { getErrorMessage } from "@/lib/utils";
 import type { CodriverRuleRow } from "@/types/codriver";
 import { ServerError } from "@/types/responses";
@@ -38,9 +39,9 @@ function RuleActions({
     <>
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button variant="ghost" size="icon" aria-label="Rule actions">
+          <IconButton label="Rule actions" delay={600}>
             <MoreHorizontal />
-          </Button>
+          </IconButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           <DropdownMenuItem onClick={() => setEditOpen(true)}>

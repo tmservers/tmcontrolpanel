@@ -53,11 +53,8 @@ export default function SettingsForm({ serverId }: { serverId: string }) {
   // Return skeleton if loading
   if (isLoading) {
     return (
-      <div
-        className="gap-6 lg:gap-x-8 2xl:gap-x-16 grid grid-rows-18 lg:grid-rows-9 
-        2xl:grid-rows-6 grid-flow-col"
-      >
-        {Array.from({ length: 18 }).map((_, index) => (
+      <div className="gap-6 lg:gap-x-8 2xl:gap-x-16 grid items-start lg:grid-flow-col lg:grid-rows-[repeat(9,auto)] 2xl:grid-rows-[repeat(6,auto)]">
+        {Array.from({ length: 21 }).map((_, index) => (
           <FormElementSkeleton key={index} />
         ))}
       </div>
@@ -70,10 +67,7 @@ export default function SettingsForm({ serverId }: { serverId: string }) {
         onSubmit={form.handleSubmit(onSubmit)}
         className="gap-8 flex flex-col"
       >
-        <div
-          className="gap-4 lg:gap-x-8 2xl:gap-x-16 grid grid-rows-18 lg:grid-rows-9 
-        2xl:grid-rows-6 grid-flow-col"
-        >
+        <div className="gap-4 lg:gap-x-8 2xl:gap-x-16 grid items-start lg:grid-flow-col lg:grid-rows-[repeat(9,auto)] 2xl:grid-rows-[repeat(6,auto)]">
           <FormElement
             name={"defaultOptions.Name"}
             label="Server Name"
@@ -111,6 +105,7 @@ export default function SettingsForm({ serverId }: { serverId: string }) {
 
           <FormElement
             name={"defaultOptions.NextCallVoteTimeOut"}
+            tooltip="Time players have to vote on a call vote before it expires."
             label="Call Vote Timeout"
             description="The timeout for call vote in seconds."
             placeholder="Call vote timeout..."
@@ -121,6 +116,7 @@ export default function SettingsForm({ serverId }: { serverId: string }) {
 
           <FormElement
             name={"defaultOptions.CallVoteRatio"}
+            tooltip="Share of players that must vote yes for a call vote to pass."
             label="Call Vote Ratio"
             description="The ratio for call vote in %."
             placeholder="Call vote ratio..."
@@ -130,6 +126,7 @@ export default function SettingsForm({ serverId }: { serverId: string }) {
           />
           <FormElement
             name={"defaultOptions.HideServer"}
+            tooltip="Hidden servers are left out of the public server list; players can still join through a direct link or invite."
             label="Server Visibility"
             description="The visibility of the server."
             options={[
@@ -162,6 +159,7 @@ export default function SettingsForm({ serverId }: { serverId: string }) {
 
           <FormElement
             name={"defaultOptions.KeepPlayerSlots"}
+            tooltip="When on, slots taken by spectators stay reserved so players can still join up to the player limit."
             label="Keep Player Slots"
             description="Keep player slots for spectators."
             type="checkbox"
@@ -178,6 +176,7 @@ export default function SettingsForm({ serverId }: { serverId: string }) {
 
           <FormElement
             name={"defaultOptions.AutoSaveReplays"}
+            tooltip="Saves replays of finished runs on the server automatically."
             label="Auto Save Replays"
             description="Auto save replays."
             type="checkbox"
@@ -201,6 +200,7 @@ export default function SettingsForm({ serverId }: { serverId: string }) {
 
           <FormElement
             name={"downloadRate"}
+            tooltip="Download bandwidth limit of the server (kbps)."
             label="Download Rate"
             description="The download rate of the server."
             placeholder="Download rate..."
@@ -211,6 +211,7 @@ export default function SettingsForm({ serverId }: { serverId: string }) {
 
           <FormElement
             name={"uploadRate"}
+            tooltip="Upload bandwidth limit of the server (kbps)."
             label="Upload Rate"
             description="The upload rate of the server."
             placeholder="Upload rate..."
@@ -221,6 +222,7 @@ export default function SettingsForm({ serverId }: { serverId: string }) {
 
           <FormElement
             name={"profileSkins"}
+            tooltip="Lets players use the skins from their Nadeo profile on this server."
             label="Profile Skins"
             description="Enable profile skins."
             type="checkbox"
@@ -239,6 +241,22 @@ export default function SettingsForm({ serverId }: { serverId: string }) {
             label="Record Events"
             description="Store every event the server sends, including chat. Needs an event archive set up by the operator."
             type="checkbox"
+          />
+
+          <FormElement
+            name={"chatLogEnabled"}
+            label="Chat Log"
+            description="Keep player chat so moderators can search it on the Players page. Commands are not stored."
+            type="checkbox"
+          />
+
+          <FormElement
+            name={"chatLogRetentionDays"}
+            label="Chat Log Retention"
+            description="Days to keep chat messages (1-365). Older messages are deleted, also after the chat log is turned off."
+            placeholder="30"
+            className="w-26"
+            type="number"
           />
         </div>
 

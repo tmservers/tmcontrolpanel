@@ -18,6 +18,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { Spinner } from "@/components/ui/spinner";
 import {
   useTmeventsConnection,
   useTmeventsEventData,
@@ -307,7 +308,7 @@ export function TmeventsImport({
         open={open}
         onOpenChange={(next) => (next ? setOpen(true) : close())}
       >
-        <DialogContent className="w-[calc(100vw-2rem)] max-w-lg max-h-[90vh] overflow-y-auto">
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
           <DialogHeader>
             <DialogTitle>Import from Trackmania Events</DialogTitle>
             <DialogDescription>
@@ -406,9 +407,7 @@ export function TmeventsImport({
                     )}
                   </div>
                   {eventId && !draft && event.isPending && (
-                    <p className="text-sm text-muted-foreground">
-                      Loading event...
-                    </p>
+                    <Spinner className="text-sm">Loading event</Spinner>
                   )}
                   {event.error && (
                     <p role="alert" className="text-sm text-destructive">
@@ -424,9 +423,7 @@ export function TmeventsImport({
               )}
 
               {step > 0 && !draft && event.isPending && (
-                <p className="text-sm text-muted-foreground">
-                  Loading event...
-                </p>
+                <Spinner className="text-sm">Loading event</Spinner>
               )}
 
               {draft && current && (

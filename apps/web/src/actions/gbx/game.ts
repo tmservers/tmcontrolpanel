@@ -85,20 +85,21 @@ export async function loadMatchSettings(
       `group:servers:${serverId}:moderator`,
       `group:servers:${serverId}:admin`,
     ],
-    (session) =>
-      matchSettingsFileAs(
+    async (session) => {
+      await matchSettingsFileAs(
         actorFromSession(session),
         serverId,
         "load",
         filename,
-      ),
+      );
+    },
   );
 }
 
 export async function appendPlaylist(
   serverId: string,
   filename: string,
-): Promise<ServerResponse> {
+): Promise<ServerResponse<{ added?: number }>> {
   assertResourceId(serverId);
   return doServerActionWithAuth(
     [
@@ -129,20 +130,21 @@ export async function saveMatchSettings(
       `group:servers:${serverId}:moderator`,
       `group:servers:${serverId}:admin`,
     ],
-    (session) =>
-      matchSettingsFileAs(
+    async (session) => {
+      await matchSettingsFileAs(
         actorFromSession(session),
         serverId,
         "save",
         filename,
-      ),
+      );
+    },
   );
 }
 
 export async function insertPlaylist(
   serverId: string,
   filename: string,
-): Promise<ServerResponse> {
+): Promise<ServerResponse<{ added?: number }>> {
   assertResourceId(serverId);
   return doServerActionWithAuth(
     [

@@ -1,5 +1,6 @@
 "use client";
 
+import TableRowsSkeleton from "@/components/skeletons/table-rows";
 import {
   ColumnDef,
   flexRender,
@@ -64,6 +65,8 @@ export function PaginationTable<TData, TValue, TArgs, TActionArgs>({
   const [searchInput, setSearchInput] = useState("");
   const [globalFilter, setGlobalFilter] = useState("");
 
+  const queryFilterKey = JSON.stringify(queryFilters);
+
   const { data, totalCount, loading, error, refetch } = usePaginationAPI<TData>(
     endpoint,
     pagination,
@@ -77,7 +80,7 @@ export function PaginationTable<TData, TValue, TArgs, TActionArgs>({
       ...prev,
       pageIndex: 0,
     }));
-  }, [globalFilter]);
+  }, [globalFilter, queryFilterKey]);
 
   useEffect(() => {
     const timeout = setTimeout(() => {
@@ -132,7 +135,7 @@ export function PaginationTable<TData, TValue, TArgs, TActionArgs>({
       )}
 
       {error && (
-        <p role="alert" className="text-sm text-destructive">
+        <p role="alert" className="text-xs/relaxed text-destructive">
           Failed to load results: {error.message}
         </p>
       )}
@@ -182,14 +185,10 @@ export function PaginationTable<TData, TValue, TArgs, TActionArgs>({
                 </TableRow>
               ))
             ) : loading ? (
-              <TableRow>
-                <TableCell
-                  colSpan={table.getAllColumns().length}
-                  className="h-24"
-                >
-                  <p className="text-muted-foreground">Loading...</p>
-                </TableCell>
-              </TableRow>
+              <TableRowsSkeleton
+                columns={table.getVisibleLeafColumns().length}
+                rows={Math.min(pagination.pageSize, 10)}
+              />
             ) : (
               <TableRow>
                 <TableCell

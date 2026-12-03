@@ -16,6 +16,7 @@ import {
 } from "@/components/ui/sidebar";
 import { routes } from "@/routes";
 import {
+  IconChartLine,
   IconClipboardText,
   IconCloud,
   IconKey,
@@ -38,6 +39,7 @@ export default async function NavAdmin({
   canViewAuditLogs,
   canViewCodriver,
   canViewApiKeys,
+  canViewMetrics,
 }: {
   canViewUsers: boolean;
   canViewGroups: boolean;
@@ -47,63 +49,80 @@ export default async function NavAdmin({
   canViewAuditLogs: boolean;
   canViewCodriver: boolean;
   canViewApiKeys: boolean;
+  canViewMetrics: boolean;
 }) {
   const group: NavGroup = {
     name: "Admin",
     items: [
       {
         name: "Users",
+        tour: "nav-admin-users",
         url: routes.admin.users,
         icon: IconUserCog,
         auth: canViewUsers,
       },
       {
         name: "Groups",
+        tour: "nav-admin-groups",
         url: routes.admin.groups,
         icon: IconUsersGroup,
         auth: canViewGroups,
       },
       {
         name: "Roles",
+        tour: "nav-admin-roles",
         url: routes.admin.roles,
         icon: IconClipboardText,
         auth: canViewRoles,
       },
       {
         name: "Servers",
+        tour: "nav-admin-servers",
         url: routes.admin.servers,
         icon: IconServerCog,
         auth: canViewServers,
       },
       {
         name: "Hetzner",
+        tour: "nav-admin-hetzner",
         url: routes.admin.hetzner,
         icon: IconCloud,
         auth: canViewHetzner,
       },
       {
         name: "Audit Logs",
+        tour: "nav-admin-audit-logs",
         url: routes.admin.auditLogs,
         icon: IconLogs,
         auth: canViewAuditLogs,
       },
       {
         name: "Codriver",
+        tour: "nav-admin-codriver",
         url: routes.admin.codriver,
         icon: IconRobot,
         auth: canViewCodriver,
       },
       {
         name: "API Keys",
+        tour: "nav-admin-api-keys",
         url: routes.admin.apiKeys,
         icon: IconKey,
         auth: canViewApiKeys,
+      },
+      {
+        name: "Metrics",
+        tour: "nav-admin-metrics",
+        url: routes.admin.metrics,
+        icon: IconChartLine,
+        auth: canViewMetrics,
       },
     ],
   };
 
   return (
     <SidebarGroup
+      data-tour="nav-admin"
       className="group-data-[collapsible=icon]:hidden select-none"
       key={group.name || "default"}
     >
@@ -120,7 +139,7 @@ export default async function NavAdmin({
                   defaultOpen={item.isActive}
                   className="group/collapsible"
                 >
-                  <SidebarMenuItem>
+                  <SidebarMenuItem data-tour={item.tour}>
                     <CollapsibleTrigger asChild>
                       <SidebarMenuButton tooltip={item.name} asChild>
                         {item.url ? (
@@ -167,7 +186,7 @@ export default async function NavAdmin({
                   </SidebarMenuItem>
                 </Collapsible>
               ) : (
-                <SidebarMenuItem key={item.name}>
+                <SidebarMenuItem key={item.name} data-tour={item.tour}>
                   <SidebarMenuButton asChild>
                     {item.url ? (
                       <Link href={item.url}>

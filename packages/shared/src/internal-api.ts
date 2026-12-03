@@ -59,6 +59,8 @@ export const internalPaths = {
   matchSettings: (id: string) => `/internal/servers/${id}/match-settings/load`,
   scriptSettings: (id: string) => `/internal/servers/${id}/script-settings`,
   pause: (id: string) => `/internal/servers/${id}/pause`,
+  uiModules: (id: string) => `/internal/servers/${id}/ui-modules`,
+  uiModulesReset: (id: string) => `/internal/servers/${id}/ui-modules/reset`,
   maps: (id: string) => `/internal/servers/${id}/maps`,
   mapsRemove: (id: string) => `/internal/servers/${id}/maps/remove`,
   mapsOrder: (id: string) => `/internal/servers/${id}/maps/order`,
@@ -87,6 +89,14 @@ export type GbxMulticallBody = z.infer<typeof gbxMulticallBodySchema>;
 export const chatMessageBodySchema = z.object({
   message: z.string().min(1),
   login: z.string().min(1).optional(),
+  // Panel sender to store in the chat log instead of the server's own echo
+  author: z
+    .object({
+      login: z.string().min(1),
+      nickName: z.string().min(1),
+      message: z.string().min(1),
+    })
+    .optional(),
 });
 export type ChatMessageBody = z.infer<typeof chatMessageBodySchema>;
 

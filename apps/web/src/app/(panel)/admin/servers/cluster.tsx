@@ -14,14 +14,17 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Hint, IconButton } from "@/components/ui/hint";
+import { Skeleton } from "@/components/ui/skeleton";
 import { getClusterOverview } from "@/lib/api-client/cluster";
 import { unwrap } from "@/lib/api-client/query";
 import { formatDuration } from "@/lib/utils";
 import type { ServerResponse } from "@/types/responses";
+import { IconRefresh, IconServer2 } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { ColumnDef } from "@tanstack/react-table";
 import { MoreHorizontal } from "lucide-react";
-import { createContext, useContext, useState } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import { toast } from "sonner";
 
 type Overview = Awaited<ReturnType<typeof getClusterOverview>>["data"];
@@ -51,14 +54,19 @@ function ServerActions({ server: s }: { server: Row }) {
     <div className="flex justify-end">
       <DropdownMenu>
         <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
+          <IconButton
+            label="Server actions"
+            delay={600}
             className="h-8 w-8 p-0"
             disabled={!canManage || pending}
+            disabledReason={
+              !canManage
+                ? "You do not have permission to manage the cluster"
+                : "Another cluster action is running"
+            }
           >
             <MoreHorizontal />
-            <span className="sr-only">Open menu</span>
-          </Button>
+          </IconButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end">
           {s.status && (
@@ -174,17 +182,31 @@ const columns: ColumnDef<Row>[] = [
     id: "status",
     header: "Status",
     cell: ({ row: { original: s } }) => (
-      <Badge variant="outline">
-        {s.held
-          ? "Held"
-          : !s.status
-            ? "Not running"
-            : s.status.isConnected
-              ? "Connected"
-              : s.status.isReconnecting
-                ? `Reconnecting in ${Math.max(0, Math.ceil(((s.status.reconnectingAt ?? Date.now()) - Date.now()) / 1000))}s`
-                : "Disconnected"}
-      </Badge>
+      <Hint
+        label={
+          s.held
+            ? "On hold: no worker connects until the hold is released"
+            : !s.status
+              ? "No worker currently runs this server's connection"
+              : s.status.isConnected
+                ? "A worker is connected to this server"
+                : s.status.isReconnecting
+                  ? "The worker is retrying the connection"
+                  : "A worker holds this server but is not connected"
+        }
+      >
+        <Badge variant="outline">
+          {s.held
+            ? "Held"
+            : !s.status
+              ? "Not running"
+              : s.status.isConnected
+                ? "Connected"
+                : s.status.isReconnecting
+                  ? `Reconnecting in ${Math.max(0, Math.ceil(((s.status.reconnectingAt ?? Date.now()) - Date.now()) / 1000))}s`
+                  : "Disconnected"}
+        </Badge>
+      </Hint>
     ),
   },
   {
@@ -205,6 +227,30 @@ const columns: ColumnDef<Row>[] = [
     cell: ({ row }) => <ServerActions server={row.original} />,
   },
 ];
+
+function SectionHeading({
+  title,
+  description,
+}: {
+  title: string;
+  description: string;
+}) {
+  return (
+    <div className="flex flex-col gap-1">
+      <h2 className="font-heading text-base font-semibold">{title}</h2>
+      <p className="text-sm text-muted-foreground">{description}</p>
+    </div>
+  );
+}
+
+function WorkerStat({ label, value }: { label: string; value: ReactNode }) {
+  return (
+    <div className="flex flex-col">
+      <dt className="text-xs text-muted-foreground">{label}</dt>
+      <dd className="text-sm font-medium tabular-nums">{value}</dd>
+    </div>
+  );
+}
 
 export default function AdminClusterPage({
   canManage,
@@ -234,73 +280,152 @@ export default function AdminClusterPage({
     }
   }
   const data = query.data;
-  if (!data) return <p>{query.error?.message ?? "Loading cluster…"}</p>;
+  if (!data) {
+    if (query.error) {
+      return (
+        <p role="alert" className="text-sm text-destructive">
+          {query.error.message}
+        </p>
+      );
+    }
+    return (
+      <div role="status" aria-busy="true" className="flex flex-col gap-4">
+        <span className="sr-only">Loading cluster</span>
+        <Skeleton className="h-24 w-full" />
+        <Skeleton className="h-64 w-full" />
+      </div>
+    );
+  }
   const workers = data.workers;
+  const serverNames = new Map(data.servers.map((s) => [s.id, s.name]));
   return (
-    <div className="flex flex-col gap-4">
-      {query.error && <p role="alert">{query.error.message}</p>}
+    <div className="flex flex-col gap-8">
+      {query.error && (
+        <p role="alert" className="text-sm text-destructive">
+          {query.error.message}
+        </p>
+      )}
       {data.mode === "single" ? (
-        <p>Cluster controls require GBX_WORKERS of 1 or more.</p>
+        <p className="text-sm text-muted-foreground">
+          Cluster controls require GBX_WORKERS of 1 or more.
+        </p>
       ) : (
         <section className="flex flex-col gap-4">
-          <h2 className="text-xl font-semibold">Workers</h2>
-          {Array.from(new Set(workers.map((w) => w.nodeId))).map((node) => (
-            <div key={node} className="rounded border p-4">
-              <h3 className="font-semibold">{node}</h3>
-              {workers
-                .filter((w) => w.nodeId === node)
-                .map((w) => (
-                  <div
-                    key={w.id}
-                    className="flex flex-wrap items-center gap-4 py-2"
-                  >
-                    <span>{w.id}</span>
-                    <span>PID: {w.pid ?? "—"}</span>
-                    <span>
-                      Uptime:{" "}
-                      {w.startedAt === null
-                        ? "—"
-                        : formatDuration(Date.now() - w.startedAt)}
-                    </span>
-                    <span>{w.servers.length} servers</span>
-                    <Button
-                      disabled={!canManage || pending}
-                      variant="outline"
-                      onClick={() =>
-                        setConfirmation({
-                          title: "Restart worker",
-                          description:
-                            "Gracefully restart this worker process. Its servers will reconnect.",
-                          action: () => cluster.restartWorker(w.id),
-                        })
-                      }
+          <SectionHeading
+            title="Workers"
+            description="GBX worker processes grouped by the node they run on. Each card lists the servers whose connection that worker holds."
+          />
+          {Array.from(new Set(workers.map((w) => w.nodeId))).map((node) => {
+            const nodeWorkers = workers.filter((w) => w.nodeId === node);
+            return (
+              <div key={node} className="flex flex-col gap-2">
+                <div className="flex items-center gap-2 text-sm">
+                  <IconServer2 className="size-4 text-muted-foreground" />
+                  <span className="font-medium">{node}</span>
+                  <span className="text-muted-foreground">
+                    {nodeWorkers.length}{" "}
+                    {nodeWorkers.length === 1 ? "worker" : "workers"}
+                  </span>
+                </div>
+                <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+                  {nodeWorkers.map((w) => (
+                    <div
+                      key={w.id}
+                      className="flex flex-col gap-3 rounded-lg border bg-card p-4"
                     >
-                      Restart
-                    </Button>
-                  </div>
-                ))}
-            </div>
-          ))}
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="truncate font-mono text-sm font-medium">
+                          {w.id}
+                        </span>
+                        <Hint
+                          label={
+                            !canManage
+                              ? "You do not have permission to manage the cluster"
+                              : pending
+                                ? "Another cluster action is running"
+                                : undefined
+                          }
+                          wrap
+                        >
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            disabled={!canManage || pending}
+                            onClick={() =>
+                              setConfirmation({
+                                title: "Restart worker",
+                                description:
+                                  "Gracefully restart this worker process. Its servers will reconnect.",
+                                action: () => cluster.restartWorker(w.id),
+                              })
+                            }
+                          >
+                            <IconRefresh />
+                            Restart
+                          </Button>
+                        </Hint>
+                      </div>
+                      <dl className="grid grid-cols-3 gap-2">
+                        <WorkerStat label="PID" value={w.pid ?? "—"} />
+                        <WorkerStat
+                          label="Uptime"
+                          value={
+                            w.startedAt === null
+                              ? "—"
+                              : formatDuration(Date.now() - w.startedAt)
+                          }
+                        />
+                        <WorkerStat label="Servers" value={w.servers.length} />
+                      </dl>
+                      {w.servers.length > 0 ? (
+                        <div className="flex flex-wrap gap-1">
+                          {w.servers.map((id) => (
+                            <Hint key={id} label="Server held by this worker">
+                              <Badge variant="secondary">
+                                {serverNames.get(id) ?? id}
+                              </Badge>
+                            </Hint>
+                          ))}
+                        </div>
+                      ) : (
+                        <p className="text-xs text-muted-foreground">
+                          No servers on this worker.
+                        </p>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              </div>
+            );
+          })}
         </section>
       )}
-      <ClusterActions.Provider
-        value={{
-          canManage,
-          pending,
-          mode: data.mode,
-          workers,
-          run,
-          confirm: setConfirmation,
-        }}
-      >
-        <DataTable
-          columns={columns}
-          // The service lists servers in Redis scan order
-          data={[...data.servers].sort((a, b) => a.name.localeCompare(b.name))}
-          getRowId={(row) => row.id}
-          filter
+      <section className="flex flex-col gap-4">
+        <SectionHeading
+          title="Servers"
+          description="Which worker holds each server's connection and how long its lease has left. Use the row menu to move, claim or hold a server."
         />
-      </ClusterActions.Provider>
+        <ClusterActions.Provider
+          value={{
+            canManage,
+            pending,
+            mode: data.mode,
+            workers,
+            run,
+            confirm: setConfirmation,
+          }}
+        >
+          <DataTable
+            columns={columns}
+            // The service lists servers in Redis scan order
+            data={[...data.servers].sort((a, b) =>
+              a.name.localeCompare(b.name),
+            )}
+            getRowId={(row) => row.id}
+            filter
+          />
+        </ClusterActions.Provider>
+      </section>
       {confirmation && (
         <ConfirmModal
           isOpen={!pending}

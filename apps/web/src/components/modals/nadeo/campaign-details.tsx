@@ -9,6 +9,7 @@ import PlaylistMapCard from "@/components/nadeo/playlist-map-card";
 import { Button } from "@/components/ui/button";
 import { DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
+import { Skeleton } from "@/components/ui/skeleton";
 import { useQueryErrorToast } from "@/hooks/use-query-error-toast";
 import { getClubCampaignWithMaps } from "@/lib/api-client/nadeo";
 import { queryKeys, unwrap } from "@/lib/api-client/query";
@@ -141,12 +142,25 @@ export default function CampaignDetailsModal({
   if (!data) return null;
 
   return (
-    <ModalContent className="max-w-[min(64rem,calc(100vw-2rem))]">
+    <ModalContent className="sm:max-w-[min(64rem,calc(100vw-2rem))]">
       <DialogHeader className="pr-6">
         <DialogTitle>Campaign Details</DialogTitle>
       </DialogHeader>
 
-      {loading && <span>Loading...</span>}
+      {loading && (
+        <div role="status" aria-busy="true" className="flex flex-col gap-4">
+          <span className="sr-only">Loading details</span>
+          <div className="flex flex-col gap-4 lg:flex-row">
+            <Skeleton className="aspect-video w-full lg:w-80" />
+            <div className="flex flex-1 flex-col gap-3">
+              <Skeleton className="h-5 w-2/3" />
+              <Skeleton className="h-3 w-1/2" />
+              <Skeleton className="h-3 w-1/3" />
+            </div>
+          </div>
+          <Skeleton className="h-48 w-full" />
+        </div>
+      )}
 
       {error && <span>{error}</span>}
 

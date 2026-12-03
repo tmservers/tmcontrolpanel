@@ -15,6 +15,9 @@ and dark themes.
   use the same variants.
 - Use `FileUploadButton` for file imports that appear as buttons. It provides an
   ordinary keyboard-accessible button and opens a hidden file input.
+- Use `FileDropzone` for file fields in forms and dialogs. It supports drag and
+  drop, checks `accept` and `maxSize` for dropped files too, and lists the
+  selected files with a remove button.
 - Use the shared `Label`, `Checkbox`, `Badge`, `Tabs` and modal components rather
   than styling native equivalents in feature components.
 

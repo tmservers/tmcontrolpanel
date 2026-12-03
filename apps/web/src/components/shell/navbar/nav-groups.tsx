@@ -5,12 +5,7 @@ import {
 } from "@/actions/database/groups";
 import IconNadeo from "@/components/icons/nadeo";
 import IconTmx from "@/components/icons/tmx-svg";
-import { Button } from "@/components/ui/button";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
+import { IconButton } from "@/components/ui/hint";
 import {
   SidebarGroup,
   SidebarGroupContent,
@@ -18,12 +13,9 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
-  SidebarMenuSub,
-  SidebarMenuSubButton,
-  SidebarMenuSubItem,
 } from "@/components/ui/sidebar";
+import { Skeleton } from "@/components/ui/skeleton";
 import { generatePath, getErrorMessage, hasPermissionSync } from "@/lib/utils";
-import { useNotifications } from "@/providers/notification-provider";
 import { useServers } from "@/providers/servers-provider";
 import { connectionRoutes, routePermissions, routes } from "@/routes";
 import { UserGroup } from "@/types/auth";
@@ -31,11 +23,14 @@ import { ServerError } from "@/types/responses";
 import {
   IconActivity,
   IconAdjustmentsAlt,
+  IconCalendarTime,
   IconChevronDown,
   IconChevronUp,
   IconDeviceDesktop,
   IconDeviceGamepad,
   IconFileDescription,
+  IconHeartbeat,
+  IconHistory,
   IconKey,
   IconMap,
   IconRobot,
@@ -44,14 +39,27 @@ import {
   IconSettings,
   IconStopwatch,
   IconUsers,
+  IconWebhook,
 } from "@tabler/icons-react";
 import { ServerInfo } from "@tmcontrolpanel/shared";
-import { ChevronRight } from "lucide-react";
 import { Session } from "next-auth";
 import { useSession } from "next-auth/react";
-import Link from "next/link";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { ServerSelectItem } from "./server-select-item";
+
+export type ServerNavSection = "main" | "config" | "automation";
+
+export interface ServerNavItem {
+  name: string;
+  url: string;
+  icon?: React.ElementType;
+  auth?: boolean;
+  needsConnection?: boolean;
+  section: ServerNavSection;
+  // Rendered as a sub-item under the item with this name
+  parent?: string;
+}
 
 export interface ServerNavGroup {
   id: string;
@@ -62,13 +70,7 @@ export interface ServerNavGroup {
     isConnected: boolean;
     isActive: boolean;
     icon?: React.ElementType;
-    items?: {
-      name: string;
-      url: string;
-      icon?: React.ElementType;
-      auth?: boolean;
-      needsConnection?: boolean;
-    }[];
+    items?: ServerNavItem[];
   }[];
 }
 
@@ -85,19 +87,7 @@ export function getServerGroup(
     isActive: serverId === server.id,
     items: [
       {
-        name: "Settings",
-        url: generatePath(routes.servers.settings, {
-          id: server.id,
-        }),
-        icon: IconAdjustmentsAlt,
-        auth: hasPermissionSync(
-          session,
-          routePermissions.servers.settings,
-          server.id,
-        ),
-        needsConnection: connectionRoutes.includes(routes.servers.settings),
-      },
-      {
+        section: "main",
         name: "Game",
         url: generatePath(routes.servers.game, {
           id: server.id,
@@ -106,19 +96,16 @@ export function getServerGroup(
         needsConnection: connectionRoutes.includes(routes.servers.game),
       },
       {
-        name: "Maps",
-        url: generatePath(routes.servers.maps, {
+        section: "main",
+        name: "Live",
+        url: generatePath(routes.servers.live, {
           id: server.id,
         }),
-        icon: IconMap,
-        auth: hasPermissionSync(
-          session,
-          routePermissions.servers.maps,
-          server.id,
-        ),
-        needsConnection: connectionRoutes.includes(routes.servers.maps),
+        icon: IconActivity,
+        needsConnection: connectionRoutes.includes(routes.servers.live),
       },
       {
+        section: "main",
         name: "Players",
         url: generatePath(routes.servers.players, {
           id: server.id,
@@ -132,35 +119,22 @@ export function getServerGroup(
         needsConnection: connectionRoutes.includes(routes.servers.players),
       },
       {
-        name: "Live",
-        url: generatePath(routes.servers.live, {
+        section: "main",
+        name: "Maps",
+        url: generatePath(routes.servers.maps, {
           id: server.id,
         }),
-        icon: IconActivity,
-        needsConnection: connectionRoutes.includes(routes.servers.live),
-      },
-      {
-        name: "Records",
-        url: generatePath(routes.servers.records, {
-          id: server.id,
-        }),
-        icon: IconStopwatch,
-        needsConnection: connectionRoutes.includes(routes.servers.records),
-      },
-      {
-        name: "Plugins",
-        url: generatePath(routes.servers.plugins, {
-          id: server.id,
-        }),
-        icon: IconDeviceDesktop,
+        icon: IconMap,
         auth: hasPermissionSync(
           session,
-          routePermissions.servers.plugins,
+          routePermissions.servers.maps,
           server.id,
         ),
-        needsConnection: connectionRoutes.includes(routes.servers.plugins),
+        needsConnection: connectionRoutes.includes(routes.servers.maps),
       },
       {
+        section: "main",
+        parent: "Maps",
         name: "TMX",
         url: generatePath(routes.servers.tmx, {
           id: server.id,
@@ -174,6 +148,8 @@ export function getServerGroup(
         needsConnection: connectionRoutes.includes(routes.servers.tmx),
       },
       {
+        section: "main",
+        parent: "Maps",
         name: "Nadeo",
         url: generatePath(routes.servers.nadeo, {
           id: server.id,
@@ -187,6 +163,44 @@ export function getServerGroup(
         needsConnection: connectionRoutes.includes(routes.servers.nadeo),
       },
       {
+        section: "main",
+        name: "Records",
+        url: generatePath(routes.servers.records, {
+          id: server.id,
+        }),
+        icon: IconStopwatch,
+        needsConnection: connectionRoutes.includes(routes.servers.records),
+      },
+      {
+        section: "config",
+        name: "Settings",
+        url: generatePath(routes.servers.settings, {
+          id: server.id,
+        }),
+        icon: IconAdjustmentsAlt,
+        auth: hasPermissionSync(
+          session,
+          routePermissions.servers.settings,
+          server.id,
+        ),
+        needsConnection: connectionRoutes.includes(routes.servers.settings),
+      },
+      {
+        section: "config",
+        name: "Plugins",
+        url: generatePath(routes.servers.plugins, {
+          id: server.id,
+        }),
+        icon: IconDeviceDesktop,
+        auth: hasPermissionSync(
+          session,
+          routePermissions.servers.plugins,
+          server.id,
+        ),
+        needsConnection: connectionRoutes.includes(routes.servers.plugins),
+      },
+      {
+        section: "config",
         name: "Advanced",
         url: generatePath(routes.servers.advanced, {
           id: server.id,
@@ -200,19 +214,83 @@ export function getServerGroup(
         needsConnection: connectionRoutes.includes(routes.servers.advanced),
       },
       {
-        name: "Codriver",
-        url: generatePath(routes.servers.codriver, {
+        section: "config",
+        name: "Snapshots",
+        url: generatePath(routes.servers.snapshots, {
           id: server.id,
         }),
-        icon: IconRobot,
+        icon: IconHistory,
         auth: hasPermissionSync(
           session,
-          routePermissions.servers.codriver,
+          routePermissions.servers.snapshots,
+          server.id,
+        ),
+        // Saved snapshots stay viewable while the server is offline
+        needsConnection: false,
+      },
+      // Only servers with a file manager have a Files page
+      ...(server.hasFileManager
+        ? [
+            {
+              name: "Files",
+              section: "config" as const,
+              url: generatePath(routes.servers.files, {
+                id: server.id,
+              }),
+              icon: IconFileDescription,
+              auth: hasPermissionSync(
+                session,
+                routePermissions.servers.files,
+                server.id,
+              ),
+              needsConnection: connectionRoutes.includes(routes.servers.files),
+            },
+          ]
+        : []),
+      {
+        section: "automation",
+        name: "Scheduled tasks",
+        url: generatePath(routes.servers.scheduledTasks, {
+          id: server.id,
+        }),
+        icon: IconCalendarTime,
+        auth: hasPermissionSync(
+          session,
+          routePermissions.servers.scheduledTasks,
           server.id,
         ),
         needsConnection: false,
       },
       {
+        section: "automation",
+        name: "Health watchdog",
+        url: generatePath(routes.servers.watchdog, {
+          id: server.id,
+        }),
+        icon: IconHeartbeat,
+        auth: hasPermissionSync(
+          session,
+          routePermissions.servers.watchdog,
+          server.id,
+        ),
+        needsConnection: false,
+      },
+      {
+        section: "automation",
+        name: "Webhooks",
+        url: generatePath(routes.servers.webhooks, {
+          id: server.id,
+        }),
+        icon: IconWebhook,
+        auth: hasPermissionSync(
+          session,
+          routePermissions.servers.webhooks,
+          server.id,
+        ),
+        needsConnection: false,
+      },
+      {
+        section: "automation",
         name: "API Keys",
         url: generatePath(routes.servers.apiKeys, {
           id: server.id,
@@ -225,31 +303,28 @@ export function getServerGroup(
         ),
         needsConnection: false,
       },
-    ],
+      {
+        section: "automation",
+        name: "Codriver",
+        url: generatePath(routes.servers.codriver, {
+          id: server.id,
+        }),
+        icon: IconRobot,
+        auth: hasPermissionSync(
+          session,
+          routePermissions.servers.codriver,
+          server.id,
+        ),
+        needsConnection: false,
+      },
+    ] satisfies ServerNavItem[],
   };
-
-  if (server.hasFileManager) {
-    serverGroup.items.push({
-      name: "Files",
-      url: generatePath(routes.servers.files, {
-        id: server.id,
-      }),
-      icon: IconFileDescription,
-      auth: hasPermissionSync(
-        session,
-        routePermissions.servers.files,
-        server.id,
-      ),
-      needsConnection: connectionRoutes.includes(routes.servers.files),
-    });
-  }
 
   return serverGroup;
 }
 
 export default function NavGroups() {
   const { data: session } = useSession();
-  const { notifications } = useNotifications();
 
   const { servers, serverId, loading } = useServers();
 
@@ -377,15 +452,21 @@ export default function NavGroups() {
     return (
       <SidebarGroup className="group-data-[collapsible=icon]:hidden select-none">
         <SidebarGroupContent className="flex flex-col gap-2">
-          <SidebarMenu>
-            <SidebarMenuItem>
-              <SidebarMenuButton asChild>
-                <div className="flex items-center gap-2 text-muted-foreground">
-                  <IconServer />
-                  <span>Loading...</span>
-                </div>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
+          <span className="sr-only" role="status">
+            Loading servers
+          </span>
+          {/* Fixed widths; the random ones of SidebarMenuSkeleton break hydration */}
+          <Skeleton className="mx-2 h-3 w-24" />
+          <SidebarMenu aria-hidden>
+            {["w-3/4", "w-1/2", "w-2/3"].map((width) => (
+              <SidebarMenuItem
+                key={width}
+                className="flex h-8 items-center gap-2 px-2"
+              >
+                <Skeleton className="size-4 rounded-md" />
+                <Skeleton className={`h-4 ${width}`} />
+              </SidebarMenuItem>
+            ))}
           </SidebarMenu>
         </SidebarGroupContent>
       </SidebarGroup>
@@ -418,20 +499,22 @@ export default function NavGroups() {
       <SidebarGroupLabel className="flex items-center justify-between">
         <span>{group.name}</span>
         <div className="flex items-center gap-1">
-          <Button
-            size="sidebar"
-            variant="ghost"
+          <IconButton
+            label="Move group up"
+            delay={600}
+            size="icon-xs"
             onClick={() => moveGroup(group.id, "up")}
           >
             <IconChevronUp className="w-4 h-4" />
-          </Button>
-          <Button
-            size="sidebar"
-            variant="ghost"
+          </IconButton>
+          <IconButton
+            label="Move group down"
+            delay={600}
+            size="icon-xs"
             onClick={() => moveGroup(group.id, "down")}
           >
             <IconChevronDown className="w-4 h-4" />
-          </Button>
+          </IconButton>
         </div>
       </SidebarGroupLabel>
       <SidebarGroupContent className="flex flex-col gap-2">
@@ -446,106 +529,15 @@ export default function NavGroups() {
               </SidebarMenuButton>
             </SidebarMenuItem>
           ) : (
-            group.servers.map((server) =>
-              server.items && server.items.length > 0 ? (
-                <Collapsible
-                  key={server.id}
-                  asChild
-                  defaultOpen={server.isActive}
-                  className="group/collapsible"
-                >
-                  <SidebarMenuItem>
-                    <CollapsibleTrigger asChild>
-                      <SidebarMenuButton tooltip={server.name} asChild>
-                        <div className="select-none cursor-pointer group/item">
-                          {server.icon && <server.icon />}
-                          <span className="overflow-hidden text-ellipsis text-nowrap flex items-center">
-                            {server.name}
-                            {notifications.some(
-                              (n) => n.serverId === server.id && !n.read,
-                            ) && (
-                              <span className="ml-2 h-3 w-3 text-center rounded-full bg-destructive text-[8px]">
-                                {
-                                  notifications.filter(
-                                    (n) => n.serverId === server.id && !n.read,
-                                  ).length
-                                }
-                              </span>
-                            )}
-                          </span>
-                          <div className="hidden group-hover/item:flex ml-auto items-end">
-                            <Button
-                              size="sidebar"
-                              variant="ghost"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                moveServer(group.id, server.id, "up");
-                              }}
-                            >
-                              <IconChevronUp className="w-4 h-4" />
-                            </Button>
-                            <Button
-                              size="sidebar"
-                              variant="ghost"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                moveServer(group.id, server.id, "down");
-                              }}
-                            >
-                              <IconChevronDown className="w-4 h-4" />
-                            </Button>
-                          </div>
-                          <ChevronRight className="ml-auto group-hover/item:ml-0 transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
-                        </div>
-                      </SidebarMenuButton>
-                    </CollapsibleTrigger>
-                    <CollapsibleContent>
-                      <SidebarMenuSub>
-                        {server.items
-                          .filter((i) => i.auth || i.auth === undefined)
-                          .map((item) => (
-                            <SidebarMenuSubItem key={item.name}>
-                              {!(
-                                !server.isConnected && item.needsConnection
-                              ) ? (
-                                <SidebarMenuSubButton asChild>
-                                  {item.url ? (
-                                    <Link href={item.url}>
-                                      {item.icon && <item.icon />}
-                                      <span>{item.name}</span>
-                                    </Link>
-                                  ) : (
-                                    <div>
-                                      {item.icon && <item.icon />}
-                                      <span>{item.name}</span>
-                                    </div>
-                                  )}
-                                </SidebarMenuSubButton>
-                              ) : (
-                                <SidebarMenuSubButton asChild isDisabled>
-                                  <div>
-                                    {item.icon && <item.icon />}
-                                    <span>{item.name}</span>
-                                  </div>
-                                </SidebarMenuSubButton>
-                              )}
-                            </SidebarMenuSubItem>
-                          ))}
-                      </SidebarMenuSub>
-                    </CollapsibleContent>
-                  </SidebarMenuItem>
-                </Collapsible>
-              ) : (
-                <SidebarMenuItem key={server.name}>
-                  <SidebarMenuButton asChild>
-                    <div>
-                      {server.icon && <server.icon />}
-                      <span>{server.name}</span>
-                    </div>
-                  </SidebarMenuButton>
-                </SidebarMenuItem>
-              ),
-            )
+            group.servers.map((server) => (
+              <ServerSelectItem
+                key={server.id}
+                server={server}
+                onMove={(direction) =>
+                  moveServer(group.id, server.id, direction)
+                }
+              />
+            ))
           )}
         </SidebarMenu>
       </SidebarGroupContent>

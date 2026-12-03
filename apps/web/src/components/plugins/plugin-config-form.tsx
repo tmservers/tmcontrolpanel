@@ -4,6 +4,7 @@ import { TmText } from "@/components/tm-text";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { FileUploadButton } from "@/components/ui/file-upload-button";
+import { IconButton } from "@/components/ui/hint";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { SearchInput } from "@/components/ui/search-input";
@@ -29,6 +30,7 @@ import {
   IconDownload,
   IconPlus,
   IconTrash,
+  IconUpload,
   IconX,
 } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
@@ -322,18 +324,17 @@ export function PluginConfigForm({
                 [...path, String(index)],
                 true,
                 keys[index],
-                <Button
-                  type="button"
+                <IconButton
                   variant="destructive"
-                  size="icon"
-                  aria-label={`Remove ${label} item ${index + 1}`}
+                  label={`Remove ${label} item ${index + 1}`}
+                  delay={600}
                   onClick={() => {
                     keys.splice(index, 1);
                     update(items.filter((_, i) => i !== index));
                   }}
                 >
                   <IconTrash />
-                </Button>,
+                </IconButton>,
               )}
             </div>
           ))}
@@ -479,13 +480,20 @@ export function PluginConfigForm({
       );
     } else if (field.type === "boolean") {
       control = (
-        <div className="flex items-center gap-2">
+        <div className="flex items-start gap-2">
           <Checkbox
             id={inputId}
             checked={value === true}
             onCheckedChange={(checked) => update(checked === true)}
           />
-          <Label htmlFor={inputId}>{label}</Label>
+          <div className="flex flex-col gap-0.5">
+            <Label htmlFor={inputId}>{label}</Label>
+            {field.description && (
+              <p className="text-xs/relaxed text-muted-foreground">
+                {field.description}
+              </p>
+            )}
+          </div>
         </div>
       );
     } else if (field.type === "string" && field.widget === "user") {
@@ -539,17 +547,16 @@ export function PluginConfigForm({
                     }
                   />
                 )}
-                <Button
-                  type="button"
+                <IconButton
                   variant="destructive"
-                  size="icon"
-                  aria-label={`Remove step ${index + 1}`}
+                  label={`Remove step ${index + 1}`}
+                  delay={600}
                   onClick={() =>
                     update(steps.filter((_, i) => i !== index).join(","))
                   }
                 >
                   <IconTrash />
-                </Button>
+                </IconButton>
               </div>
             );
           })}
@@ -594,7 +601,7 @@ export function PluginConfigForm({
       control = (
         <div className="flex gap-2">
           <Select value={String(value ?? "")} onValueChange={update}>
-            <SelectTrigger id={inputId} className="w-full">
+            <SelectTrigger id={inputId} className="w-full min-w-0">
               <SelectValue placeholder="Choose..." />
             </SelectTrigger>
             <SelectContent>
@@ -612,15 +619,13 @@ export function PluginConfigForm({
             </SelectContent>
           </Select>
           {!required && (
-            <Button
-              type="button"
+            <IconButton
               variant="outline"
-              size="icon"
-              aria-label={`Clear ${label}`}
+              label={`Clear ${label}`}
               onClick={() => update("")}
             >
               <IconX />
-            </Button>
+            </IconButton>
           )}
         </div>
       );
@@ -705,8 +710,10 @@ export function PluginConfigForm({
               )}
             </Label>
           )}
-        {field.description && (
-          <p className="text-xs text-muted-foreground">{field.description}</p>
+        {field.description && field.type !== "boolean" && (
+          <p className="text-xs/relaxed text-muted-foreground">
+            {field.description}
+          </p>
         )}
         {rowAction && field.type !== "object" ? (
           <div className="flex items-start gap-2">
@@ -775,11 +782,7 @@ export function PluginConfigForm({
         ) : (
           renderObject(schema, values, [])
         )}
-        <div className="flex flex-wrap justify-between gap-2">
-          <Button type="button" variant="outline" onClick={onClose}>
-            <IconX />
-            Close
-          </Button>
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-4">
           <div className="flex flex-wrap gap-2">
             {onExport && (
               <Button
@@ -788,7 +791,7 @@ export function PluginConfigForm({
                 onClick={() => void onExport()}
               >
                 <IconDownload />
-                Export Config
+                Export
               </Button>
             )}
             <FileUploadButton
@@ -798,8 +801,14 @@ export function PluginConfigForm({
                 event.target.value = "";
               }}
             >
-              Import Config
+              <IconUpload />
+              Import
             </FileUploadButton>
+          </div>
+          <div className="flex flex-wrap gap-2">
+            <Button type="button" variant="ghost" onClick={onClose}>
+              Close
+            </Button>
             <Button type="submit" disabled={saving}>
               <IconDeviceFloppy />
               Save

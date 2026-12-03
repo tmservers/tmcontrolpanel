@@ -2,14 +2,22 @@ import type { DbClient, Maps, Notifications, Prisma } from "@tmcontrolpanel/db";
 import {
   resolveServerTheme,
   resolveTheme,
+  uiModuleOverridesSchema,
+  watchdogSettingsSchema,
   type NotificationDto,
   type PlayerInfo,
   type PluginManifest,
+  type UiModuleOverride,
+  type WatchdogSettings,
 } from "@tmcontrolpanel/shared";
 import { decryptServerCredential } from "@tmcontrolpanel/shared/server-credentials";
 import type {
+  ActiveGroupBan,
+  ChatLogEntry,
+  ChatLogRepository,
   FirstPartyInstall,
   FirstPartyRepository,
+  GroupBanRepository,
   LocalRecord,
   MapMetadata,
   MapRecord,
@@ -17,7 +25,9 @@ import type {
   MatchRepository,
   NewMap,
   NotificationRepository,
+  OnlinePlayer,
   PlayerRepository,
+  PlayerSessionRepository,
   PluginCatalogRepository,
   PluginPackageRepository,
   PluginStorageRepository,
@@ -25,9 +35,13 @@ import type {
   PluginYank,
   RecordInput,
   RecordRepository,
+  ScheduledTaskRecord,
+  ScheduledTaskRepository,
+  ScheduledTaskRunRecord,
   ServerPluginRecord,
   ServerRecord,
   ServerRepository,
+  UiModuleRepository,
   UserRepository,
   YankedInstall,
 } from "../../core/ports";
@@ -69,6 +83,13 @@ function metadataFields(metadata: MapMetadata | null) {
     thumbnailUrl: metadata?.thumbnailUrl ?? null,
     uploadCheck: new Date(),
   };
+}
+
+// A stored row that no longer passes the schema turns the watchdog off rather than guessing
+function toWatchdogSettings(row: unknown): WatchdogSettings | null {
+  if (!row) return null;
+  const parsed = watchdogSettingsSchema.safeParse(row);
+  return parsed.success ? parsed.data : null;
 }
 
 const serverPluginInclude = {
@@ -121,6 +142,7 @@ export class PrismaServerRepository implements ServerRepository {
       where: { id: serverId, deletedAt: null },
       include: {
         serverPlugins: { include: serverPluginInclude },
+        watchdog: true,
         groupServers: {
           where: { group: { deletedAt: null } },
           select: { group: { select: { theme: true, createdAt: true } } },
@@ -146,6 +168,10 @@ export class PrismaServerRepository implements ServerRepository {
       ),
       enableHelpCommand: server.enableHelpCommand,
       recordEvents: server.recordEvents,
+      chatLog: {
+        enabled: server.chatLogEnabled,
+        retentionDays: server.chatLogRetentionDays,
+      },
       theme: resolveTheme(server.theme, groupThemes),
       themeData: resolveServerTheme(server.theme, groupThemes),
       chat: {
@@ -159,6 +185,7 @@ export class PrismaServerRepository implements ServerRepository {
         mapListChangeMessage: server.mapListChangeMessage,
       },
       plugins: server.serverPlugins.map(toPluginRecord),
+      watchdog: toWatchdogSettings(server.watchdog),
     };
   }
 
@@ -190,6 +217,21 @@ export class PrismaServerRepository implements ServerRepository {
       where: { serverId, pluginId },
       data: { enabled },
     });
+  }
+}
+
+export class PrismaUiModuleRepository implements UiModuleRepository {
+  constructor(private readonly db: DbClient) {}
+
+  // A row that no longer matches the schema is ignored rather than sent to the game
+  async find(serverId: string, script: string): Promise<UiModuleOverride[]> {
+    const row = await this.db.serverUiModules.findUnique({
+      where: { serverId_script: { serverId, script } },
+      select: { modules: true },
+    });
+    if (!row) return [];
+    const parsed = uiModuleOverridesSchema.safeParse(row.modules);
+    return parsed.success ? parsed.data : [];
   }
 }
 
@@ -689,6 +731,242 @@ export class PrismaFirstPartyRepository implements FirstPartyRepository {
       }
 
       return result;
+    });
+  }
+}
+
+export class PrismaScheduledTaskRepository implements ScheduledTaskRepository {
+  constructor(private readonly db: DbClient) {}
+
+  async listEnabled(serverId: string): Promise<ScheduledTaskRecord[]> {
+    return this.db.scheduledTasks.findMany({
+      where: { serverId, enabled: true, deletedAt: null },
+      select: {
+        id: true,
+        serverId: true,
+        name: true,
+        type: true,
+        params: true,
+        cron: true,
+        intervalMinutes: true,
+        timezone: true,
+        nextRunAt: true,
+      },
+    });
+  }
+
+  async claim(
+    taskId: string,
+    expected: Date | null,
+    next: Date | null,
+  ): Promise<boolean> {
+    const { count } = await this.db.scheduledTasks.updateMany({
+      where: {
+        id: taskId,
+        nextRunAt: expected,
+        enabled: true,
+        deletedAt: null,
+      },
+      data: { nextRunAt: next },
+    });
+    return count === 1;
+  }
+
+  async recordRun(run: ScheduledTaskRunRecord): Promise<void> {
+    await this.db.$transaction([
+      this.db.scheduledTasks.updateMany({
+        where: { id: run.taskId },
+        data: {
+          lastRunAt: run.startedAt,
+          lastStatus: run.status,
+          lastError: run.error,
+          lastDurationMs: run.durationMs,
+        },
+      }),
+      // Same shape the panel writes, so runs show up in the server's audit log
+      this.db.auditLogs.create({
+        data: {
+          userId: null,
+          action: "server.scheduled-tasks.run",
+          targetType: "server",
+          targetId: run.serverId,
+          details: {
+            taskId: run.taskId,
+            name: run.name,
+            type: run.type,
+            status: run.status,
+            scheduledFor: run.scheduledFor.toISOString(),
+            durationMs: run.durationMs,
+            ...(run.details && {
+              result: run.details as Prisma.InputJsonObject,
+            }),
+          },
+          error: run.error,
+        },
+      }),
+    ]);
+  }
+}
+
+export class PrismaGroupBanRepository implements GroupBanRepository {
+  constructor(private readonly db: DbClient) {}
+
+  async findActive(
+    serverId: string,
+    login: string,
+    now: Date,
+  ): Promise<ActiveGroupBan | null> {
+    const bans = await this.findBannedLogins(serverId, [login], now);
+    return bans.get(login) ?? null;
+  }
+
+  async findBannedLogins(
+    serverId: string,
+    logins: string[],
+    now: Date,
+  ): Promise<Map<string, ActiveGroupBan>> {
+    const rows = await this.db.groupBans.findMany({
+      where: {
+        login: { in: logins },
+        group: { deletedAt: null, groupServers: { some: { serverId } } },
+        OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+      },
+      select: {
+        login: true,
+        reason: true,
+        expiresAt: true,
+        group: { select: { name: true } },
+      },
+      orderBy: { createdAt: "asc" },
+    });
+    const bans = new Map<string, ActiveGroupBan>();
+    for (const row of rows) {
+      if (bans.has(row.login)) continue;
+      bans.set(row.login, {
+        groupName: row.group.name,
+        reason: row.reason,
+        expiresAt: row.expiresAt,
+      });
+    }
+    return bans;
+  }
+}
+
+export class PrismaChatLogRepository implements ChatLogRepository {
+  constructor(private readonly db: DbClient) {}
+
+  async append(serverId: string, entries: ChatLogEntry[]): Promise<void> {
+    await this.db.chatMessages.createMany({
+      data: entries.map((entry) => ({ serverId, ...entry })),
+    });
+  }
+
+  async prune(serverId: string, before: Date): Promise<number> {
+    const { count } = await this.db.chatMessages.deleteMany({
+      where: { serverId, createdAt: { lt: before } },
+    });
+    return count;
+  }
+}
+
+// VARCHAR(191) on MySQL
+const NICKNAME_MAX = 191;
+// Two missed heartbeats (5 min each) plus slack
+const STALE_SESSION_MS = 11 * 60_000;
+
+export class PrismaPlayerSessionRepository implements PlayerSessionRepository {
+  constructor(private readonly db: DbClient) {}
+
+  async open(serverId: string, player: OnlinePlayer, at: Date): Promise<void> {
+    await this.db.playerSessions.updateMany({
+      where: { serverId, login: player.login, endedAt: null },
+      data: { endedAt: at, lastSeenAt: at },
+    });
+    await this.db.playerSessions.create({
+      data: {
+        serverId,
+        login: player.login,
+        nickName: player.nickName.slice(0, NICKNAME_MAX),
+        connectedAt: at,
+        lastSeenAt: at,
+      },
+    });
+  }
+
+  // lastSeenAt <= at: a late write from a previous owner must not end sessions the new owner opened
+  async close(serverId: string, login: string, at: Date): Promise<void> {
+    await this.db.playerSessions.updateMany({
+      where: { serverId, login, endedAt: null, lastSeenAt: { lte: at } },
+      data: { lastSeenAt: at, endedAt: at },
+    });
+  }
+
+  async sync(
+    serverId: string,
+    online: OnlinePlayer[],
+    at: Date,
+  ): Promise<void> {
+    const sessions = await this.db.playerSessions.findMany({
+      where: { serverId, endedAt: null },
+      select: { id: true, login: true, lastSeenAt: true, connectedAt: true },
+      orderBy: { connectedAt: "desc" },
+    });
+    const onlineLogins = new Set(online.map((player) => player.login));
+    const freshSince = at.getTime() - STALE_SESSION_MS;
+    const kept = new Map<string, string>();
+    const ended: typeof sessions = [];
+    for (const session of sessions) {
+      // Newest first; a stale one is from before an outage and would count the downtime as playtime
+      const fresh = session.lastSeenAt.getTime() >= freshSince;
+      if (
+        fresh &&
+        onlineLogins.has(session.login) &&
+        !kept.has(session.login)
+      ) {
+        kept.set(session.login, session.id);
+      } else {
+        ended.push(session);
+      }
+    }
+
+    for (const session of ended) {
+      // updateMany: the row may be gone if the player deleted their account meanwhile
+      await this.db.playerSessions.updateMany({
+        where: { id: session.id },
+        data: { endedAt: session.lastSeenAt },
+      });
+    }
+    if (kept.size > 0) {
+      await this.db.playerSessions.updateMany({
+        where: { id: { in: [...kept.values()] } },
+        data: { lastSeenAt: at },
+      });
+    }
+    const missing = online.filter((player) => !kept.has(player.login));
+    if (missing.length > 0) {
+      await this.db.playerSessions.createMany({
+        data: missing.map((player) => ({
+          serverId,
+          login: player.login,
+          nickName: player.nickName.slice(0, NICKNAME_MAX),
+          connectedAt: at,
+          lastSeenAt: at,
+        })),
+      });
+    }
+  }
+
+  async touch(serverId: string, at: Date): Promise<void> {
+    await this.db.playerSessions.updateMany({
+      where: { serverId, endedAt: null, lastSeenAt: { lte: at } },
+      data: { lastSeenAt: at },
+    });
+  }
+
+  async closeAll(serverId: string, at: Date): Promise<void> {
+    await this.db.playerSessions.updateMany({
+      where: { serverId, endedAt: null, lastSeenAt: { lte: at } },
+      data: { lastSeenAt: at, endedAt: at },
     });
   }
 }

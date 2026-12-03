@@ -1,19 +1,21 @@
 "use client";
 import { createServer } from "@/actions/database/servers";
 import FormElement from "@/components/form/form-element";
+import FormSkeleton from "@/components/skeletons/form";
 import { Button } from "@/components/ui/button";
 import { Form, FormLabel } from "@/components/ui/form";
+import { IconButton } from "@/components/ui/hint";
 import { useSearchUsers } from "@/hooks/use-search-users";
-import { UserServerRole } from "@tmcontrolpanel/db";
 import { getErrorMessage } from "@/lib/utils";
 import { HetznerServerCache } from "@/types/api/hetzner/servers";
+import { ServerError } from "@/types/responses";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { IconPlus, IconTrash } from "@tabler/icons-react";
+import { UserServerRole } from "@tmcontrolpanel/db";
 import { useSession } from "next-auth/react";
 import { DefaultValues, useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { AddServerSchema, AddServerSchemaType } from "./add-server-schema";
-import { ServerError } from "@/types/responses";
 
 export default function AddServerForm({
   callback,
@@ -22,7 +24,7 @@ export default function AddServerForm({
   callback?: () => void;
   recentlyCreatedServers?: HetznerServerCache[];
 }) {
-  const { data: session } = useSession();
+  const { data: session, update } = useSession();
 
   const { search, searchResults, searching, loading } = useSearchUsers({
     defaultUsers: session ? [session.user.id] : [],
@@ -86,6 +88,8 @@ export default function AddServerForm({
         throw new ServerError(error, "CreateServerError");
       }
       toast.success("Server successfully added");
+      // Refreshes the session so the sidebar picks up the new server and group
+      void update();
       if (callback) {
         callback();
       }
@@ -97,7 +101,7 @@ export default function AddServerForm({
   }
 
   if (loading) {
-    return <span className="text-muted-foreground">Loading...</span>;
+    return <FormSkeleton fields={6} />;
   }
 
   return (
@@ -159,7 +163,7 @@ export default function AddServerForm({
           <FormLabel className="text-sm">Users</FormLabel>
           {userFields.map((field, index) => (
             <div key={field.id} className="flex gap-2">
-              <div className="flex-1">
+              <div className="min-w-0 flex-1">
                 <FormElement
                   name={`userServers.${index}.userId`}
                   className="w-full"
@@ -183,15 +187,16 @@ export default function AddServerForm({
                 }))}
                 type="select"
               />
-              <Button
+              <IconButton
+                label="Remove User"
+                delay={600}
                 type="button"
                 variant="destructive"
                 size={"icon"}
                 onClick={() => remove(index)}
               >
                 <IconTrash />
-                <span className="sr-only">Remove User</span>
-              </Button>
+              </IconButton>
             </div>
           ))}
 

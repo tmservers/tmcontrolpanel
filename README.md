@@ -224,11 +224,14 @@ Make sure to update or add the environment variables for the services in your `d
   - `GBX_WORKERS` (default `1`): Worker processes. Set `0` to roll back to the single-process mode.
   - `GBX_NODE_ID` (default hostname): Unique id per container.
   - `GBX_LEASE_TTL_MS` (default `15000`, minimum `6000`): Lease lifetime in milliseconds. Workers renew every TTL/3.
+  - `METRICS_TOKEN` (optional, at least 32 characters when set): Enables `GET /metrics` on port `3100`, which then requires `Authorization: Bearer <METRICS_TOKEN>`.
+  - `METRICS_PORT` (optional), `METRICS_HOST` (default `127.0.0.1`): A separate metrics-only listener that serves `GET /metrics` **without authentication**. Set the host to `0.0.0.0` only on a private network. With neither `METRICS_TOKEN` nor `METRICS_PORT` set, the Prometheus endpoint is off; the panel's **Admin > Metrics** page works either way. See [Prometheus metrics](docs/metrics.md).
   - `PANEL_INTERNAL_URL`, `PANEL_INTERNAL_TOKEN` (optional): The panel address the service uses for Codriver `/co` commands (`http://tmcontrolpanel:3000`), and the same token as the `tmcontrolpanel` container. Empty turns `/co` off.
   - `LOG_LEVEL`, `SENTRY_DSN`, `SENTRY_ENVIRONMENT` (optional): Logging and error reporting of the service.
   - `MARKETPLACE_INDEX_URL`, `MARKETPLACE_CHECK_MINUTES` (optional): The plugin marketplace the service checks for withdrawn plugin versions, and how often (default every 30 minutes). Empty URL turns the check off.
   - `EVENT_ARCHIVE_ENDPOINT`, `EVENT_ARCHIVE_BUCKET`, `EVENT_ARCHIVE_ACCESS_KEY_ID`, `EVENT_ARCHIVE_SECRET_ACCESS_KEY` (optional): S3-compatible bucket (such as Cloudflare R2) that stores raw callbacks of servers with **Record Events** on. Set all four to turn the archive on, or none to keep it off; setting only some stops the service at startup. See [Event archive](docs/event-archive.md).
   - `EVENT_ARCHIVE_SPOOL_DIR` (default `/data/events`), `EVENT_ARCHIVE_SPOOL_MB` (default `1024`), `EVENT_ARCHIVE_SKIP_REPLIES` (default `false`): Local spool for events not uploaded yet, its size limit, and whether to skip script callbacks that answer a `responseid`. The compose files mount the `event-spool` volume at `/data/events`, so pending events survive a container recreate.
+  - `WEBHOOK_ALLOWED_PRIVATE_HOSTS` (default empty): Comma-separated hostnames/IPs allowed as private webhook destinations; `*` allows all. See [Outbound webhooks](docs/webhooks.md).
 
 - **Dedicated Server Environment Variables**:
   - `TM_MASTERSERVER_LOGIN`: Login for the dedicated server (same as `NADEO_SERVER_LOGIN` in TMControlPanel).
@@ -540,6 +543,11 @@ Admins of a server can install plugins from the marketplace on the **Plugins** p
 - [Plugin SDK](docs/plugin-sdk.md): writing, testing and publishing a plugin.
 - [First-party plugins](docs/first-party-plugins.md): the first-party plugins published in the registry.
 - [Event archive](docs/event-archive.md): record and read raw dedicated server callbacks in Cloudflare R2.
+- [Chat log](docs/chat-log.md): opt in to storing and searching player chat messages.
+- [Outbound webhooks](docs/webhooks.md): configure event deliveries and verify signed requests.
+- [Health watchdog](docs/health-watchdog.md): configure per-server health checks and recovery actions.
+- [Server configuration snapshots](docs/server-snapshots.md): compare, restore, and clone server configurations.
+- [Shared ban lists](docs/group-bans.md): manage and enforce bans across a server group.
 
 ---
 

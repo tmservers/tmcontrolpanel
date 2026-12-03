@@ -22,6 +22,7 @@ declare module "next-auth" {
       adminGroups: AdminGroup[];
       projects: UserProject[];
       servers: UserServer[];
+      guideCompleted: boolean;
     };
     expires: ISODateString;
   }
@@ -45,5 +46,6 @@ declare module "next-auth/jwt" {
     adminGroups: AdminGroup[];
     projects: UserProject[];
     servers: UserServer[];
+    guideCompleted: boolean;
   }
 }

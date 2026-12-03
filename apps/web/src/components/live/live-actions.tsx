@@ -1,6 +1,7 @@
 "use client";
 import { pauseMatch, triggerModeScriptEventArray } from "@/actions/gbx/game";
 import { getErrorMessage } from "@/lib/utils";
+import { ServerError } from "@/types/responses";
 import {
   IconChevronRight,
   IconChevronsRight,
@@ -10,7 +11,6 @@ import {
 import { toast } from "sonner";
 import { Button } from "../ui/button";
 import { Separator } from "../ui/separator";
-import { ServerError } from "@/types/responses";
 
 interface LiveActionsProps {
   serverId: string;
@@ -87,7 +87,12 @@ export default function LiveActions({
       <Separator />
       <div className="flex gap-2 flex-wrap">
         {pauseAvailable && (
-          <Button variant={"outline"} collapse="sm" onClick={handlePause}>
+          <Button
+            variant={"outline"}
+            collapse="sm"
+            aria-label={isPaused ? "Resume" : "Pause"}
+            onClick={handlePause}
+          >
             {isPaused ? <IconPlayerPlay /> : <IconPlayerPause />}
             {isPaused ? "Resume" : "Pause"}
           </Button>

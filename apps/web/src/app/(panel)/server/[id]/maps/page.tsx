@@ -1,5 +1,6 @@
 import Jukebox from "@/components/maps/jukebox";
 import ServerMaps from "@/components/maps/server-maps";
+import { PageHeader } from "@/components/shell/page-header";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { hasPermission } from "@/lib/auth";
 import { getLogger } from "@/lib/logger";
@@ -29,28 +30,39 @@ export default async function ServerMapsPage({
     redirect(routes.dashboard);
   }
 
-  const { data: maps } = await getMapList(id);
-  const { data: jukebox } = await getJukebox(id);
+  // Local maps depend on the file manager being up, so only that pair runs in sequence
+  const loadLocalMaps = async (): Promise<{
+    fmHealth: boolean;
+    localMaps: LocalMapInfo[];
+  }> => {
+    let fmHealth = false;
+    try {
+      fmHealth = await getFileManagerHealth(id);
+    } catch (error) {
+      log.error({ meta, error }, "Failed to fetch file manager");
+    }
+    if (!fmHealth) {
+      return { fmHealth, localMaps: [] };
+    }
 
-  let fmHealth = false;
-  try {
-    fmHealth = await getFileManagerHealth(id);
-  } catch (error) {
-    log.error({ meta, error }, "Failed to fetch file manager");
-  }
-
-  let localMaps: LocalMapInfo[] = [];
-  if (fmHealth) {
     try {
       const { data } = await getLocalMaps(id);
-      localMaps = data;
+      return { fmHealth, localMaps: data };
     } catch (error) {
       log.error({ meta, error }, "Failed to fetch local maps");
+      return { fmHealth, localMaps: [] };
     }
-  }
+  };
+
+  const [{ data: maps }, { data: jukebox }, { fmHealth, localMaps }] =
+    await Promise.all([getMapList(id), getJukebox(id), loadLocalMaps()]);
 
   return (
     <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Maps"
+        description="The maps on this server and the jukebox queue."
+      />
       <Tabs defaultValue="maps" className="w-full">
         <TabsList className="w-full">
           <TabsTrigger value="maps">Server Maps</TabsTrigger>

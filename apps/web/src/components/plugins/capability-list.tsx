@@ -1,4 +1,5 @@
 import { Badge } from "@/components/ui/badge";
+import { Hint } from "@/components/ui/hint";
 import { cn } from "@/lib/utils";
 import {
   IconAlertTriangle,
@@ -87,9 +88,9 @@ export function CapabilityBadges({ capabilities }: { capabilities: string[] }) {
         .map((capability) => {
           const info = describeCapability(capability);
           return (
-            <Badge key={capability} variant="outline" title={info.description}>
-              {info.label}
-            </Badge>
+            <Hint key={capability} label={info.description} wrap>
+              <Badge variant="outline">{info.label}</Badge>
+            </Hint>
           );
         })}
     </div>

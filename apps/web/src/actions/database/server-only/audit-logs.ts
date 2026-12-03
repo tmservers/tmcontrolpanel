@@ -3,6 +3,15 @@ import { getClient } from "@/lib/dbclient";
 import { Prisma } from "@tmcontrolpanel/db";
 import "server-only";
 
+// AuditLogs.error is VARCHAR(191) on MySQL; callers with long errors should shorten them first
+export const MAX_AUDIT_ERROR_LENGTH = 191;
+
+// Last resort so a long free-text error can't fail the write it describes
+function truncateError(error?: string): string | undefined {
+  if (!error || error.length <= MAX_AUDIT_ERROR_LENGTH) return error;
+  return `${error.slice(0, MAX_AUDIT_ERROR_LENGTH - 1)}…`;
+}
+
 export function auditLogData(
   // null for a player without a panel account
   userId: string | null,
@@ -18,7 +27,7 @@ export function auditLogData(
     targetType: action.split(".")[0],
     targetId,
     details,
-    error,
+    error: truncateError(error),
     ...(apiKeyId && { apiKeyId }),
   };
 }

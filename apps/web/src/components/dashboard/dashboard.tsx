@@ -1,21 +1,27 @@
 "use client";
 
+import QuickSetupModal from "@/components/modals/hetzner/quick-setup";
+import Modal from "@/components/modals/modal";
+import AddServerModal from "@/components/modals/servers/add-server";
 import { Badge } from "@/components/ui/badge";
-import { buttonVariants } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import {
   Card,
   CardAction,
   CardContent,
   CardDescription,
+  CardFooter,
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import { Hint } from "@/components/ui/hint";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
   useDashboardActivity,
   useDashboardAdminStats,
   useDashboardHetzner,
 } from "@/hooks/use-dashboard";
+import { queryKeys } from "@/lib/api-client/query";
 import { cn, generatePath, hasPermissionSync } from "@/lib/utils";
 import { useServers } from "@/providers/servers-provider";
 import { routePermissions, routes } from "@/routes";
@@ -26,8 +32,10 @@ import type {
 } from "@/services/dashboard";
 import {
   IconActivity,
+  IconArrowNarrowRight,
   IconCloud,
   IconKey,
+  IconPlus,
   IconPuzzle,
   IconServer,
   IconServerOff,
@@ -35,23 +43,60 @@ import {
   IconUsers,
   IconUsersGroup,
 } from "@tabler/icons-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { ServerInfo } from "@tmcontrolpanel/shared";
 import { Session } from "next-auth";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 
 export default function Dashboard() {
-  const { data: session } = useSession();
+  const { data: session, update } = useSession();
   const { servers, loading } = useServers();
+  const queryClient = useQueryClient();
+  const [quickSetupOpen, setQuickSetupOpen] = useState(false);
 
   if (!session) return null;
 
   const online = servers.filter((s) => s.isConnected).length;
   const projects = session.user.projects;
+  const canUseHetzner = hasPermissionSync(
+    session,
+    routePermissions.admin.hetzner.create,
+  );
+  const canAddServer = hasPermissionSync(
+    session,
+    routePermissions.admin.servers.create,
+  );
+  const showGetStarted =
+    !loading && servers.length === 0 && (canUseHetzner || canAddServer);
 
   return (
-    <div className="flex flex-col gap-6 p-4 lg:p-6">
+    <div className="flex flex-col gap-6">
+      {showGetStarted && (
+        <GetStartedCards
+          canUseHetzner={canUseHetzner}
+          canAddServer={canAddServer}
+          onQuickSetup={() => setQuickSetupOpen(true)}
+          onServerAdded={() => void update()}
+        />
+      )}
+
+      {/* Outside the empty state, so the wizard stays open once the new server is listed */}
+      <Modal
+        isOpen={quickSetupOpen}
+        setIsOpen={setQuickSetupOpen}
+        closeOnBackdropClick={false}
+      >
+        <QuickSetupModal
+          onSubmit={() =>
+            queryClient.invalidateQueries({
+              queryKey: queryKeys.dashboard("hetzner"),
+            })
+          }
+        />
+      </Modal>
+
       <div className="grid gap-4 grid-cols-2 xl:grid-cols-4">
         <StatCard
           title="Servers online"
@@ -73,6 +118,67 @@ export default function Dashboard() {
       </div>
 
       {session.user.admin && <AdminSection />}
+    </div>
+  );
+}
+
+function GetStartedCards({
+  canUseHetzner,
+  canAddServer,
+  onQuickSetup,
+  onServerAdded,
+}: {
+  canUseHetzner: boolean;
+  canAddServer: boolean;
+  onQuickSetup: () => void;
+  onServerAdded: () => void;
+}) {
+  return (
+    <div
+      data-tour="get-started"
+      className={cn(
+        "grid gap-4",
+        canUseHetzner && canAddServer && "sm:grid-cols-2",
+      )}
+    >
+      {canUseHetzner && (
+        <Card className="gap-6 py-6">
+          <CardHeader>
+            <CardTitle>Host a Trackmania server</CardTitle>
+            <CardDescription>
+              Rent a Hetzner Cloud server and have it running in the panel
+              within about 5 minutes, for a few euros a month.
+            </CardDescription>
+          </CardHeader>
+          <CardFooter className="mt-auto">
+            <Button onClick={onQuickSetup}>
+              Quick setup
+              <IconArrowNarrowRight />
+            </Button>
+          </CardFooter>
+        </Card>
+      )}
+
+      {canAddServer && (
+        <Card className="gap-6 py-6">
+          <CardHeader>
+            <CardTitle>Connect an existing server</CardTitle>
+            <CardDescription>
+              Already running a dedicated server? Add its XML-RPC host and
+              credentials.
+            </CardDescription>
+          </CardHeader>
+          <CardFooter className="mt-auto">
+            <Modal closeOnBackdropClick={false}>
+              <AddServerModal onSubmit={onServerAdded} />
+              <Button variant="outline">
+                <IconPlus />
+                Add server
+              </Button>
+            </Modal>
+          </CardFooter>
+        </Card>
+      )}
     </div>
   );
 }
@@ -168,7 +274,7 @@ function ServersCard({
   );
 
   return (
-    <Card className="gap-6 py-6">
+    <Card data-tour="dashboard-servers" className="gap-6 py-6">
       <CardHeader>
         <CardTitle>Your servers</CardTitle>
         <CardDescription>Live connection status</CardDescription>
@@ -209,10 +315,22 @@ function ServersCard({
                 <span className="flex-1 truncate font-medium">
                   {server.name}
                 </span>
-                {role && <Badge variant="outline">{role}</Badge>}
-                <Badge variant={server.isConnected ? "default" : "secondary"}>
-                  {server.isConnected ? "Online" : "Offline"}
-                </Badge>
+                {role && (
+                  <Hint label="Your role on this server">
+                    <Badge variant="outline">{role}</Badge>
+                  </Hint>
+                )}
+                <Hint
+                  label={
+                    server.isConnected
+                      ? "The panel is connected to this server"
+                      : "The panel has no connection to this server. Live pages are unavailable, records still work."
+                  }
+                >
+                  <Badge variant={server.isConnected ? "default" : "secondary"}>
+                    {server.isConnected ? "Online" : "Offline"}
+                  </Badge>
+                </Hint>
               </Link>
             );
           })
@@ -292,7 +410,9 @@ function HetznerProject({
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
         <span className="font-medium truncate">{project.name}</span>
-        <Badge variant="outline">{project.role}</Badge>
+        <Hint label="Your role in this Hetzner project">
+          <Badge variant="outline">{project.role}</Badge>
+        </Hint>
         {canOpen && (
           <Link
             href={generatePath(routes.admin.hetznerServers, {
@@ -328,9 +448,11 @@ function HetznerProject({
                   {server.ipv4 && ` · ${server.ipv4}`}
                 </span>
               </div>
-              <Badge variant={STATUS_VARIANT[server.status]}>
-                {server.status}
-              </Badge>
+              <Hint label="Server status reported by Hetzner">
+                <Badge variant={STATUS_VARIANT[server.status]}>
+                  {server.status}
+                </Badge>
+              </Hint>
             </li>
           ))}
           {project.totalServers > project.servers.length && (
@@ -348,7 +470,7 @@ function AdminSection() {
   const { data, isLoading, isError, error } = useDashboardAdminStats();
 
   return (
-    <div className="flex flex-col gap-4">
+    <div data-tour="admin-section" className="flex flex-col gap-4">
       <div className="flex flex-col gap-1">
         <h2 className="text-xl font-semibold">Panel overview</h2>
         <p className="text-sm text-muted-foreground">

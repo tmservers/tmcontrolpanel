@@ -3,6 +3,7 @@ import type { GbxConnection } from "../gbx/connection";
 import type { LiveState } from "../live/live-state";
 import type { Logger } from "../logger";
 import type {
+  LocalRecord,
   MapRecord,
   MatchRepository,
   RecordInput,
@@ -20,6 +21,15 @@ export interface MatchRecorderDeps {
   users: UserRepository;
   syncMap(): Promise<void>;
   log: Logger;
+  // Called after a finish beats the best time on this server (and servers sharing records)
+  onServerRecord?: (record: ServerRecordEvent) => void;
+}
+
+export interface ServerRecordEvent {
+  map: MapRecord;
+  login: string;
+  time: number;
+  previous: LocalRecord | null;
 }
 
 // Persists matches, finishes and round results for the current map
@@ -27,6 +37,8 @@ export class MatchRecorder {
   private writes: Promise<void> = Promise.resolve();
   private finishedRound = "";
   private readonly finished = new Set<string>();
+  // Best known time per map uid; null when the map has none yet
+  private readonly bestTimes = new Map<string, number | null>();
 
   constructor(private readonly deps: MatchRecorderDeps) {}
 
@@ -67,13 +79,46 @@ export class MatchRecorder {
       if (repeated && matchId !== null && round !== null) {
         await this.detach(matchId, round, waypoint.login);
       }
-      await this.save({
+      const previous = await this.recordCandidate(map, waypoint.racetime);
+      const saved = await this.save({
         ...this.base(map, matchId, round),
         login: waypoint.login,
         time: waypoint.racetime,
         checkpoints: waypoint.curracecheckpoints || [],
       });
+      if (saved && previous !== undefined) {
+        this.bestTimes.set(map.uid, waypoint.racetime);
+        this.deps.onServerRecord?.({
+          map,
+          login: waypoint.login,
+          time: waypoint.racetime,
+          previous,
+        });
+      }
     });
+  }
+
+  // The record a time would beat, null when the map has none, undefined when it beats nothing.
+  // The cache saves a query per finish; a candidate is re-checked since group servers share records.
+  private async recordCandidate(
+    map: MapRecord,
+    time: number,
+  ): Promise<LocalRecord | null | undefined> {
+    if (!this.deps.onServerRecord || time <= 0) return undefined;
+    const cached = this.bestTimes.get(map.uid);
+    if (cached !== undefined && cached !== null && time >= cached)
+      return undefined;
+    try {
+      const best = await this.deps.records.findLocalRecord(
+        this.deps.serverId,
+        map.uid,
+      );
+      this.bestTimes.set(map.uid, best?.time ?? null);
+      return best && best.time <= time ? undefined : best;
+    } catch (error) {
+      this.deps.log.warn({ err: error }, "Could not look up the server record");
+      return undefined;
+    }
   }
 
   async recordRound(scores: Scores): Promise<void> {
@@ -186,11 +231,11 @@ export class MatchRecorder {
   }
 
   // A record can fail when the login has no users row yet; create it and retry once
-  private async save(record: RecordInput): Promise<void> {
+  private async save(record: RecordInput): Promise<boolean> {
     const { records, log } = this.deps;
     try {
       await records.save(record);
-      return;
+      return true;
     } catch (error) {
       log.warn(
         { err: error, login: record.login },
@@ -201,8 +246,10 @@ export class MatchRecorder {
     try {
       await this.ensureUser(record.login);
       await records.save(record);
+      return true;
     } catch (error) {
       log.error({ err: error, record }, "Failed to save record");
+      return false;
     }
   }
 

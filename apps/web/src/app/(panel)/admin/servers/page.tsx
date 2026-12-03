@@ -1,3 +1,4 @@
+import { PageHeader } from "@/components/shell/page-header";
 import { PaginationTable } from "@/components/table/pagination-table";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { auth, hasPermission } from "@/lib/auth";
@@ -14,14 +15,21 @@ export default async function AdminServersPage() {
     redirect(routes.dashboard);
   }
 
-  const canCreate = await hasPermission(routePermissions.admin.servers.create);
-  const canViewClients = (await auth())?.user.admin === true;
-
-  const { data: recentlyCreatedServers } =
-    await getRecentlyCreatedHetznerServers();
+  const [canCreate, canQuickSetup, session, { data: recentlyCreatedServers }] =
+    await Promise.all([
+      hasPermission(routePermissions.admin.servers.create),
+      hasPermission(routePermissions.admin.hetzner.create),
+      auth(),
+      getRecentlyCreatedHetznerServers(),
+    ]);
+  const canViewClients = session?.user.admin === true;
 
   return (
     <div className="flex flex-col gap-6">
+      <PageHeader
+        title="Servers"
+        description="Every dedicated server the panel connects to, and the GBX workers holding their connections."
+      />
       {canViewClients ? (
         <Tabs defaultValue="servers" className="w-full">
           <TabsList className="w-full">
@@ -35,7 +43,7 @@ export default async function AdminServersPage() {
               endpoint="/api/servers"
               actions={createActions}
               actionsAllowed={canCreate}
-              actionsArgs={{ recentlyCreatedServers }}
+              actionsArgs={{ recentlyCreatedServers, canQuickSetup }}
               filter
             />
           </TabsContent>
@@ -52,7 +60,7 @@ export default async function AdminServersPage() {
           endpoint="/api/servers"
           actions={createActions}
           actionsAllowed={canCreate}
-          actionsArgs={{ recentlyCreatedServers }}
+          actionsArgs={{ recentlyCreatedServers, canQuickSetup }}
           filter
         />
       )}

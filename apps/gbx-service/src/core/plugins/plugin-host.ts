@@ -55,6 +55,8 @@ export class PluginHost implements HelpProvider {
     private readonly createContext: ContextFactory,
     private readonly log: Logger,
     private readonly resolvePackage: PackageResolver = async () => null,
+    // Told when a plugin fails to start, e.g. to send a webhook
+    private readonly onLoadFailed?: (pluginId: string, error: unknown) => void,
   ) {
     this.definitions = new Map(definitions.map((d) => [d.id, d]));
   }
@@ -184,6 +186,7 @@ export class PluginHost implements HelpProvider {
       );
     } catch (error) {
       this.log.error({ err: error, pluginId: definition.id }, "Failed to load plugin");
+      this.onLoadFailed?.(definition.id, error);
       this.loaded.delete(definition.id);
       await this.safeDispose(definition.id, scope);
     }

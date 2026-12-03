@@ -15,6 +15,7 @@ import {
   IconExternalLink,
   IconFlag,
 } from "@tabler/icons-react";
+import { gameModeLabel } from "@tmcontrolpanel/shared";
 import Image from "next/image";
 import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
@@ -27,7 +28,8 @@ export default async function MarketplacePluginPage({
   params: Promise<{ slug: string }>;
 }) {
   const { slug } = await params;
-  if (!(await hasPermission(routePermissions.plugins.view))) redirect(routes.dashboard);
+  if (!(await hasPermission(routePermissions.plugins.view)))
+    redirect(routes.dashboard);
 
   const { data: plugin, error } = await getMarketplacePlugin(slug);
   if (error) {
@@ -41,7 +43,9 @@ export default async function MarketplacePluginPage({
   if (!plugin) notFound();
 
   const latest = plugin.latest;
-  const installedOn = plugin.servers.filter((s) => s.installed?.source === "marketplace");
+  const installedOn = plugin.servers.filter(
+    (s) => s.installed?.source === "marketplace",
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -55,7 +59,9 @@ export default async function MarketplacePluginPage({
               {latest && ` · version ${latest.version}`}
               {plugin.license && ` · ${plugin.license}`}
             </span>
-            <p className="max-w-2xl text-muted-foreground">{plugin.description}</p>
+            <p className="max-w-2xl text-muted-foreground">
+              {plugin.description}
+            </p>
             <div className="flex flex-wrap gap-1">
               {plugin.tags.map((tag) => (
                 <Badge key={tag} variant="outline">
@@ -69,19 +75,31 @@ export default async function MarketplacePluginPage({
         <div className="flex flex-wrap gap-2">
           <MarketplaceInstallButton plugin={plugin} />
           {plugin.repository && (
-            <a href={plugin.repository} {...external} className={buttonVariants({ variant: "outline" })}>
+            <a
+              href={plugin.repository}
+              {...external}
+              className={buttonVariants({ variant: "outline" })}
+            >
               <IconBrandGithub />
               Source
             </a>
           )}
           {plugin.homepage && (
-            <a href={plugin.homepage} {...external} className={buttonVariants({ variant: "outline" })}>
+            <a
+              href={plugin.homepage}
+              {...external}
+              className={buttonVariants({ variant: "outline" })}
+            >
               <IconExternalLink />
               Website
             </a>
           )}
           {plugin.reportUrl && (
-            <a href={plugin.reportUrl} {...external} className={buttonVariants({ variant: "ghost" })}>
+            <a
+              href={plugin.reportUrl}
+              {...external}
+              className={buttonVariants({ variant: "ghost" })}
+            >
               <IconFlag />
               Report
             </a>
@@ -92,7 +110,8 @@ export default async function MarketplacePluginPage({
       {plugin.conflict && (
         <Card className="flex flex-row items-center gap-3 p-4 text-sm">
           <IconAlertTriangle className="size-5 shrink-0 text-amber-500" />
-          {plugin.conflict} It can&apos;t be installed from the marketplace on this panel.
+          {plugin.conflict} It can&apos;t be installed from the marketplace on
+          this panel.
         </Card>
       )}
 
@@ -102,7 +121,9 @@ export default async function MarketplacePluginPage({
             {plugin.readme ? (
               <PluginMarkdown>{plugin.readme}</PluginMarkdown>
             ) : (
-              <p className="text-sm text-muted-foreground">This plugin has no README.</p>
+              <p className="text-sm text-muted-foreground">
+                This plugin has no README.
+              </p>
             )}
           </Card>
 
@@ -141,7 +162,9 @@ export default async function MarketplacePluginPage({
               <h2 className="font-semibold">Details</h2>
               <span>
                 <span className="text-muted-foreground">Game modes: </span>
-                {latest.gamemodes.length > 0 ? latest.gamemodes.join(", ") : "all"}
+                {latest.gamemodes.length > 0
+                  ? latest.gamemodes.map(gameModeLabel).join(", ")
+                  : "All"}
               </span>
               <span>
                 <span className="text-muted-foreground">Chat commands: </span>
@@ -178,19 +201,33 @@ export default async function MarketplacePluginPage({
           <Card className="flex flex-col gap-3 p-6">
             <h2 className="font-semibold">Versions</h2>
             {plugin.versions.map((version) => (
-              <div key={version.version} className="flex flex-col gap-1 text-sm">
+              <div
+                key={version.version}
+                className="flex flex-col gap-1 text-sm"
+              >
                 <div className="flex items-center gap-2">
-                  <span className={cn("font-medium", version.yanked && "line-through")}>
+                  <span
+                    className={cn(
+                      "font-medium",
+                      version.yanked && "line-through",
+                    )}
+                  >
                     {version.version}
                   </span>
                   <span className="text-xs text-muted-foreground">
                     {new Date(version.publishedAt).toLocaleDateString()}
                   </span>
-                  {version.yanked && <Badge variant="destructive">Withdrawn</Badge>}
-                  {!version.compatible && <Badge variant="outline">Needs a newer panel</Badge>}
+                  {version.yanked && (
+                    <Badge variant="destructive">Withdrawn</Badge>
+                  )}
+                  {!version.compatible && (
+                    <Badge variant="outline">Needs a newer panel</Badge>
+                  )}
                 </div>
                 {version.yanked && version.yankReason && (
-                  <span className="text-xs text-destructive">{version.yankReason}</span>
+                  <span className="text-xs text-destructive">
+                    {version.yankReason}
+                  </span>
                 )}
                 {version.changelog && (
                   <span className="whitespace-pre-line text-xs text-muted-foreground">

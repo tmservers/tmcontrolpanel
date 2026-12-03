@@ -2,6 +2,7 @@
 
 import { addSubnetToNetwork } from "@/actions/hetzner/networks";
 import FormElement from "@/components/form/form-element";
+import FormSkeleton from "@/components/skeletons/form";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import { useHetznerLocations } from "@/hooks/use-hetzner-queries";
@@ -63,7 +64,6 @@ export default function AddSubnetToNetworkForm({
             ?.network_zone || locations[0].network_zone
         : "",
     );
-     
   }, [locationsQuery.data]);
 
   async function onSubmit(values: AddSubnetToNetworkSchemaType) {
@@ -85,7 +85,7 @@ export default function AddSubnetToNetworkForm({
   }
 
   if (loading) {
-    return <span className="text-muted-foreground">Loading...</span>;
+    return <FormSkeleton fields={3} />;
   }
 
   if (error) {

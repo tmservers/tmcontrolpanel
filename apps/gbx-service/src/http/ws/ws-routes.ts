@@ -2,6 +2,7 @@ import rateLimit from "@fastify/rate-limit";
 import type { FastifyInstance } from "fastify";
 import type { WebSocket } from "ws";
 import type { ServerGateway } from "../../core/cluster/gateway";
+import { metrics } from "../../core/metrics";
 import { channels, CloseCode, type ChannelDefinition } from "./channels";
 import type { TicketVerifier } from "./ticket-verifier";
 
@@ -14,6 +15,19 @@ export interface WsRouteOptions {
   // Permissions are only checked on connect, so every socket is closed after about this long
   maxLifetimeMs: number;
 }
+
+const wsOpen = metrics.gauge(
+  "tmcp_ws_connections",
+  "Open live WebSocket connections, by channel",
+);
+const wsOpened = metrics.counter(
+  "tmcp_ws_connections_total",
+  "Live WebSocket connections accepted, by channel",
+);
+const wsSent = metrics.counter(
+  "tmcp_ws_messages_sent_total",
+  "Live WebSocket messages sent, by channel",
+);
 
 function keepAlive(socket: WebSocket, intervalMs: number): () => void {
   let alive = true;
@@ -38,6 +52,7 @@ export async function wsRoutes(app: FastifyInstance, opts: WsRouteOptions) {
     hook: "onRequest",
   });
   const register = (channel: ChannelDefinition) => {
+    const labels = { channel: channel.path };
     app.get(channel.path, { websocket: true }, async (socket, request) => {
       const close = (code: number, reason: string) => {
         if (socket.readyState === socket.OPEN) socket.close(code, reason);
@@ -70,8 +85,9 @@ export async function wsRoutes(app: FastifyInstance, opts: WsRouteOptions) {
           params: request.params as Record<string, string>,
           gateway: opts.gateway,
           send: (message) => {
-            if (socket.readyState === socket.OPEN)
-              socket.send(JSON.stringify(message));
+            if (socket.readyState !== socket.OPEN) return;
+            socket.send(JSON.stringify(message));
+            wsSent.inc(labels);
           },
           close,
         });
@@ -84,6 +100,8 @@ export async function wsRoutes(app: FastifyInstance, opts: WsRouteOptions) {
       // The client may have gone while the channel was loading
       if (socket.readyState !== socket.OPEN) return result.cleanup();
 
+      wsOpened.inc(labels);
+      wsOpen.inc(labels);
       const stopHeartbeat = keepAlive(socket, opts.heartbeatMs);
       // Jitter, so sockets opened together don't all reconnect at once
       const lifetime = opts.maxLifetimeMs * (0.9 + Math.random() * 0.2);
@@ -94,6 +112,7 @@ export async function wsRoutes(app: FastifyInstance, opts: WsRouteOptions) {
       socket.once("close", () => {
         clearTimeout(expiry);
         stopHeartbeat();
+        wsOpen.dec(labels);
         result.cleanup();
       });
     });

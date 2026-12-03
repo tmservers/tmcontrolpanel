@@ -1,5 +1,6 @@
 "use client";
 import { Dialog, DialogContent, DialogTrigger } from "@/components/ui/dialog";
+import { cn } from "@/lib/utils";
 import {
   Children,
   cloneElement,
@@ -23,6 +24,8 @@ export function ModalContent(props: ComponentProps<typeof DialogContent>) {
     <DialogContent
       aria-describedby={undefined}
       {...props}
+      // Tall modals scroll inside the viewport.
+      className={cn("max-h-[90vh] overflow-y-auto", props.className)}
       onClick={(event) => {
         props.onClick?.(event);
         event.stopPropagation();

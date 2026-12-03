@@ -24,6 +24,7 @@ import type {
   PluginStorageUsage,
   RecordInput,
   RecordRepository,
+  ServerFileLister,
   ServerPluginRecord,
   ServerRecord,
   ServerRepository,
@@ -310,6 +311,26 @@ export class InMemoryJukeboxStore implements JukeboxStore {
 
   async pop(serverId: string) {
     this.queues.get(serverId)?.shift();
+  }
+}
+
+// File manager lists per server; fail simulates a missing or unreachable file manager
+export class FakeFiles implements ServerFileLister {
+  scripts: string[] = [];
+  maps: string[] = [];
+  fail = false;
+  calls: string[] = [];
+
+  async listScripts(serverId: string) {
+    this.calls.push(`scripts:${serverId}`);
+    if (this.fail) throw new Error("This server has no file manager");
+    return this.scripts;
+  }
+
+  async listMaps(serverId: string) {
+    this.calls.push(`maps:${serverId}`);
+    if (this.fail) throw new Error("This server has no file manager");
+    return this.maps;
   }
 }
 

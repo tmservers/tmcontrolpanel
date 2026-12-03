@@ -1,12 +1,11 @@
 "use client";
 
-import { ModalContent } from "@/components/modals/modal";
-import { DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import {
   restartTrackmaniaServer,
   stopTrackmaniaServer,
 } from "@/actions/hetzner/server-actions";
 import { deleteTrackmaniaServer } from "@/actions/hetzner/server-setup";
+import { ModalContent } from "@/components/modals/modal";
 import {
   Accordion,
   AccordionContent,
@@ -14,6 +13,7 @@ import {
   AccordionTrigger,
 } from "@/components/ui/accordion";
 import { Button } from "@/components/ui/button";
+import { DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Separator } from "@/components/ui/separator";
 import { HetznerServer } from "@/types/api/hetzner/servers";
 import { ServerError } from "@/types/responses";
@@ -142,7 +142,7 @@ export default function HetznerTMServersModal({
   };
 
   return (
-    <ModalContent className="max-w-[min(64rem,calc(100vw-2rem))]">
+    <ModalContent className="sm:max-w-[min(64rem,calc(100vw-2rem))]">
       <DialogHeader className="pr-6">
         <DialogTitle>Trackmania Servers</DialogTitle>
       </DialogHeader>

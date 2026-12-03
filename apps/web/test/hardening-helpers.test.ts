@@ -25,6 +25,9 @@ describe("file manager URLs", () => {
     expect(fileManagerUrl("http://fm.test:3300", "/UserData/Maps")).toBe(
       "http://fm.test:3300/UserData/Maps",
     );
+    expect(
+      fileManagerUrl("http://fm.test:3300", "/UserData/Maps/#1 100% ü.Map.Gbx"),
+    ).toBe("http://fm.test:3300/UserData/Maps/%231%20100%25%20%C3%BC.Map.Gbx");
     for (const path of [
       ".attacker.test/x",
       "0/x",

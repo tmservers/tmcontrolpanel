@@ -1,8 +1,10 @@
 "use client";
 import { updateUser } from "@/actions/database/users";
 import FormElement from "@/components/form/form-element";
+import FormSkeleton from "@/components/skeletons/form";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
+import { Hint } from "@/components/ui/hint";
 import { useQueryErrorToast } from "@/hooks/use-query-error-toast";
 import { getRolesMinimal } from "@/lib/api-client/database";
 import { queryKeys, unwrap } from "@/lib/api-client/query";
@@ -62,10 +64,20 @@ export default function EditUserForm({
     }
   }
 
+  const isAdmin = form.watch("admin");
   const selectedRole = roles.find((role) => role.id === form.watch("role"));
 
+  function applyRolePreset() {
+    if (!selectedRole) return;
+    const rolePermissions = getList<string>(selectedRole.permissions);
+    form.setValue("permissions", rolePermissions, { shouldDirty: true });
+    toast.success(
+      `Applied ${rolePermissions.length} permission${rolePermissions.length === 1 ? "" : "s"} from ${selectedRole.name}`,
+    );
+  }
+
   if (loading) {
-    return <span className="text-muted-foreground">Loading...</span>;
+    return <FormSkeleton fields={3} />;
   }
 
   if (error) {
@@ -76,13 +88,14 @@ export default function EditUserForm({
     <Form {...form}>
       <form
         onSubmit={form.handleSubmit(onSubmit)}
-        className="flex flex-col gap-4"
+        className="flex flex-col gap-6"
       >
         <FormElement
           name={"admin"}
-          label="Admin"
-          description="Check this box to grant admin privileges to the user."
-          className="w-full min-w-64"
+          label="Admin access"
+          description="Admins have every permission, so the settings below are ignored."
+          placeholder="Make this user an admin"
+          rootClassName="max-w-none"
           type="checkbox"
         />
 
@@ -90,47 +103,58 @@ export default function EditUserForm({
           name={"permissions"}
           label="Permissions"
           description="Select the permissions to assign to the user."
-          className="w-full min-w-64"
+          rootClassName="max-w-none"
+          className="w-full"
           type="multi-select"
           max={2}
+          isDisabled={isAdmin}
           options={permissions.map((perm) => ({
             label: perm,
             value: perm,
           }))}
         />
 
-        <div className="flex flex-col gap-2">
+        <div className="flex items-end gap-2">
           <FormElement
             name={"role"}
             label="Role preset"
-            description="Select a role preset to assign multiple permissions at once."
-            className="w-full min-w-64"
+            description="Replace the permissions with those of a role."
+            placeholder="Select a role"
+            rootClassName="max-w-none flex-1 min-w-0"
+            className="w-full"
             type="select"
+            isDisabled={isAdmin}
             options={roles.map((role) => ({
               label: role.name,
               value: role.id,
             }))}
           />
 
-          <Button
-            type="button"
-            variant="outline"
-            className="w-full"
-            onClick={() => {
-              form.setValue(
-                "permissions",
-                getList<string>(selectedRole?.permissions),
-              );
-            }}
+          <Hint
+            label={
+              isAdmin
+                ? "Admins always have all permissions"
+                : !selectedRole
+                  ? "Select a role first"
+                  : undefined
+            }
+            wrap
           >
-            <IconClipboardPlus />
-            Apply Role Preset
-          </Button>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={isAdmin || !selectedRole}
+              onClick={applyRolePreset}
+            >
+              <IconClipboardPlus />
+              Apply
+            </Button>
+          </Hint>
         </div>
 
         <Button
           type="submit"
-          className="w-full mt-4"
+          className="w-full"
           disabled={form.formState.isSubmitting}
         >
           <IconDeviceFloppy />

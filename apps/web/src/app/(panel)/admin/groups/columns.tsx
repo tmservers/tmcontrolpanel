@@ -6,9 +6,10 @@ import GroupApiKeysModal from "@/components/modals/api-keys/group-api-keys";
 import ConfirmModal from "@/components/modals/confirm-modal";
 import EditGroupModal from "@/components/modals/groups/edit-group";
 import EditGroupThemeModal from "@/components/modals/groups/edit-group-theme";
+import GroupBansModal from "@/components/modals/groups/group-bans";
 import Modal from "@/components/modals/modal";
+import GroupWebhooksModal from "@/components/modals/webhooks/group-webhooks";
 import { DataTableColumnHeader } from "@/components/table/data-table-column-header";
-import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,6 +17,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { Hint, IconButton } from "@/components/ui/hint";
 import { getErrorMessage, hasPermissionSync } from "@/lib/utils";
 import { routePermissions } from "@/routes";
 import type { GroupsWithUsersWithServers } from "@/services/database/groups";
@@ -54,11 +56,20 @@ export const createColumns = (
       <DataTableColumnHeader column={column} title={"Public"} />
     ),
     cell: ({ row }) => (
-      <BooleanDisplay
-        value={row.getValue("public") as boolean}
-        falseIcon={IconX}
-        trueIcon={IconCheck}
-      />
+      <Hint
+        label={
+          row.getValue("public")
+            ? "Public group, anyone can see it"
+            : "Private group"
+        }
+        wrap
+      >
+        <BooleanDisplay
+          value={row.getValue("public") as boolean}
+          falseIcon={IconX}
+          trueIcon={IconCheck}
+        />
+      </Hint>
     ),
   },
   {
@@ -85,6 +96,8 @@ export const createColumns = (
       const [isEditOpen, setIsEditOpen] = useState(false);
       const [isThemeOpen, setIsThemeOpen] = useState(false);
       const [isKeysOpen, setIsKeysOpen] = useState(false);
+      const [isWebhooksOpen, setIsWebhooksOpen] = useState(false);
+      const [isBansOpen, setIsBansOpen] = useState(false);
 
       const canEdit = hasPermissionSync(
         session,
@@ -99,6 +112,18 @@ export const createColumns = (
       const canManageKeys = hasPermissionSync(
         session,
         routePermissions.admin.groups.apiKeys,
+        group.id,
+      );
+
+      const canManageWebhooks = hasPermissionSync(
+        session,
+        routePermissions.admin.groups.webhooks,
+        group.id,
+      );
+
+      const canManageBans = hasPermissionSync(
+        session,
+        routePermissions.admin.groups.bans,
         group.id,
       );
 
@@ -125,7 +150,13 @@ export const createColumns = (
         });
       };
 
-      if (!canEdit && !canDelete && !canManageKeys) {
+      if (
+        !canEdit &&
+        !canDelete &&
+        !canManageKeys &&
+        !canManageWebhooks &&
+        !canManageBans
+      ) {
         return null;
       }
 
@@ -133,10 +164,14 @@ export const createColumns = (
         <div className="flex justify-end">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="ghost" className="h-8 w-8 p-0">
-                <span className="sr-only">Open menu</span>
+              <IconButton
+                label="Actions"
+                delay={600}
+                variant="ghost"
+                className="h-8 w-8 p-0"
+              >
                 <MoreHorizontal className="h-4 w-4" />
-              </Button>
+              </IconButton>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end">
               {canEdit && (
@@ -154,9 +189,21 @@ export const createColumns = (
                   API keys
                 </DropdownMenuItem>
               )}
-              {(canEdit || canManageKeys) && canDelete && (
-                <DropdownMenuSeparator />
+              {canManageWebhooks && (
+                <DropdownMenuItem onClick={() => setIsWebhooksOpen(true)}>
+                  Webhooks
+                </DropdownMenuItem>
               )}
+              {canManageBans && (
+                <DropdownMenuItem onClick={() => setIsBansOpen(true)}>
+                  Bans
+                </DropdownMenuItem>
+              )}
+              {(canEdit ||
+                canManageKeys ||
+                canManageWebhooks ||
+                canManageBans) &&
+                canDelete && <DropdownMenuSeparator />}
               {canDelete && (
                 <DropdownMenuItem
                   variant="destructive"
@@ -193,6 +240,18 @@ export const createColumns = (
           {canManageKeys && (
             <Modal isOpen={isKeysOpen} setIsOpen={setIsKeysOpen}>
               <GroupApiKeysModal data={group} />
+            </Modal>
+          )}
+
+          {canManageWebhooks && (
+            <Modal isOpen={isWebhooksOpen} setIsOpen={setIsWebhooksOpen}>
+              <GroupWebhooksModal data={group} />
+            </Modal>
+          )}
+
+          {canManageBans && (
+            <Modal isOpen={isBansOpen} setIsOpen={setIsBansOpen}>
+              <GroupBansModal data={group} />
             </Modal>
           )}
 

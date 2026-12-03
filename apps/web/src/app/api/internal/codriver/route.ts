@@ -3,14 +3,13 @@ import { handleCodriverRequest } from "@/lib/codriver/handle";
 import { clearPending } from "@/lib/codriver/pending";
 import { codriverEventStream } from "@/lib/codriver/stream";
 import { MAX_REQUEST_LENGTH } from "@/lib/codriver/text";
-import config from "@/lib/config";
 import { getClient } from "@/lib/dbclient";
 import {
-  type CodriverProgress,
-  MIN_SECRET_LENGTH,
-} from "@tmcontrolpanel/shared";
+  internalTokenConfigured,
+  validInternalToken,
+} from "@/lib/internal-auth";
+import { type CodriverProgress } from "@tmcontrolpanel/shared";
 import { NextResponse } from "next/server";
-import { timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 
 export const dynamic = "force-dynamic";
@@ -24,23 +23,14 @@ const bodySchema = z.object({
   clear: z.literal(true).optional(),
 });
 
-function validToken(header: string | null, token: string): boolean {
-  const [scheme, value] = (header ?? "").split(" ");
-  if (scheme !== "Bearer" || !value) return false;
-  const left = Buffer.from(value);
-  const right = Buffer.from(token);
-  return left.length === right.length && timingSafeEqual(left, right);
-}
-
 // Chat messages for Codriver, forwarded by the GBX service. The login comes from the dedicated
 // server, which has authenticated the player; roles are always looked up here.
 export async function POST(request: Request) {
-  const token = config.CODRIVER.INTERNAL_TOKEN;
   // Off unless a token of the same strength as the other service secrets is set
-  if (token.length < MIN_SECRET_LENGTH) {
+  if (!internalTokenConfigured()) {
     return NextResponse.json({ error: "Not found" }, { status: 404 });
   }
-  if (!validToken(request.headers.get("authorization"), token)) {
+  if (!validInternalToken(request.headers.get("authorization"))) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 

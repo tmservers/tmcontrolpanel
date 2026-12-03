@@ -8,6 +8,7 @@ import type { Prisma } from "@tmcontrolpanel/db";
 import { serverPermissions } from "@tmcontrolpanel/shared";
 import "server-only";
 import { logAudit } from "../../database/server-only/audit-logs";
+import { autoSnapshot } from "../../database/server-only/snapshots";
 import { addMapAs } from "./map";
 
 // Folder names come from campaign and pack titles, so keep them path-safe
@@ -49,6 +50,7 @@ export async function addMapFilesAs(
     );
   }
 
+  await autoSnapshot(serverId, actor.userId, "server.maps.maplist.add");
   const formData = new FormData();
   for (const file of files) {
     formData.append("files", file);

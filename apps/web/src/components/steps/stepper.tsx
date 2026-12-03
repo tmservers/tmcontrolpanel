@@ -1,15 +1,23 @@
 import { cn } from "@/lib/utils";
 
-const STEPS = ["Connect Hetzner", "Server", "Launch"];
-
-export default function Stepper({ current }: { current: number }) {
+// Progress bar with one labelled segment per step
+export default function Stepper({
+  steps,
+  current,
+}: {
+  steps: string[];
+  current: number;
+}) {
   return (
-    <ol className="grid grid-cols-3 gap-2">
-      {STEPS.map((label, index) => (
+    <ol
+      className="grid gap-2"
+      style={{ gridTemplateColumns: `repeat(${steps.length}, minmax(0, 1fr))` }}
+    >
+      {steps.map((label, index) => (
         <li
           key={label}
           aria-current={index === current ? "step" : undefined}
-          className="flex flex-col gap-1"
+          className="flex min-w-0 flex-col gap-1"
         >
           <span
             className={cn(
@@ -19,9 +27,10 @@ export default function Stepper({ current }: { current: number }) {
           />
           <span
             className={cn(
-              "text-xs",
+              "truncate text-xs",
               index === current ? "font-medium" : "text-muted-foreground",
             )}
+            title={label}
           >
             {label}
           </span>

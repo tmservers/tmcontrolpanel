@@ -8,6 +8,7 @@ import { Maps, Prisma } from "@tmcontrolpanel/db";
 import { serverPermissions } from "@tmcontrolpanel/shared";
 import "server-only";
 import { logAudit } from "../../database/server-only/audit-logs";
+import { autoSnapshot } from "../../database/server-only/snapshots";
 
 // Jukebox operations for an actor; the Server Actions and Codriver both call these
 
@@ -127,6 +128,8 @@ export async function removeMapsAs(
   filenames: string[],
 ): Promise<void> {
   requirePermission(actor, serverPermissions.moderator, serverId);
+  if (filenames.length > 1)
+    await autoSnapshot(serverId, actor.userId, "server.maps.maplist.remove");
 
   await auditMapListChange(
     actor.userId,
@@ -160,6 +163,8 @@ export async function addMapsAs(
   filenames: string[],
 ): Promise<number> {
   requirePermission(actor, serverPermissions.moderator, serverId);
+  if (filenames.length > 1)
+    await autoSnapshot(serverId, actor.userId, "server.maps.maplist.add");
 
   try {
     const { count } = await gbxService.addMaps(serverId, filenames);
@@ -195,6 +200,7 @@ export async function reorderMapsAs(
   filenames: string[],
 ): Promise<void> {
   requirePermission(actor, serverPermissions.moderator, serverId);
+  await autoSnapshot(serverId, actor.userId, "server.maps.maplist.reorder");
 
   try {
     await auditMapListChange(

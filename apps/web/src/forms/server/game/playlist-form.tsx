@@ -5,6 +5,7 @@ import FormElement from "@/components/form/form-element";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import { getErrorMessage } from "@/lib/utils";
+import { ServerError } from "@/types/responses";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
   IconLayoutDistributeHorizontal,
@@ -13,7 +14,20 @@ import {
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { PlaylistSchema, PlaylistSchemaType } from "./game-schema";
-import { ServerError } from "@/types/responses";
+
+function showPlaylistResult(added?: number) {
+  if (added === 0) {
+    toast.info("No maps added", {
+      description: "Every map in this playlist is already in the map list.",
+    });
+  } else if (added === undefined) {
+    toast.success("Playlist added");
+  } else {
+    toast.success(
+      `Added ${added} map${added === 1 ? "" : "s"} from the playlist`,
+    );
+  }
+}
 
 export default function PlaylistForm({ serverId }: { serverId: string }) {
   const playlistForm = useForm<PlaylistSchemaType>({
@@ -27,11 +41,11 @@ export default function PlaylistForm({ serverId }: { serverId: string }) {
     try {
       playlistForm.trigger("filename");
       const filename = playlistForm.getValues("filename");
-      const { error } = await appendPlaylist(serverId, filename);
+      const { data, error } = await appendPlaylist(serverId, filename);
       if (error) {
         throw new ServerError(error, "AppendPlaylistError");
       }
-      toast.success("Playlist successfully appended");
+      showPlaylistResult(data?.added);
     } catch (error) {
       toast.error("Failed to append playlist", {
         description: getErrorMessage(error),
@@ -43,11 +57,11 @@ export default function PlaylistForm({ serverId }: { serverId: string }) {
     try {
       playlistForm.trigger("filename");
       const filename = playlistForm.getValues("filename");
-      const { error } = await insertPlaylist(serverId, filename);
+      const { data, error } = await insertPlaylist(serverId, filename);
       if (error) {
         throw new ServerError(error, "InsertPlaylistError");
       }
-      toast.success("Playlist successfully inserted");
+      showPlaylistResult(data?.added);
     } catch (error) {
       toast.error("Failed to insert playlist", {
         description: getErrorMessage(error),

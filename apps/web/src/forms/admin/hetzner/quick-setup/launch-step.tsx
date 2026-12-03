@@ -1,5 +1,6 @@
 "use client";
 
+import Timeline, { TimelineItem } from "@/components/steps/timeline";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Hint } from "@/components/ui/hint";
 import { useHetznerProvisioning } from "@/hooks/use-hetzner-queries";
@@ -9,7 +10,6 @@ import { routes } from "@/routes";
 import { IconArrowNarrowRight } from "@tabler/icons-react";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import Timeline, { TimelineItem } from "./timeline";
 
 const SLOW_AFTER_MS = 10 * 60 * 1000;
 

@@ -1,10 +1,10 @@
+import { ServerError } from "@/types/responses";
 import { PaginationState } from "@tanstack/react-table";
 import Redis from "ioredis";
 import "server-only";
 import config from "./config";
 import { appGlobals } from "./global";
 import { logger } from "./logger";
-import { ServerError } from "@/types/responses";
 import { reportException } from "./sentry/report";
 
 export async function getRedisClient() {
@@ -32,7 +32,10 @@ export async function getRedisClient() {
       } else {
         logger.error({ meta, error }, "Error connecting to Redis");
         reportException(error, meta);
-        throw new ServerError("Failed to connect to Redis", "RedisConnectionError");
+        throw new ServerError(
+          "Failed to connect to Redis",
+          "RedisConnectionError",
+        );
       }
     }
   }
@@ -49,6 +52,8 @@ export async function getRedisClient() {
   return appGlobals.redis;
 }
 
+export const getKeySnapshotApply = (serverId: string) =>
+  `snapshots:apply:${serverId}`;
 export const getKeyJukebox = (serverId: string) => `jukebox:${serverId}`;
 export const getKeyHetznerRateLimit = (projectId: string) =>
   `hetzner:rate-limit:${projectId}`;

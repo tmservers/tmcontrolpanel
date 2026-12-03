@@ -7,6 +7,10 @@ import { ServerError } from "@/types/responses";
 import { serverPermissions } from "@tmcontrolpanel/shared";
 import "server-only";
 import { logAudit } from "../../database/server-only/audit-logs";
+import {
+  autoSnapshot,
+  discardAutoSnapshot,
+} from "../../database/server-only/snapshots";
 
 // Game operations for an actor; the Server Actions and Codriver both call these
 
@@ -103,37 +107,71 @@ export async function setShowOpponentsAs(
 
 export type MatchSettingsOperation = "load" | "save" | "append" | "insert";
 
-// Match settings files, relative to the server's Maps folder
+const PLAYLIST_METHODS = {
+  append: "AppendPlaylistFromMatchSettings",
+  insert: "InsertPlaylistFromMatchSettings",
+} as const;
+
+// Match settings files, relative to the server's Maps folder. Append and insert return how
+// many maps were added; the server skips maps already in the list.
 export async function matchSettingsFileAs(
   actor: Actor,
   serverId: string,
   operation: MatchSettingsOperation,
   filename: string,
-): Promise<void> {
+): Promise<{ added?: number }> {
   requirePermission(actor, serverPermissions.moderator, serverId);
 
   const file = validateListFilename(filename);
   const client = getGbxClient(serverId);
-  switch (operation) {
-    case "load":
-      await gbxService.loadMatchSettings(serverId, file);
-      break;
-    case "save":
-      await client.call("SaveMatchSettings", file);
-      break;
-    case "append":
-      await client.call("AppendPlaylistFromMatchSettings", file);
-      break;
-    case "insert":
-      await client.call("InsertPlaylistFromMatchSettings", file);
-      break;
+  const snapshotId =
+    operation === "save"
+      ? null
+      : await autoSnapshot(
+          serverId,
+          actor.userId,
+          operation === "load"
+            ? "server.game.matchsettings.load"
+            : `server.game.playlist.${operation}`,
+        );
+
+  let added: number | undefined;
+  try {
+    switch (operation) {
+      case "load":
+        await gbxService.loadMatchSettings(serverId, file);
+        break;
+      case "save":
+        await client.call("SaveMatchSettings", file);
+        break;
+      case "append":
+      case "insert":
+        added = await client
+          .call<number>(PLAYLIST_METHODS[operation], file)
+          // Raised when every map in the playlist is already in the list
+          .catch((error) => {
+            if (/already added/i.test(getErrorMessage(error))) return 0;
+            throw error;
+          });
+        break;
+    }
+  } catch (error) {
+    await discardAutoSnapshot(serverId, snapshotId);
+    throw error;
   }
+  if (added === 0) await discardAutoSnapshot(serverId, snapshotId);
 
   const action =
     operation === "load" || operation === "save"
       ? `server.game.matchsettings.${operation}`
       : `server.game.playlist.${operation}`;
-  await logAudit(actor.userId, serverId, action, filename);
+  await logAudit(
+    actor.userId,
+    serverId,
+    action,
+    added === undefined ? filename : { filename, added },
+  );
+  return added === undefined ? {} : { added };
 }
 
 export async function triggerModeScriptEventAs(

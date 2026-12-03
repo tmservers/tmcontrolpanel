@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   upload: vi.fn(),
   addMap: vi.fn(),
+  autoSnapshot: vi.fn(),
   warn: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
@@ -20,6 +21,9 @@ vi.mock("@/actions/database/server-only/audit-logs", () => ({
   logAudit: vi.fn(),
 }));
 vi.mock("@/lib/actor", () => ({ requirePermission: vi.fn() }));
+vi.mock("@/actions/database/server-only/snapshots", () => ({
+  autoSnapshot: mocks.autoSnapshot,
+}));
 
 import { addMapFilesAs } from "@/actions/gbx/server-only/bulk-maps";
 
@@ -45,6 +49,11 @@ describe("addMapFilesAs", () => {
       "files",
     ) as File;
     expect(uploaded.name).toBe('Go "Snow" Car.Map.Gbx');
+    expect(mocks.autoSnapshot).toHaveBeenCalledWith(
+      "s",
+      "u",
+      "server.maps.maplist.add",
+    );
     expect(mocks.addMap).toHaveBeenCalledWith(
       actor,
       "s",

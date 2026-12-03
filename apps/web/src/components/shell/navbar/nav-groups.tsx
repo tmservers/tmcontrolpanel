@@ -30,6 +30,7 @@ import {
   IconDeviceGamepad,
   IconFileDescription,
   IconHeartbeat,
+  IconHistory,
   IconKey,
   IconMap,
   IconRobot,
@@ -211,6 +212,21 @@ export function getServerGroup(
           server.id,
         ),
         needsConnection: connectionRoutes.includes(routes.servers.advanced),
+      },
+      {
+        section: "config",
+        name: "Snapshots",
+        url: generatePath(routes.servers.snapshots, {
+          id: server.id,
+        }),
+        icon: IconHistory,
+        auth: hasPermissionSync(
+          session,
+          routePermissions.servers.snapshots,
+          server.id,
+        ),
+        // Saved snapshots stay viewable while the server is offline
+        needsConnection: false,
       },
       // Only servers with a file manager have a Files page
       ...(server.hasFileManager

@@ -336,20 +336,45 @@ describe("actor-based cores", () => {
   ] as const)(
     "matchSettingsFileAs %s keeps the panel's audit action",
     async (operation, action) => {
+      mocks.call.mockResolvedValue(2);
       await matchSettingsFileAs(
         moderatorActor(),
         serverId,
         operation,
         "MatchSettings/a.txt",
       );
+      const playlist = operation === "append" || operation === "insert";
       expect(mocks.audit).toHaveBeenCalledWith(
         "user-1",
         serverId,
         action,
-        "MatchSettings/a.txt",
+        playlist
+          ? { filename: "MatchSettings/a.txt", added: 2 }
+          : "MatchSettings/a.txt",
       );
     },
   );
+
+  it("treats a playlist with only known maps as adding nothing", async () => {
+    mocks.call.mockRejectedValue(new Error("Map already added."));
+    await expect(
+      matchSettingsFileAs(
+        moderatorActor(),
+        serverId,
+        "append",
+        "MatchSettings/a.txt",
+      ),
+    ).resolves.toEqual({ added: 0 });
+    mocks.call.mockRejectedValue(new Error("Could not load the file"));
+    await expect(
+      matchSettingsFileAs(
+        moderatorActor(),
+        serverId,
+        "insert",
+        "MatchSettings/a.txt",
+      ),
+    ).rejects.toThrow("Could not load the file");
+  });
 
   it("plugin changes need a server admin, not a moderator", async () => {
     // moderatorActor() holds every role that counts as moderator, admin included

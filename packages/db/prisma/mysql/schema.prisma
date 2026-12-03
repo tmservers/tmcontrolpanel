@@ -62,6 +62,7 @@ model Users {
   apiKeys             ApiKeys[]
   webhooks            Webhooks[]
   groupBans           GroupBans[]
+  serverSnapshots     ServerSnapshots[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -219,6 +220,7 @@ model Servers {
   chatMessages     ChatMessages[]
   playerSessions   PlayerSessions[]
   watchdog         ServerWatchdogs?
+  snapshots        ServerSnapshots[]
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -709,6 +711,28 @@ model ScheduledTasks {
 
   @@index([serverId, deletedAt])
   @@map("scheduled_tasks")
+}
+
+// A saved copy of a server's settings, mode, map list and plugin config (ServerSnapshotData)
+model ServerSnapshots {
+  id          String    @id @default(uuid())
+  serverId    String
+  server      Servers   @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  name        String    @db.VarChar(100)
+  // One of SNAPSHOT_TRIGGERS in @tmcontrolpanel/shared
+  trigger     String    @default("manual") @db.VarChar(16)
+  // Audit action that caused an automatic snapshot
+  reason      String?   @db.VarChar(100)
+  data        Json
+  createdById String?
+  createdBy   Users?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  createdAt DateTime  @default(now())
+  deletedAt DateTime?
+
+  @@index([serverId, createdAt])
+  @@index([createdById])
+  @@map("server_snapshots")
 }
 
 // Health watchdog of one server; recovery targets a Hetzner machine and stack when one is linked

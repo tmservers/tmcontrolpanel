@@ -73,8 +73,16 @@ describe("snapshot diff", () => {
     ).toEqual({
       added: [{ file: "c", uid: "c", name: "C" }],
       removed: [base.maps[0]],
+      changed: [],
       reordered: false,
     });
+  });
+  it("reports files that hold another map as changed", () => {
+    const swapped = { ...base.maps[0], uid: "other", name: "Other" };
+    const diff = diffSnapshots(base, copy({ maps: [swapped, base.maps[1]] }));
+    expect(diff.maps.changed).toEqual([swapped]);
+    expect(diff.maps.added).toEqual([]);
+    expect(isEmptySnapshotDiff(diff)).toBe(false);
   });
   it("detects reorder only among maps present on both sides", () => {
     expect(

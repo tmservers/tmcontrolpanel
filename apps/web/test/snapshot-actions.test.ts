@@ -28,6 +28,7 @@ const mocks = vi.hoisted(() => ({
   installVersion: vi.fn(),
   fmHealth: vi.fn(),
   listMapFiles: vi.fn(),
+  listScripts: vi.fn(),
   readBytes: vi.fn(),
   upload: vi.fn(),
   mapList: [] as { FileName: string; UId: string; Name: string }[],
@@ -86,6 +87,7 @@ vi.mock("@/lib/managers/file-manager", () => ({
 }));
 vi.mock("@/actions/filemanager/server-only/files", () => ({
   listMapFilesAs: mocks.listMapFiles,
+  listModeScriptsAs: mocks.listScripts,
   readFileBytesAs: mocks.readBytes,
   uploadFilesAs: mocks.upload,
 }));
@@ -331,6 +333,179 @@ describe("snapshot action helpers", () => {
     await restoreSnapshotAs(actor, "server-a", "snapshot-a", ["maps"]);
     expect(mocks.listMapFiles).not.toHaveBeenCalled();
     expect(mocks.upload).not.toHaveBeenCalled();
+  });
+
+  const cloneMaps = (maps: ReturnType<typeof map>[], extra = {}) => {
+    mocks.findFirst.mockResolvedValue({
+      id: "snapshot-a",
+      name: "Snapshot",
+      data: data({ maps, ...extra }),
+    });
+    return cloneSnapshotAs(actor, "server-a", "snapshot-a", "server-b", [
+      "maps",
+    ]);
+  };
+  // reorderMaps re-reads files; `fixed` files load with their snapshot UID afterwards
+  const reloadFixes = (fixed: Set<string>) =>
+    mocks.reorderMaps.mockImplementation(
+      async (_id: string, files: string[]) => {
+        mocks.mapList = [
+          ...mocks.mapList.filter((m) => !files.includes(m.FileName)),
+          ...files.map((file) => ({
+            FileName: file,
+            UId: fixed.has(file) ? file : `stale-${file}`,
+            Name: file,
+          })),
+        ];
+      },
+    );
+
+  it("replaces a file holding another map with the snapshot's version", async () => {
+    mocks.mapList = [
+      { FileName: "Keep.Map.Gbx", UId: "Keep.Map.Gbx", Name: "Keep" },
+      { FileName: "Swap.Map.Gbx", UId: "old-uid", Name: "Old" },
+    ];
+    mocks.fmHealth.mockResolvedValue(true);
+    mocks.listMapFiles.mockResolvedValue(["Keep.Map.Gbx", "Swap.Map.Gbx"]);
+    mocks.readBytes.mockResolvedValue(Buffer.from("gbx"));
+    reloadFixes(new Set(["Swap.Map.Gbx"]));
+    const { warnings } = await cloneMaps([
+      map("Keep.Map.Gbx"),
+      map("Swap.Map.Gbx"),
+    ]);
+    expect(mocks.readBytes).toHaveBeenCalledWith(
+      actor,
+      "server-a",
+      "/UserData/Maps/Swap.Map.Gbx",
+    );
+    expect(mocks.reorderMaps).toHaveBeenCalledWith("server-b", [
+      "Swap.Map.Gbx",
+    ]);
+    expect(mocks.audit).toHaveBeenCalledWith(
+      "user-a",
+      "server-b",
+      "server.maps.maplist.reload",
+      ["Swap.Map.Gbx"],
+    );
+    expect(mocks.mapList.find((m) => m.FileName === "Swap.Map.Gbx")?.UId).toBe(
+      "Swap.Map.Gbx",
+    );
+    expect(warnings).toEqual([]);
+  });
+
+  it("copies over a stale file that was already on disk under the same name", async () => {
+    mocks.mapList = [
+      { FileName: "Keep.Map.Gbx", UId: "Keep.Map.Gbx", Name: "K" },
+    ];
+    mocks.fmHealth.mockResolvedValue(true);
+    mocks.listMapFiles.mockResolvedValue(["Keep.Map.Gbx", "Old.Map.Gbx"]);
+    mocks.readBytes.mockResolvedValue(Buffer.from("gbx"));
+    mocks.addMaps.mockImplementation(async (_id: string, files: string[]) => {
+      mocks.mapList.push(
+        ...files.map((f) => ({ FileName: f, UId: `stale-${f}`, Name: f })),
+      );
+      return { count: files.length };
+    });
+    reloadFixes(new Set(["Old.Map.Gbx"]));
+    const { warnings } = await cloneMaps([
+      map("Keep.Map.Gbx"),
+      map("Old.Map.Gbx"),
+    ]);
+    // Not copied up front because the name exists, then fixed after the UID check
+    expect(mocks.upload).toHaveBeenCalledTimes(1);
+    expect(mocks.reorderMaps).toHaveBeenCalledWith("server-b", ["Old.Map.Gbx"]);
+    expect(warnings).toEqual([]);
+  });
+
+  it("warns about replaced maps it cannot copy", async () => {
+    mocks.mapList = [{ FileName: "Swap.Map.Gbx", UId: "old-uid", Name: "Old" }];
+    mocks.fmHealth.mockResolvedValue(false);
+    const { warnings } = await cloneMaps([map("Swap.Map.Gbx")]);
+    expect(mocks.upload).not.toHaveBeenCalled();
+    expect(warnings).toEqual([
+      "These map files hold a different map than in the snapshot: Swap.Map.Gbx. Give both servers a file manager to copy the snapshot's version.",
+    ]);
+  });
+
+  it("keeps the current maps when none of the snapshot's maps could be added", async () => {
+    mocks.mapList = [{ FileName: "Current.Map.Gbx", UId: "c", Name: "C" }];
+    mocks.fmHealth.mockResolvedValue(false);
+    mocks.addMaps.mockResolvedValue({ count: 0 });
+    const { warnings } = await cloneMaps([map("Gone.Map.Gbx")]);
+    expect(mocks.removeMaps).not.toHaveBeenCalled();
+    expect(mocks.mapList.map((m) => m.FileName)).toEqual(["Current.Map.Gbx"]);
+    expect(warnings).toContain(
+      "None of the snapshot's maps could be added, so the current maps were kept",
+    );
+  });
+
+  it("copies a custom mode script the target lacks, but not built-in ones", async () => {
+    mocks.fmHealth.mockResolvedValue(true);
+    mocks.readBytes.mockResolvedValue(Buffer.from("script"));
+    mocks.listScripts.mockImplementation(async (_a: unknown, id: string) =>
+      id === "server-a" ? ["BNL/TM_Cup_BNL.Script.txt"] : [],
+    );
+    let running = "Script";
+    mocks.setScriptName.mockImplementation(async (_id: string, s: string) => {
+      running = s;
+    });
+    mocks.call.mockImplementation(async (method: string) => {
+      if (method === "GetScriptName") return { CurrentValue: running };
+      if (method === "GetModeScriptSettings") return {};
+      if (method === "GetMapList") return mocks.mapList;
+    });
+    mocks.findFirst.mockResolvedValue({
+      id: "snapshot-a",
+      name: "Snapshot",
+      data: data({
+        game: { script: "BNL/TM_Cup_BNL.Script.txt", settings: {} },
+      }),
+    });
+    vi.useFakeTimers();
+    const pending = cloneSnapshotAs(
+      actor,
+      "server-a",
+      "snapshot-a",
+      "server-b",
+      ["game"],
+    );
+    await vi.advanceTimersByTimeAsync(2000);
+    await pending;
+    vi.useRealTimers();
+    expect(mocks.readBytes).toHaveBeenCalledWith(
+      actor,
+      "server-a",
+      "/UserData/Scripts/Modes/BNL/TM_Cup_BNL.Script.txt",
+    );
+    const form = mocks.upload.mock.calls[0][2] as FormData;
+    expect(form.getAll("paths[]")).toEqual(["/UserData/Scripts/Modes/BNL"]);
+    expect(mocks.upload.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.setScriptName.mock.invocationCallOrder[0],
+    );
+
+    vi.clearAllMocks();
+    mocks.findFirst.mockResolvedValue({
+      id: "snapshot-a",
+      name: "Snapshot",
+      data: data({
+        game: {
+          script: "Trackmania/TM_Rounds_Online.Script.txt",
+          settings: {},
+        },
+      }),
+    });
+    vi.useFakeTimers();
+    const builtIn = cloneSnapshotAs(
+      actor,
+      "server-a",
+      "snapshot-a",
+      "server-b",
+      ["game"],
+    );
+    await vi.advanceTimersByTimeAsync(2000);
+    await builtIn;
+    vi.useRealTimers();
+    expect(mocks.readBytes).not.toHaveBeenCalled();
   });
 
   it("warns when addMaps adds fewer maps than requested", async () => {

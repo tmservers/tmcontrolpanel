@@ -90,6 +90,7 @@ export function sectionItems(
   return [
     ...diff.maps.added.map((m) => `add:${m.file}`),
     ...diff.maps.removed.map((m) => `remove:${m.file}`),
+    ...diff.maps.changed.map((m) => `replace:${m.file}`),
     ...(diff.maps.reordered ? ["reorder"] : []),
   ];
 }
@@ -121,6 +122,9 @@ export function buildSelection(
       remove: diff.maps.removed
         .map((m) => m.file)
         .filter((f) => keep(`remove:${f}`)),
+      replace: diff.maps.changed
+        .map((m) => m.file)
+        .filter((f) => keep(`replace:${f}`)),
       reorder: keep("reorder"),
     },
   };
@@ -435,7 +439,7 @@ function SectionItems({
     );
   }
 
-  const { added, removed, reordered } = diff.maps;
+  const { added, removed, changed, reordered } = diff.maps;
   return (
     <>
       <Group title="Maps to add" count={added.length}>
@@ -443,6 +447,9 @@ function SectionItems({
       </Group>
       <Group title="Maps to remove" count={removed.length}>
         <MapRows maps={removed} prefix="remove" {...rows} />
+      </Group>
+      <Group title="Maps to replace" count={changed.length}>
+        <MapRows maps={changed} prefix="replace" {...rows} />
       </Group>
       {reordered && (
         <Group title="Order" count={1}>
@@ -452,9 +459,10 @@ function SectionItems({
         </Group>
       )}
       <p className="text-muted-foreground">
-        Map files missing on {preview.target.name} are copied from the
-        snapshot&apos;s server when both servers have a working file manager.
-        Without one, those maps can&apos;t be added.
+        Map files that are missing or hold a different map on{" "}
+        {preview.target.name} are copied from the snapshot&apos;s server when
+        both servers have a working file manager. Without one, those maps
+        can&apos;t be added or replaced.
       </p>
     </>
   );

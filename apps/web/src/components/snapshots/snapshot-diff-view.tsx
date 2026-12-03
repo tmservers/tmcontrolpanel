@@ -124,7 +124,11 @@ function counts(diff: SnapshotDiff) {
   return {
     server: diff.server.length,
     game: diff.game.length,
-    maps: maps.added.length + maps.removed.length + (maps.reordered ? 1 : 0),
+    maps:
+      maps.added.length +
+      maps.removed.length +
+      maps.changed.length +
+      (maps.reordered ? 1 : 0),
     plugins: diff.plugins.length,
   };
 }
@@ -207,6 +211,13 @@ export function SnapshotDiffView({
                 tone="text-red-600"
               />
             </div>
+            {maps.changed.length > 0 && (
+              <MapList
+                title="Same file, different map"
+                maps={maps.changed}
+                tone="text-amber-600"
+              />
+            )}
             {maps.reordered && (
               <p className="text-muted-foreground">
                 The order of the maps both versions share changed.

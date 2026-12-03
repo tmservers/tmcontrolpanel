@@ -1,5 +1,6 @@
 import {
   listMapFilesAs,
+  listModeScriptsAs,
   readFileBytesAs,
   uploadFilesAs,
 } from "@/actions/filemanager/server-only/files";
@@ -361,10 +362,12 @@ async function restoreGame(
   game: ServerSnapshotData["game"],
   warnings: Warning[],
   keepScript = false,
+  sourceId?: string,
 ): Promise<void> {
   const client = getGbxClient(serverId);
   const script = await client.call<{ CurrentValue: string }>("GetScriptName");
   if (!keepScript && script.CurrentValue !== game.script) {
+    await copyModeScript(actor, sourceId, serverId, game.script, warnings);
     await gbxService.setScriptName(serverId, game.script);
     await logAudit(
       actor.userId,
@@ -406,72 +409,100 @@ async function restoreGame(
   );
 }
 
-const MAP_COPY_BATCH = 10;
-const mapPath = (file: string) => file.replace(/\\/g, "/");
+const COPY_BATCH = 10;
+const toSlashes = (file: string) => file.replace(/\\/g, "/");
 
-// Copies map files the target lacks from the snapshot's server, when both have a file manager
-async function copyMissingMapFiles(
+// Both servers need a working file manager to copy files between them
+async function canCopyFiles(
+  sourceId: string | undefined,
+  targetId: string,
+): Promise<boolean> {
+  if (!sourceId) return false;
+  const [target, source] = await Promise.all([
+    getFileManagerHealth(targetId),
+    getFileManagerHealth(sourceId),
+  ]);
+  return target && source;
+}
+
+// Copies files under `root`, such as /UserData/Maps, keeping their folders; returns the files that failed
+async function copyFiles(
   actor: Actor,
   sourceId: string,
   targetId: string,
+  root: string,
   files: string[],
-  warnings: Warning[],
-): Promise<void> {
-  if (files.length === 0 || !(await getFileManagerHealth(targetId))) return;
-  const onTarget = new Set(
-    (await listMapFilesAs(actor, targetId)).map(mapPath),
-  );
-  const missing = files.filter((file) => !onTarget.has(mapPath(file)));
-  if (missing.length === 0) return;
-  if (!(await getFileManagerHealth(sourceId))) {
-    warnings.push({
-      text: "Map files missing on this server could not be copied, because the snapshot's server has no working file manager",
-      items: missing,
-    });
-    return;
-  }
-
+): Promise<string[]> {
   const failed: string[] = [];
-  for (let i = 0; i < missing.length; i += MAP_COPY_BATCH) {
-    const batch = missing.slice(i, i + MAP_COPY_BATCH);
+  for (let i = 0; i < files.length; i += COPY_BATCH) {
     const formData = new FormData();
-    const copied: string[] = [];
-    for (const file of batch) {
-      const path = mapPath(file);
+    const batch: string[] = [];
+    for (const file of files.slice(i, i + COPY_BATCH)) {
+      const path = toSlashes(file);
       const slash = path.lastIndexOf("/");
       try {
-        const bytes = await readFileBytesAs(
-          actor,
-          sourceId,
-          `/UserData/Maps/${path}`,
-        );
+        const bytes = await readFileBytesAs(actor, sourceId, `${root}/${path}`);
         formData.append(
           "files",
           new File([new Uint8Array(bytes)], path.slice(slash + 1)),
         );
         formData.append(
           "paths[]",
-          `/UserData/Maps${slash > 0 ? `/${path.slice(0, slash)}` : ""}`,
+          slash > 0 ? `${root}/${path.slice(0, slash)}` : root,
         );
-        copied.push(file);
+        batch.push(file);
       } catch {
         failed.push(file);
       }
     }
-    if (copied.length === 0) continue;
+    if (batch.length === 0) continue;
     try {
       await uploadFilesAs(actor, targetId, formData);
     } catch {
-      failed.push(...copied);
+      failed.push(...batch);
     }
   }
+  return failed;
+}
+
+// Copies a custom mode script the target lacks; built-in scripts are not files on either server
+async function copyModeScript(
+  actor: Actor,
+  sourceId: string | undefined,
+  targetId: string,
+  script: string,
+  warnings: Warning[],
+): Promise<void> {
+  if (!sourceId || !(await canCopyFiles(sourceId, targetId))) return;
+  const path = toSlashes(script);
+  // A server without a Scripts folder fails the listing
+  const list = (serverId: string) =>
+    listModeScriptsAs(actor, serverId).then(
+      (files) => files.map(toSlashes),
+      () => [] as string[],
+    );
+  if (!(await list(sourceId)).includes(path)) return;
+  if ((await list(targetId)).includes(path)) return;
+  const failed = await copyFiles(
+    actor,
+    sourceId,
+    targetId,
+    "/UserData/Scripts/Modes",
+    [path],
+  );
   if (failed.length > 0) {
     warnings.push({
-      text: "Map files that could not be copied from the snapshot's server",
-      items: failed,
+      text: `The mode script ${script} could not be copied from the snapshot's server`,
     });
   }
 }
+
+const CHANGE_LABELS: Record<string, string> = {
+  "server.maps.maplist.add": "Maps could not be added",
+  "server.maps.maplist.remove": "Maps could not be removed",
+  "server.maps.maplist.reload": "Replaced maps could not be reloaded",
+  "server.maps.maplist.reorder": "The map order could not be restored",
+};
 
 async function restoreMaps(
   actor: Actor,
@@ -483,15 +514,21 @@ async function restoreMaps(
 ): Promise<void> {
   const current = await readMapList(serverId);
   const wanted = new Set(maps.map((map) => map.file));
-  const present = new Set(current.map((map) => map.file));
+  const currentUid = new Map(current.map((map) => [map.file, map.uid]));
   const remove = current
     .map((map) => map.file)
     .filter((file) => !wanted.has(file))
     .filter((file) => !only || only.remove.includes(file));
   const add = maps
     .map((map) => map.file)
-    .filter((file) => !present.has(file))
+    .filter((file) => !currentUid.has(file))
     .filter((file) => !only || only.add.includes(file));
+  // Same file name, but the server holds a different map than the snapshot
+  const replace = maps
+    .filter((map) => currentUid.has(map.file))
+    .filter((map) => currentUid.get(map.file) !== map.uid)
+    .map((map) => map.file)
+    .filter((file) => !only?.replace || only.replace.includes(file));
 
   const change = async (
     action: string,
@@ -509,12 +546,34 @@ async function restoreMaps(
         filenames,
         getErrorMessage(error),
       );
-      warnings.push({ text: getErrorMessage(error) });
+      warnings.push({
+        text: `${CHANGE_LABELS[action] ?? "The map list could not be changed"}: ${getErrorMessage(error)}`,
+      });
     }
   };
 
-  if (sourceId && add.length > 0) {
-    await copyMissingMapFiles(actor, sourceId, serverId, add, warnings);
+  const canCopy = await canCopyFiles(sourceId, serverId);
+  const copied = new Set<string>();
+  const copyFailed = new Set<string>();
+  const copyMaps = async (files: string[]) => {
+    if (!canCopy || files.length === 0) return;
+    const failed = new Set(
+      await copyFiles(actor, sourceId!, serverId, "/UserData/Maps", files),
+    );
+    for (const file of files) {
+      if (failed.has(file)) copyFailed.add(file);
+      else copied.add(file);
+    }
+  };
+
+  if (canCopy && add.length + replace.length > 0) {
+    const onDisk = new Set(
+      (await listMapFilesAs(actor, serverId).catch(() => [])).map(toSlashes),
+    );
+    await copyMaps([
+      ...add.filter((file) => !onDisk.has(toSlashes(file))),
+      ...replace,
+    ]);
   }
 
   // Add first so the server never runs out of maps
@@ -528,9 +587,53 @@ async function restoreMaps(
       }
     });
   }
-  if (remove.length > 0) {
-    await change("server.maps.maplist.remove", remove, () =>
-      gbxService.removeMaps(serverId, remove),
+
+  // Files already on the server may hold another map; reloading picks up copied files
+  const snapshotUid = new Map(maps.map((map) => [map.file, map.uid]));
+  const wrongMaps = async () =>
+    (await readMapList(serverId))
+      .filter((map) => add.includes(map.file) || replace.includes(map.file))
+      .filter((map) => map.uid !== snapshotUid.get(map.file))
+      .map((map) => map.file);
+  let wrong = await wrongMaps();
+  if (canCopy && wrong.length > 0) {
+    await copyMaps(wrong.filter((file) => !copied.has(file)));
+    const reload = wrong.filter((file) => copied.has(file));
+    if (reload.length > 0) {
+      await change("server.maps.maplist.reload", reload, () =>
+        gbxService.reorderMaps(serverId, reload),
+      );
+      wrong = await wrongMaps();
+    }
+  }
+  if (copyFailed.size > 0) {
+    warnings.push({
+      text: "Map files that could not be copied from the snapshot's server",
+      items: [...copyFailed],
+    });
+  }
+  if (wrong.length > 0) {
+    warnings.push({
+      text: "These map files hold a different map than in the snapshot",
+      items: wrong,
+      hint: canCopy
+        ? undefined
+        : sourceId
+          ? "Give both servers a file manager to copy the snapshot's version."
+          : "The snapshot's version of these maps is no longer on this server.",
+    });
+  }
+
+  // Never empty the map list, even when none of the snapshot's maps could be added
+  const listed = (await readMapList(serverId)).map((map) => map.file);
+  const removing = remove.filter((file) => listed.includes(file));
+  if (removing.length > 0 && removing.length >= listed.length) {
+    warnings.push({
+      text: "None of the snapshot's maps could be added, so the current maps were kept",
+    });
+  } else if (removing.length > 0) {
+    await change("server.maps.maplist.remove", removing, () =>
+      gbxService.removeMaps(serverId, removing),
     );
   }
 
@@ -541,7 +644,7 @@ async function restoreMaps(
   // Maps kept on purpose that aren't in the snapshot go after the snapshot's maps
   const inOrder = new Set(order);
   order.push(...afterList.filter((file) => !inOrder.has(file)));
-  if (order.length > 1) {
+  if (order.length > 1 && order.some((file, i) => file !== afterList[i])) {
     await change("server.maps.maplist.reorder", order, () =>
       gbxService.reorderMaps(serverId, order),
     );
@@ -816,6 +919,7 @@ async function applySections(
           { ...data.game, settings: pick(data.game.settings, game?.settings) },
           w,
           game ? !game.script : false,
+          sourceId,
         ),
       maps: (w) =>
         restoreMaps(actor, serverId, data.maps, w, selection.maps, sourceId),

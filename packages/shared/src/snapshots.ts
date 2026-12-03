@@ -26,6 +26,7 @@ export const snapshotSelectionSchema = z
       .object({
         add: z.array(z.string().max(1000)).max(10000),
         remove: z.array(z.string().max(1000)).max(10000),
+        replace: z.array(z.string().max(1000)).max(10000).optional(),
         reorder: z.boolean(),
       })
       .optional(),
@@ -103,7 +104,13 @@ export interface SnapshotPluginChange {
 export interface SnapshotDiff {
   server: SnapshotValueChange[];
   game: SnapshotValueChange[];
-  maps: { added: SnapshotMap[]; removed: SnapshotMap[]; reordered: boolean };
+  maps: {
+    added: SnapshotMap[];
+    removed: SnapshotMap[];
+    // Same file name, another map: holds the `after` version
+    changed: SnapshotMap[];
+    reordered: boolean;
+  };
   plugins: SnapshotPluginChange[];
 }
 
@@ -155,6 +162,7 @@ export function diffSnapshots(
   game.push(...diffRecords(before.game.settings, after.game.settings));
 
   const beforeFiles = new Set(before.maps.map((map) => map.file));
+  const beforeUid = new Map(before.maps.map((map) => [map.file, map.uid]));
   const afterFiles = new Set(after.maps.map((map) => map.file));
   const keptBefore = before.maps
     .map((map) => map.file)
@@ -210,6 +218,9 @@ export function diffSnapshots(
     maps: {
       added: after.maps.filter((map) => !beforeFiles.has(map.file)),
       removed: before.maps.filter((map) => !afterFiles.has(map.file)),
+      changed: after.maps.filter(
+        (map) => beforeUid.has(map.file) && beforeUid.get(map.file) !== map.uid,
+      ),
       reordered: keptBefore.some((file, i) => file !== keptAfter[i]),
     },
     plugins,
@@ -222,6 +233,7 @@ export function isEmptySnapshotDiff(diff: SnapshotDiff): boolean {
     diff.game.length === 0 &&
     diff.maps.added.length === 0 &&
     diff.maps.removed.length === 0 &&
+    diff.maps.changed.length === 0 &&
     !diff.maps.reordered &&
     diff.plugins.length === 0
   );

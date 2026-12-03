@@ -43,6 +43,7 @@ export const routes = {
   apiDocs: "/api/v1/docs",
   settings: "/settings",
   login: "/login",
+  privacy: "/privacy",
 };
 
 // Routes that require the trackmania server to be connected.

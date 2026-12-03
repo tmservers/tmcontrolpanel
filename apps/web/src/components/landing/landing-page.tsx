@@ -5,6 +5,7 @@ import { Card } from "@/components/ui/card";
 import { Hint } from "@/components/ui/hint";
 import { GITHUB_URL, SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
 import { cn } from "@/lib/utils";
+import { routes } from "@/routes";
 import type { PublicStats } from "@/services/stats";
 import {
   IconAdjustmentsHorizontal,
@@ -444,6 +445,9 @@ export default function LandingPage({
             TMControlPanel · MIT licensed · Not affiliated with Ubisoft Nadeo
           </span>
           <div className="flex items-center gap-4">
+            <a href={routes.privacy} className="hover:text-foreground">
+              Privacy
+            </a>
             <a
               href={GITHUB_URL}
               target="_blank"

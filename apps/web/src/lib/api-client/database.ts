@@ -1,3 +1,4 @@
+import type * as Account from "@/services/database/account";
 import type * as ApiKeys from "@/services/database/api-keys";
 import type * as ChatMessages from "@/services/database/chat-messages";
 import type * as Ecircuitmania from "@/services/database/ecircuitmania";
@@ -220,3 +221,8 @@ export const getPlayerProfile = (
     ...dates,
     signal,
   });
+
+export const getAccountDeletionImpact = (
+  signal?: AbortSignal,
+): ReturnType<typeof Account.getAccountDeletionImpact> =>
+  apiGet("/api/account/deletion-impact", undefined, { signal });

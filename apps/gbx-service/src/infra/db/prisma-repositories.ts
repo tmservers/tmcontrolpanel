@@ -930,7 +930,8 @@ export class PrismaPlayerSessionRepository implements PlayerSessionRepository {
     }
 
     for (const session of ended) {
-      await this.db.playerSessions.update({
+      // updateMany: the row may be gone if the player deleted their account meanwhile
+      await this.db.playerSessions.updateMany({
         where: { id: session.id },
         data: { endedAt: session.lastSeenAt },
       });

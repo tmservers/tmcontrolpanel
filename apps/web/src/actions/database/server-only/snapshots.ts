@@ -1,4 +1,14 @@
+import {
+  listMapFilesAs,
+  readFileBytesAs,
+  uploadFilesAs,
+} from "@/actions/filemanager/server-only/files";
 import { saveServerSettingsAs } from "@/actions/gbx/server-only/server";
+import {
+  ensureMarketplaceVersion,
+  installVersion,
+  type ResolvedVersion,
+} from "@/actions/server-only/plugins";
 import {
   ServerSettingsSchema,
   type ServerSettingsSchemaType,
@@ -11,6 +21,7 @@ import {
   publishServerEvent,
 } from "@/lib/gbx-service";
 import { getLogger } from "@/lib/logger";
+import { getFileManagerHealth } from "@/lib/managers/file-manager";
 import { getErrorMessage } from "@/lib/utils";
 import { readServerSettings } from "@/services/gbx/server";
 import { storedManifest } from "@/services/plugins";
@@ -19,17 +30,21 @@ import type { Prisma } from "@tmcontrolpanel/db";
 import {
   AUTO_SNAPSHOT_COOLDOWN_MS,
   MAX_AUTO_SNAPSHOTS,
-  SNAPSHOT_DATA_VERSION,
   serverPermissions,
+  SNAPSHOT_DATA_VERSION,
+  SNAPSHOT_SECTION_LABELS,
   snapshotDataSchema,
   validatePluginConfig,
   type ServerSnapshotData,
   type SnapshotMap,
+  type SnapshotPlugin,
   type SnapshotScalar,
   type SnapshotSection,
+  type SnapshotSectionResult,
+  type SnapshotSelection,
 } from "@tmcontrolpanel/shared";
 import "server-only";
-import { logAudit } from "./audit-logs";
+import { logAudit, MAX_AUDIT_ERROR_LENGTH } from "./audit-logs";
 
 type ScriptSettings = Record<string, string | number | boolean>;
 type DefaultOptions = ServerSettingsSchemaType["defaultOptions"];
@@ -110,17 +125,7 @@ export async function captureSnapshotData(
     client.call<{ CurrentValue: string }>("GetScriptName"),
     client.call<ScriptSettings>("GetModeScriptSettings"),
     readMapList(serverId),
-    getClient().serverPlugins.findMany({
-      where: { serverId },
-      select: {
-        pluginId: true,
-        enabled: true,
-        config: true,
-        plugin: { select: { name: true } },
-        version: { select: { version: true } },
-      },
-      orderBy: { pluginId: "asc" },
-    }),
+    captureSnapshotPlugins(serverId),
   ]);
 
   return {
@@ -128,19 +133,35 @@ export async function captureSnapshotData(
     server: flattenServerSettings(settings),
     game: { script: script.CurrentValue, settings: scriptSettings ?? {} },
     maps,
-    plugins: plugins.map((row) => ({
-      pluginId: row.pluginId,
-      slug: row.plugin.name,
-      enabled: row.enabled,
-      version: row.version?.version ?? null,
-      config:
-        row.config &&
-        typeof row.config === "object" &&
-        !Array.isArray(row.config)
-          ? (row.config as Record<string, unknown>)
-          : null,
-    })),
+    plugins,
   };
+}
+
+// The plugin part lives in the database, so it can be read while the server is offline
+export async function captureSnapshotPlugins(
+  serverId: string,
+): Promise<SnapshotPlugin[]> {
+  const rows = await getClient().serverPlugins.findMany({
+    where: { serverId },
+    select: {
+      pluginId: true,
+      enabled: true,
+      config: true,
+      plugin: { select: { name: true } },
+      version: { select: { version: true } },
+    },
+    orderBy: { pluginId: "asc" },
+  });
+  return rows.map((row) => ({
+    pluginId: row.pluginId,
+    slug: row.plugin.name,
+    enabled: row.enabled,
+    version: row.version?.version ?? null,
+    config:
+      row.config && typeof row.config === "object" && !Array.isArray(row.config)
+        ? (row.config as Record<string, unknown>)
+        : null,
+  }));
 }
 
 export function parseSnapshotData(data: unknown): ServerSnapshotData {
@@ -213,14 +234,14 @@ const AUTO_NAMES: Record<string, string> = {
   "server.snapshots.clone": "Before cloning a snapshot onto this server",
 };
 
-// Takes an automatic snapshot before a bulk change. Never throws: a failed snapshot must not
-// block the change itself. `force` skips the cooldown, for restores.
+// Takes an automatic snapshot before a bulk change and returns its id, or null when skipped.
+// Never throws: a failed snapshot must not block the change itself. `force` skips the cooldown.
 export async function autoSnapshot(
   serverId: string,
   userId: string | null,
   reason: string,
   force = false,
-): Promise<void> {
+): Promise<string | null> {
   const db = getClient();
   try {
     if (!force) {
@@ -233,11 +254,11 @@ export async function autoSnapshot(
         },
         select: { id: true },
       });
-      if (recent) return;
+      if (recent) return null;
     }
 
     const data = await captureSnapshotData(serverId);
-    await saveSnapshot(
+    const snapshot = await saveSnapshot(
       serverId,
       AUTO_NAMES[reason] ?? "Automatic snapshot",
       data,
@@ -259,12 +280,32 @@ export async function autoSnapshot(
         where: { id: { in: stale.map((row) => row.id) } },
       });
     }
+    return snapshot.id;
   } catch (error) {
     getLogger(serverId).warn(
       { err: error, reason },
       "Could not take an automatic snapshot",
     );
+    return null;
   }
+}
+
+// Drops an automatic snapshot taken for a change that ended up changing nothing
+export async function discardAutoSnapshot(
+  serverId: string,
+  snapshotId: string | null,
+): Promise<void> {
+  if (!snapshotId) return;
+  await getClient()
+    .serverSnapshots.deleteMany({
+      where: { id: snapshotId, serverId, trigger: "auto" },
+    })
+    .catch((error) =>
+      getLogger(serverId).warn(
+        { err: error, snapshotId },
+        "Could not discard an automatic snapshot",
+      ),
+    );
 }
 
 async function restoreServerSettings(
@@ -295,15 +336,35 @@ async function restoreServerSettings(
   await saveServerSettingsAs(actor, serverId, parsed.data);
 }
 
+const SCRIPT_SWITCH_TIMEOUT_MS = 60_000;
+
+// Polls until the server runs the given mode script
+async function waitForScript(
+  serverId: string,
+  script: string,
+): Promise<boolean> {
+  const client = getGbxClient(serverId);
+  const deadline = Date.now() + SCRIPT_SWITCH_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    const current = await client
+      .call<{ CurrentValue: string }>("GetScriptName")
+      .catch(() => null);
+    if (current?.CurrentValue === script) return true;
+  }
+  return false;
+}
+
 async function restoreGame(
   actor: Actor,
   serverId: string,
   game: ServerSnapshotData["game"],
-  warnings: string[],
+  warnings: Warning[],
+  keepScript = false,
 ): Promise<void> {
   const client = getGbxClient(serverId);
   const script = await client.call<{ CurrentValue: string }>("GetScriptName");
-  if (script.CurrentValue !== game.script) {
+  if (!keepScript && script.CurrentValue !== game.script) {
     await gbxService.setScriptName(serverId, game.script);
     await logAudit(
       actor.userId,
@@ -311,10 +372,15 @@ async function restoreGame(
       "server.game.script.edit",
       game.script,
     );
-    warnings.push(
-      `The mode script changes to ${game.script} on the next map; restore the mode settings again once it runs`,
-    );
-    return;
+    // A new mode only starts with a map load, and its settings only exist once it runs
+    await client.call("JumpToMapIndex", 0);
+    await logAudit(actor.userId, serverId, "server.game.map.jump", 0);
+    if (!(await waitForScript(serverId, game.script))) {
+      warnings.push({
+        text: `The mode did not switch to ${game.script} in time; restore the mode settings again once it runs`,
+      });
+      return;
+    }
   }
 
   // Only settings the running script knows; the server rejects the whole call otherwise
@@ -326,7 +392,9 @@ async function restoreGame(
   const skipped =
     Object.keys(game.settings).length - Object.keys(settings).length;
   if (skipped > 0) {
-    warnings.push(`${skipped} mode settings are unknown to the running script`);
+    warnings.push({
+      text: `${skipped} mode settings are unknown to the running script`,
+    });
   }
   if (Object.keys(settings).length === 0) return;
   await gbxService.setScriptSettings(serverId, settings);
@@ -338,19 +406,92 @@ async function restoreGame(
   );
 }
 
+const MAP_COPY_BATCH = 10;
+const mapPath = (file: string) => file.replace(/\\/g, "/");
+
+// Copies map files the target lacks from the snapshot's server, when both have a file manager
+async function copyMissingMapFiles(
+  actor: Actor,
+  sourceId: string,
+  targetId: string,
+  files: string[],
+  warnings: Warning[],
+): Promise<void> {
+  if (files.length === 0 || !(await getFileManagerHealth(targetId))) return;
+  const onTarget = new Set(
+    (await listMapFilesAs(actor, targetId)).map(mapPath),
+  );
+  const missing = files.filter((file) => !onTarget.has(mapPath(file)));
+  if (missing.length === 0) return;
+  if (!(await getFileManagerHealth(sourceId))) {
+    warnings.push({
+      text: "Map files missing on this server could not be copied, because the snapshot's server has no working file manager",
+      items: missing,
+    });
+    return;
+  }
+
+  const failed: string[] = [];
+  for (let i = 0; i < missing.length; i += MAP_COPY_BATCH) {
+    const batch = missing.slice(i, i + MAP_COPY_BATCH);
+    const formData = new FormData();
+    const copied: string[] = [];
+    for (const file of batch) {
+      const path = mapPath(file);
+      const slash = path.lastIndexOf("/");
+      try {
+        const bytes = await readFileBytesAs(
+          actor,
+          sourceId,
+          `/UserData/Maps/${path}`,
+        );
+        formData.append(
+          "files",
+          new File([new Uint8Array(bytes)], path.slice(slash + 1)),
+        );
+        formData.append(
+          "paths[]",
+          `/UserData/Maps${slash > 0 ? `/${path.slice(0, slash)}` : ""}`,
+        );
+        copied.push(file);
+      } catch {
+        failed.push(file);
+      }
+    }
+    if (copied.length === 0) continue;
+    try {
+      await uploadFilesAs(actor, targetId, formData);
+    } catch {
+      failed.push(...copied);
+    }
+  }
+  if (failed.length > 0) {
+    warnings.push({
+      text: "Map files that could not be copied from the snapshot's server",
+      items: failed,
+    });
+  }
+}
+
 async function restoreMaps(
   actor: Actor,
   serverId: string,
   maps: SnapshotMap[],
-  warnings: string[],
+  warnings: Warning[],
+  only?: SnapshotSelection["maps"],
+  sourceId?: string,
 ): Promise<void> {
   const current = await readMapList(serverId);
   const wanted = new Set(maps.map((map) => map.file));
   const present = new Set(current.map((map) => map.file));
   const remove = current
     .map((map) => map.file)
-    .filter((file) => !wanted.has(file));
-  const add = maps.map((map) => map.file).filter((file) => !present.has(file));
+    .filter((file) => !wanted.has(file))
+    .filter((file) => !only || only.remove.includes(file));
+  const add = maps
+    .map((map) => map.file)
+    .filter((file) => !present.has(file))
+    .filter((file) => !only || only.add.includes(file));
 
   const change = async (
     action: string,
@@ -368,18 +509,22 @@ async function restoreMaps(
         filenames,
         getErrorMessage(error),
       );
-      warnings.push(getErrorMessage(error));
+      warnings.push({ text: getErrorMessage(error) });
     }
   };
+
+  if (sourceId && add.length > 0) {
+    await copyMissingMapFiles(actor, sourceId, serverId, add, warnings);
+  }
 
   // Add first so the server never runs out of maps
   if (add.length > 0) {
     await change("server.maps.maplist.add", add, async () => {
       const { count } = await gbxService.addMaps(serverId, add);
       if (count < add.length) {
-        warnings.push(
-          `${add.length - count} maps could not be added; their files may be missing on this server`,
-        );
+        warnings.push({
+          text: `${add.length - count} maps could not be added; their files may be missing on this server`,
+        });
       }
     });
   }
@@ -389,8 +534,13 @@ async function restoreMaps(
     );
   }
 
-  const after = new Set((await readMapList(serverId)).map((map) => map.file));
+  if (only && !only.reorder) return;
+  const afterList = (await readMapList(serverId)).map((map) => map.file);
+  const after = new Set(afterList);
   const order = maps.map((map) => map.file).filter((file) => after.has(file));
+  // Maps kept on purpose that aren't in the snapshot go after the snapshot's maps
+  const inOrder = new Set(order);
+  order.push(...afterList.filter((file) => !inOrder.has(file)));
   if (order.length > 1) {
     await change("server.maps.maplist.reorder", order, () =>
       gbxService.reorderMaps(serverId, order),
@@ -398,13 +548,114 @@ async function restoreMaps(
   }
 }
 
+// Finds the snapshot's plugin version on this panel, downloading marketplace versions when needed
+async function resolveSnapshotPlugin(
+  actor: Actor,
+  plugin: SnapshotPlugin,
+): Promise<ResolvedVersion> {
+  const db = getClient();
+  const row = await db.plugins.findFirst({
+    where: { id: plugin.pluginId, deletedAt: null },
+    select: { id: true, name: true, source: true, ownerId: true },
+  });
+  if (!row) {
+    throw new ServerError("no longer on this panel", "PluginNotFound");
+  }
+  if (!plugin.version) {
+    throw new ServerError("the snapshot has no version", "PluginNotFound");
+  }
+  if (row.source === "marketplace") {
+    return ensureMarketplaceVersion(row.name, plugin.version);
+  }
+  if (row.source !== "upload") {
+    throw new ServerError(
+      "built-in plugins can't be installed",
+      "PluginNotFound",
+    );
+  }
+  // Same rule as installing an upload by hand: panel admins or the uploader
+  if (!actor.claims.admin && row.ownerId !== actor.userId) {
+    throw new ServerError("uploaded by another user", "PluginNotFound");
+  }
+  const version = await db.pluginVersions.findFirst({
+    where: { pluginId: row.id, version: plugin.version },
+    select: { id: true, manifest: true, yanked: true },
+  });
+  if (!version) {
+    throw new ServerError(
+      `version ${plugin.version} is no longer on this panel`,
+      "PluginNotFound",
+    );
+  }
+  if (version.yanked) {
+    throw new ServerError(
+      `version ${plugin.version} was withdrawn`,
+      "PluginYanked",
+    );
+  }
+  return {
+    pluginId: row.id,
+    versionId: version.id,
+    capabilities: storedManifest(version.manifest)?.capabilities ?? [],
+  };
+}
+
+// Installs the snapshot's plugins this server doesn't have, granting what their version asks for
+async function installMissingPlugins(
+  actor: Actor,
+  serverId: string,
+  plugins: SnapshotPlugin[],
+  warnings: Warning[],
+  only?: Set<string>,
+): Promise<void> {
+  const rows = await getClient().serverPlugins.findMany({
+    where: { serverId },
+    select: { pluginId: true },
+  });
+  const installed = new Set(rows.map((row) => row.pluginId));
+  const failed: string[] = [];
+
+  for (const plugin of plugins) {
+    if (installed.has(plugin.pluginId)) continue;
+    if (only && !only.has(plugin.pluginId)) continue;
+    try {
+      const resolved = await resolveSnapshotPlugin(actor, plugin);
+      await installVersion(
+        actor,
+        serverId,
+        resolved,
+        "server.plugins.install",
+        {
+          slug: plugin.slug,
+          version: plugin.version,
+          source: "snapshot",
+          capabilities: resolved.capabilities,
+        },
+      );
+    } catch (error) {
+      const reason =
+        error instanceof Error ? error.message : getErrorMessage(error);
+      failed.push(`${plugin.slug} (${reason})`);
+    }
+  }
+
+  if (failed.length > 0) {
+    warnings.push({
+      text: "Plugins that could not be installed",
+      items: failed,
+    });
+  }
+}
+
 async function restorePlugins(
   actor: Actor,
   serverId: string,
   plugins: ServerSnapshotData["plugins"],
-  warnings: string[],
+  warnings: Warning[],
+  only?: Set<string>,
 ): Promise<void> {
   const db = getClient();
+  await installMissingPlugins(actor, serverId, plugins, warnings, only);
   const rows = await db.serverPlugins.findMany({
     where: { serverId },
     select: {
@@ -416,8 +667,10 @@ async function restorePlugins(
   });
   const wanted = new Map(plugins.map((plugin) => [plugin.pluginId, plugin]));
   const restored: string[] = [];
+  const disabled: string[] = [];
 
   for (const row of rows) {
+    if (only && !only.has(row.pluginId)) continue;
     const plugin = wanted.get(row.pluginId);
     // Plugins installed after the snapshot are turned off, not uninstalled
     if (!plugin) {
@@ -426,9 +679,7 @@ async function restorePlugins(
           where: { serverId_pluginId: { serverId, pluginId: row.pluginId } },
           data: { enabled: false },
         });
-        warnings.push(
-          `${row.plugin.name} was not in the snapshot and is now disabled`,
-        );
+        disabled.push(row.plugin.name);
       }
       continue;
     }
@@ -436,18 +687,18 @@ async function restorePlugins(
     const data: Prisma.ServerPluginsUpdateInput = { enabled: plugin.enabled };
     if (plugin.enabled && row.version?.yanked) {
       data.enabled = false;
-      warnings.push(
-        `${plugin.slug}'s installed version was withdrawn and stays disabled`,
-      );
+      warnings.push({
+        text: `${plugin.slug}'s installed version was withdrawn and stays disabled`,
+      });
     }
     const schema = storedManifest(row.version?.manifest)?.configSchema;
     if (plugin.config && schema) {
       const result = validatePluginConfig(schema, plugin.config);
       if (result.success) data.config = plugin.config as Prisma.InputJsonValue;
       else
-        warnings.push(
-          `${plugin.slug}'s settings don't fit the installed version and were kept`,
-        );
+        warnings.push({
+          text: `${plugin.slug}'s settings don't fit the installed version and were kept`,
+        });
     } else if (plugin.config) {
       data.config = plugin.config as Prisma.InputJsonValue;
     }
@@ -458,11 +709,11 @@ async function restorePlugins(
     restored.push(plugin.slug);
   }
 
-  const installed = new Set(rows.map((row) => row.pluginId));
-  for (const plugin of plugins) {
-    if (!installed.has(plugin.pluginId)) {
-      warnings.push(`${plugin.slug} is not installed on this server`);
-    }
+  if (disabled.length > 0) {
+    warnings.push({
+      text: "Plugins disabled because they are not in the snapshot",
+      items: disabled,
+    });
   }
 
   await publishServerEvent({ type: "server.plugins.updated", serverId });
@@ -471,31 +722,168 @@ async function restorePlugins(
   });
 }
 
+// A restore warning; lists stay separate so the audit entry can shorten them
+export interface Warning {
+  text: string;
+  items?: string[];
+  hint?: string;
+}
+
+function formatWarning(
+  { text, items, hint }: Warning,
+  shown = items?.length ?? 0,
+): string {
+  let out = text;
+  if (items && items.length > 0) {
+    const list = items.slice(0, shown).join(", ");
+    const rest = items.length - shown;
+    out += `: ${rest > 0 ? `${list} and ${rest} more` : list}`;
+  }
+  return hint ? `${out}. ${hint}` : out;
+}
+
+// Fits warnings into the audit log: hints go, the biggest lists shrink, then trailing warnings go
+export function summarizeWarnings(warnings: Warning[]): string | undefined {
+  if (warnings.length === 0) return undefined;
+  const shown = warnings.map((warning) => warning.items?.length ?? 0);
+  const render = (count: number) => {
+    const parts = warnings
+      .slice(0, count)
+      .map((warning, i) =>
+        formatWarning({ ...warning, hint: undefined }, shown[i]),
+      );
+    const dropped = warnings.length - count;
+    if (dropped > 0)
+      parts.push(`${dropped} more warning${dropped === 1 ? "" : "s"}`);
+    return parts.join("; ");
+  };
+
+  let text = render(warnings.length);
+  while (text.length > MAX_AUDIT_ERROR_LENGTH) {
+    // Shrink the biggest list first: a few names out of many lose the least
+    const size = (i: number) => warnings[i].items?.length ?? 0;
+    let target = -1;
+    shown.forEach((count, i) => {
+      if (count > 1 && (target < 0 || size(i) > size(target))) target = i;
+    });
+    if (target < 0) break;
+    shown[target]--;
+    text = render(warnings.length);
+  }
+  for (
+    let count = warnings.length - 1;
+    count >= 1 && text.length > MAX_AUDIT_ERROR_LENGTH;
+    count--
+  ) {
+    text = render(count);
+  }
+  return text;
+}
+
+// Maps before the mode, so a mode switch jumps to the snapshot's first map
+const APPLY_ORDER: SnapshotSection[] = ["server", "maps", "game", "plugins"];
+
+async function applySections(
+  actor: Actor,
+  serverId: string,
+  data: ServerSnapshotData,
+  sections: SnapshotSection[],
+  selection: SnapshotSelection = {},
+  sourceId?: string,
+): Promise<{ warnings: Warning[]; results: SnapshotSectionResult[] }> {
+  requirePermission(actor, serverPermissions.admin, serverId);
+
+  const pick = <T>(record: Record<string, T>, keys?: string[]) =>
+    keys
+      ? Object.fromEntries(
+          Object.entries(record).filter(([key]) => keys.includes(key)),
+        )
+      : record;
+  const game = selection.game;
+  const plugins = selection.plugins ? new Set(selection.plugins) : undefined;
+  const steps: Record<SnapshotSection, (warnings: Warning[]) => Promise<void>> =
+    {
+      server: () =>
+        restoreServerSettings(
+          actor,
+          serverId,
+          pick(data.server, selection.server),
+        ),
+      game: (w) =>
+        restoreGame(
+          actor,
+          serverId,
+          { ...data.game, settings: pick(data.game.settings, game?.settings) },
+          w,
+          game ? !game.script : false,
+        ),
+      maps: (w) =>
+        restoreMaps(actor, serverId, data.maps, w, selection.maps, sourceId),
+      plugins: (w) => restorePlugins(actor, serverId, data.plugins, w, plugins),
+    };
+  const offline: string[] = [];
+  const failures: Warning[] = [];
+  const warnings: Warning[] = [];
+  const results: SnapshotSectionResult[] = [];
+  for (const section of APPLY_ORDER) {
+    if (!sections.includes(section)) continue;
+    const own: Warning[] = [];
+    try {
+      await steps[section](own);
+      warnings.push(...own);
+      results.push({
+        section,
+        status: own.length > 0 ? "warning" : "done",
+        messages: own.map((warning) => formatWarning(warning)),
+      });
+    } catch (error) {
+      warnings.push(...own);
+      if (error instanceof Error && error.name === "ServerNotConnected") {
+        offline.push(SNAPSHOT_SECTION_LABELS[section]);
+        results.push({
+          section,
+          status: "offline",
+          messages: ["The server is not connected"],
+        });
+      } else {
+        const message = getErrorMessage(error);
+        failures.push({
+          text: `${SNAPSHOT_SECTION_LABELS[section]} could not be restored: ${message}`,
+        });
+        results.push({ section, status: "failed", messages: [message] });
+      }
+    }
+  }
+  // Connection problems first: they explain why whole sections are missing
+  const summary: Warning[] =
+    offline.length > 0
+      ? [
+          {
+            text: "The server is not connected, so these were not restored",
+            items: offline,
+            hint: "Connect it and try again.",
+          },
+        ]
+      : [];
+  return { warnings: [...summary, ...failures, ...warnings], results };
+}
+
 // Applies the chosen sections of a snapshot to a server and returns what could not be restored
 export async function applySnapshotData(
   actor: Actor,
   serverId: string,
   data: ServerSnapshotData,
   sections: SnapshotSection[],
+  selection: SnapshotSelection = {},
 ): Promise<string[]> {
-  requirePermission(actor, serverPermissions.admin, serverId);
-
-  const warnings: string[] = [];
-  const steps: [SnapshotSection, () => Promise<void>][] = [
-    ["server", () => restoreServerSettings(actor, serverId, data.server)],
-    ["game", () => restoreGame(actor, serverId, data.game, warnings)],
-    ["maps", () => restoreMaps(actor, serverId, data.maps, warnings)],
-    ["plugins", () => restorePlugins(actor, serverId, data.plugins, warnings)],
-  ];
-  for (const [section, run] of steps) {
-    if (!sections.includes(section)) continue;
-    try {
-      await run();
-    } catch (error) {
-      warnings.push(`${section}: ${getErrorMessage(error)}`);
-    }
-  }
-  return warnings;
+  const { warnings } = await applySections(
+    actor,
+    serverId,
+    data,
+    sections,
+    selection,
+  );
+  return warnings.map((warning) => formatWarning(warning));
 }
 
 export async function findSnapshot(serverId: string, snapshotId: string) {
@@ -517,7 +905,7 @@ export async function restoreSnapshotAs(
   const snapshot = await findSnapshot(serverId, snapshotId);
 
   await autoSnapshot(serverId, actor.userId, "server.snapshots.restore", true);
-  const warnings = await applySnapshotData(
+  const { warnings } = await applySections(
     actor,
     serverId,
     snapshot.data,
@@ -528,9 +916,9 @@ export async function restoreSnapshotAs(
     serverId,
     "server.snapshots.restore",
     { id: snapshot.id, name: snapshot.name, sections },
-    warnings.length > 0 ? warnings.join("; ").slice(0, 1000) : undefined,
+    summarizeWarnings(warnings),
   );
-  return { warnings };
+  return { warnings: warnings.map((warning) => formatWarning(warning)) };
 }
 
 export async function cloneSnapshotAs(
@@ -539,7 +927,8 @@ export async function cloneSnapshotAs(
   snapshotId: string,
   targetServerId: string,
   sections: SnapshotSection[],
-): Promise<{ warnings: string[] }> {
+  selection: SnapshotSelection = {},
+): Promise<{ warnings: string[]; results: SnapshotSectionResult[] }> {
   requirePermission(actor, serverPermissions.admin, serverId);
   requirePermission(actor, serverPermissions.admin, targetServerId);
   if (serverId === targetServerId) {
@@ -557,11 +946,13 @@ export async function cloneSnapshotAs(
     "server.snapshots.clone",
     true,
   );
-  const warnings = await applySnapshotData(
+  const { warnings, results } = await applySections(
     actor,
     targetServerId,
     snapshot.data,
     sections,
+    selection,
+    serverId,
   );
   const details = {
     id: snapshot.id,
@@ -570,8 +961,7 @@ export async function cloneSnapshotAs(
     targetServerId,
     sections,
   };
-  const error =
-    warnings.length > 0 ? warnings.join("; ").slice(0, 1000) : undefined;
+  const error = summarizeWarnings(warnings);
   await logAudit(
     actor.userId,
     serverId,
@@ -586,7 +976,10 @@ export async function cloneSnapshotAs(
     details,
     error,
   );
-  return { warnings };
+  return {
+    warnings: warnings.map((warning) => formatWarning(warning)),
+    results,
+  };
 }
 
 export async function deleteSnapshotAs(

@@ -1,8 +1,10 @@
 "use client";
 
 import {
+  getServerSnapshot,
   getServerSnapshotDiff,
   getServerSnapshots,
+  getSnapshotClonePreview,
   getSnapshotCloneTargets,
 } from "@/lib/api-client/database";
 import { queryKeys, unwrap } from "@/lib/api-client/query";
@@ -42,4 +44,34 @@ export const useSnapshotCloneTargets = (serverId: string, enabled: boolean) =>
         "GetSnapshotCloneTargetsError",
       ),
     enabled: !!serverId && enabled,
+  });
+
+export const useSnapshotClonePreview = (
+  serverId: string,
+  snapshot: string,
+  target: string,
+) =>
+  useQuery({
+    queryKey: queryKeys.snapshotClonePreview(serverId, snapshot, target),
+    queryFn: ({ signal }) =>
+      unwrap(
+        getSnapshotClonePreview(serverId, snapshot, target, signal),
+        "GetSnapshotClonePreviewError",
+      ),
+    enabled: !!serverId && !!snapshot && !!target,
+    // Reads the target's live configuration
+    refetchOnMount: "always",
+  });
+
+export const useServerSnapshot = (serverId: string, snapshotId: string) =>
+  useQuery({
+    queryKey: queryKeys.serverSnapshot(serverId, snapshotId),
+    queryFn: ({ signal }) =>
+      unwrap(
+        getServerSnapshot(serverId, snapshotId, signal),
+        "GetServerSnapshotError",
+      ),
+    enabled: !!serverId && !!snapshotId,
+    // Snapshots never change once taken
+    staleTime: Infinity,
   });

@@ -22,6 +22,14 @@ const mocks = vi.hoisted(() => ({
   permission: vi.fn(),
   storedManifest: vi.fn(),
   warn: vi.fn(),
+  pluginRowFindFirst: vi.fn(),
+  versionFindFirst: vi.fn(),
+  ensureMarketplaceVersion: vi.fn(),
+  installVersion: vi.fn(),
+  fmHealth: vi.fn(),
+  listMapFiles: vi.fn(),
+  readBytes: vi.fn(),
+  upload: vi.fn(),
   mapList: [] as { FileName: string; UId: string; Name: string }[],
 }));
 
@@ -43,6 +51,8 @@ vi.mock("@/lib/dbclient", () => ({
       update: mocks.pluginUpdate,
     },
     servers: { findFirst: mocks.serverFindFirst },
+    plugins: { findFirst: mocks.pluginRowFindFirst },
+    pluginVersions: { findFirst: mocks.versionFindFirst },
   }),
 }));
 vi.mock("@/lib/gbx-service", () => ({
@@ -64,8 +74,21 @@ vi.mock("@/actions/gbx/server-only/server", () => ({
 }));
 vi.mock("@/actions/database/server-only/audit-logs", () => ({
   logAudit: mocks.audit,
+  MAX_AUDIT_ERROR_LENGTH: 191,
 }));
 vi.mock("@/services/plugins", () => ({ storedManifest: mocks.storedManifest }));
+vi.mock("@/actions/server-only/plugins", () => ({
+  ensureMarketplaceVersion: mocks.ensureMarketplaceVersion,
+  installVersion: mocks.installVersion,
+}));
+vi.mock("@/lib/managers/file-manager", () => ({
+  getFileManagerHealth: mocks.fmHealth,
+}));
+vi.mock("@/actions/filemanager/server-only/files", () => ({
+  listMapFilesAs: mocks.listMapFiles,
+  readFileBytesAs: mocks.readBytes,
+  uploadFilesAs: mocks.upload,
+}));
 vi.mock("@/lib/actor", () => ({
   requirePermission: mocks.permission,
 }));
@@ -77,6 +100,7 @@ import {
   deleteSnapshotAs,
   parseSnapshotData,
   restoreSnapshotAs,
+  summarizeWarnings,
 } from "@/actions/database/server-only/snapshots";
 import { MAX_AUTO_SNAPSHOTS } from "@tmcontrolpanel/shared";
 
@@ -199,6 +223,116 @@ describe("snapshot action helpers", () => {
     expect(warnings).toEqual([]);
   });
 
+  it("applies only the ticked maps and keeps unticked extras after the snapshot's maps", async () => {
+    mocks.mapList = ["extra", "gone", "b", "a"].map((file) => ({
+      FileName: file,
+      UId: file,
+      Name: file,
+    }));
+    mocks.reorderMaps.mockImplementation(
+      async (_id: string, order: string[]) => {
+        mocks.mapList.sort(
+          (x, y) => order.indexOf(x.FileName) - order.indexOf(y.FileName),
+        );
+      },
+    );
+    await applySnapshotData(
+      actor,
+      "server-a",
+      data({ maps: [map("a"), map("b"), map("new"), map("skipped")] }),
+      ["maps"],
+      { maps: { add: ["new"], remove: ["gone"], reorder: true } },
+    );
+    expect(mocks.addMaps).toHaveBeenCalledWith("server-a", ["new"]);
+    expect(mocks.removeMaps).toHaveBeenCalledWith("server-a", ["gone"]);
+    expect(mocks.reorderMaps).toHaveBeenCalledWith("server-a", [
+      "a",
+      "b",
+      "new",
+      "extra",
+    ]);
+  });
+
+  it("leaves the order alone when the reorder is unticked", async () => {
+    mocks.mapList = ["b", "a"].map((file) => ({
+      FileName: file,
+      UId: file,
+      Name: file,
+    }));
+    await applySnapshotData(
+      actor,
+      "server-a",
+      data({ maps: [map("a"), map("b")] }),
+      ["maps"],
+      { maps: { add: [], remove: [], reorder: false } },
+    );
+    expect(mocks.reorderMaps).not.toHaveBeenCalled();
+  });
+
+  it("copies map files the clone target lacks before adding them", async () => {
+    mocks.findFirst.mockResolvedValue({
+      id: "snapshot-a",
+      name: "Snapshot",
+      data: data({
+        maps: [
+          map("Have.Map.Gbx"),
+          map("Sub\\New.Map.Gbx"),
+          map("Bad.Map.Gbx"),
+        ],
+      }),
+    });
+    mocks.fmHealth.mockResolvedValue(true);
+    mocks.listMapFiles.mockResolvedValue(["Have.Map.Gbx"]);
+    mocks.readBytes.mockImplementation(async (_a, _s, path: string) => {
+      if (path.includes("Bad")) throw new Error("File not found");
+      return Buffer.from("gbx");
+    });
+    const { warnings } = await cloneSnapshotAs(
+      actor,
+      "server-a",
+      "snapshot-a",
+      "server-b",
+      ["maps"],
+    );
+    expect(mocks.listMapFiles).toHaveBeenCalledWith(actor, "server-b");
+    expect(mocks.readBytes).toHaveBeenCalledWith(
+      actor,
+      "server-a",
+      "/UserData/Maps/Sub/New.Map.Gbx",
+    );
+    expect(mocks.readBytes).not.toHaveBeenCalledWith(
+      actor,
+      "server-a",
+      "/UserData/Maps/Have.Map.Gbx",
+    );
+    const form = mocks.upload.mock.calls[0][2] as FormData;
+    expect(mocks.upload.mock.calls[0][1]).toBe("server-b");
+    expect((form.getAll("files")[0] as File).name).toBe("New.Map.Gbx");
+    expect(form.getAll("paths[]")).toEqual(["/UserData/Maps/Sub"]);
+    expect(mocks.upload.mock.invocationCallOrder[0]).toBeLessThan(
+      mocks.addMaps.mock.invocationCallOrder[0],
+    );
+    expect(warnings).toContain(
+      "Map files that could not be copied from the snapshot's server: Bad.Map.Gbx",
+    );
+  });
+
+  it("does not copy map files without a file manager or on a restore", async () => {
+    mocks.fmHealth.mockResolvedValue(false);
+    mocks.findFirst.mockResolvedValue({
+      id: "snapshot-a",
+      name: "Snapshot",
+      data: data({ maps: [map("New.Map.Gbx")] }),
+    });
+    await cloneSnapshotAs(actor, "server-a", "snapshot-a", "server-b", [
+      "maps",
+    ]);
+    mocks.fmHealth.mockResolvedValue(true);
+    await restoreSnapshotAs(actor, "server-a", "snapshot-a", ["maps"]);
+    expect(mocks.listMapFiles).not.toHaveBeenCalled();
+    expect(mocks.upload).not.toHaveBeenCalled();
+  });
+
   it("warns when addMaps adds fewer maps than requested", async () => {
     mocks.addMaps.mockResolvedValue({ count: 1 });
     const warnings = await applySnapshotData(
@@ -234,17 +368,57 @@ describe("snapshot action helpers", () => {
     );
   });
 
-  it("changes a different script without applying settings", async () => {
-    mocks.call.mockResolvedValue({ CurrentValue: "Other" });
-    const warnings = await applySnapshotData(
+  it("switches the script, jumps to the first map, then applies the settings", async () => {
+    vi.useFakeTimers();
+    let script = "Other";
+    const calls: string[] = [];
+    mocks.call.mockImplementation(async (method: string, ...params) => {
+      calls.push(method);
+      if (method === "JumpToMapIndex") {
+        expect(params).toEqual([0]);
+        script = "Target";
+      }
+      if (method === "GetScriptName") return { CurrentValue: script };
+      if (method === "GetModeScriptSettings") return { Key: false };
+      return [];
+    });
+    const pending = applySnapshotData(
       actor,
       "server-a",
       data({ game: { script: "Target", settings: { Key: true } } }),
       ["game"],
     );
+    await vi.advanceTimersByTimeAsync(2000);
+    const warnings = await pending;
+    vi.useRealTimers();
     expect(mocks.setScriptName).toHaveBeenCalledWith("server-a", "Target");
+    expect(calls.indexOf("JumpToMapIndex")).toBeLessThan(
+      calls.lastIndexOf("GetModeScriptSettings"),
+    );
+    expect(mocks.setScriptSettings).toHaveBeenCalledWith("server-a", {
+      Key: true,
+    });
+    expect(warnings).toEqual([]);
+  });
+
+  it("warns when the new script does not start in time", async () => {
+    vi.useFakeTimers();
+    mocks.call.mockImplementation(async (method: string) =>
+      method === "GetScriptName" ? { CurrentValue: "Other" } : [],
+    );
+    const pending = applySnapshotData(
+      actor,
+      "server-a",
+      data({ game: { script: "Target", settings: { Key: true } } }),
+      ["game"],
+    );
+    await vi.advanceTimersByTimeAsync(61_000);
+    const warnings = await pending;
+    vi.useRealTimers();
     expect(mocks.setScriptSettings).not.toHaveBeenCalled();
-    expect(warnings).toHaveLength(1);
+    expect(warnings).toEqual([
+      "The mode did not switch to Target in time; restore the mode settings again once it runs",
+    ]);
   });
 
   it("overlays server settings while preserving target passwords", async () => {
@@ -327,9 +501,11 @@ describe("snapshot action helpers", () => {
       }),
     );
     expect(warnings).toContain(
-      "Disabled plugin was not in the snapshot and is now disabled",
+      "Plugins disabled because they are not in the snapshot: Disabled plugin",
     );
-    expect(warnings).toContain("missing is not installed on this server");
+    expect(warnings).toContain(
+      "Plugins that could not be installed: missing (no longer on this panel)",
+    );
     expect(warnings).toContain(
       "configured's settings don't fit the installed version and were kept",
     );
@@ -337,6 +513,135 @@ describe("snapshot action helpers", () => {
       type: "server.plugins.updated",
       serverId: "server-a",
     });
+  });
+
+  it("installs missing plugins regardless of capabilities and copies their state", async () => {
+    const plugin = (slug: string, enabled: boolean) => ({
+      pluginId: slug,
+      slug,
+      enabled,
+      version: "1.0.0",
+      config: { label: slug },
+    });
+    mocks.pluginFindMany.mockResolvedValueOnce([]).mockResolvedValueOnce([
+      // installVersion creates rows enabled; the snapshot's flag must win
+      {
+        pluginId: "off",
+        enabled: true,
+        plugin: { name: "off" },
+        version: { manifest: {}, yanked: false },
+      },
+      {
+        pluginId: "on",
+        enabled: true,
+        plugin: { name: "on" },
+        version: { manifest: {}, yanked: false },
+      },
+    ]);
+    mocks.pluginRowFindFirst.mockImplementation(async ({ where }) =>
+      where.id === "upload"
+        ? { id: "upload", name: "upload", source: "upload", ownerId: "someone" }
+        : {
+            id: where.id,
+            name: where.id,
+            source: "marketplace",
+            ownerId: null,
+          },
+    );
+    mocks.ensureMarketplaceVersion.mockImplementation(async (slug) => ({
+      pluginId: slug,
+      versionId: `${slug}-v1`,
+      capabilities: ["ui", "mode:control"],
+    }));
+    mocks.storedManifest.mockReturnValue(undefined);
+
+    const warnings = await applySnapshotData(
+      { userId: "user-a", login: "user-a", claims: { admin: false } } as never,
+      "server-a",
+      data({
+        plugins: [
+          plugin("off", false),
+          plugin("on", true),
+          plugin("upload", true),
+        ],
+      }),
+      ["plugins"],
+    );
+
+    expect(mocks.installVersion).toHaveBeenCalledTimes(2);
+    expect(mocks.installVersion).toHaveBeenCalledWith(
+      expect.anything(),
+      "server-a",
+      {
+        pluginId: "off",
+        versionId: "off-v1",
+        capabilities: ["ui", "mode:control"],
+      },
+      "server.plugins.install",
+      expect.objectContaining({ slug: "off", source: "snapshot" }),
+    );
+    expect(mocks.pluginUpdate).toHaveBeenCalledWith({
+      where: { serverId_pluginId: { serverId: "server-a", pluginId: "off" } },
+      data: { enabled: false, config: { label: "off" } },
+    });
+    expect(mocks.pluginUpdate).toHaveBeenCalledWith({
+      where: { serverId_pluginId: { serverId: "server-a", pluginId: "on" } },
+      data: { enabled: true, config: { label: "on" } },
+    });
+    expect(warnings).toEqual([
+      "Plugins that could not be installed: upload (uploaded by another user)",
+    ]);
+  });
+
+  it("reports every section skipped for a disconnected server in one warning", async () => {
+    const offline = Object.assign(new Error("Server is not connected"), {
+      name: "ServerNotConnected",
+    });
+    mocks.readSettings.mockRejectedValue(offline);
+    mocks.call.mockRejectedValue(offline);
+    const warnings = await applySnapshotData(actor, "server-a", data(), [
+      "server",
+      "game",
+    ]);
+    expect(warnings).toEqual([
+      "The server is not connected, so these were not restored: Server settings, Mode and mode settings. Connect it and try again.",
+    ]);
+  });
+
+  it("shortens lists to fit the audit log instead of cutting the text", () => {
+    const plugins = Array.from(
+      { length: 13 },
+      (_, i) => `plugin-number-${i + 1}`,
+    );
+    const summary = summarizeWarnings([
+      {
+        text: "The server is not connected, so these were not restored",
+        items: ["Server settings", "Mode and mode settings", "Map list"],
+        hint: "Connect it and try again.",
+      },
+      {
+        text: "Plugins skipped because they are not installed on this server",
+        items: plugins,
+      },
+    ])!;
+    expect(summary.length).toBeLessThanOrEqual(191);
+    expect(summary).not.toContain("…");
+    expect(summary).not.toContain("try again");
+    expect(summary).toMatch(/: plugin-number-1 and 12 more$/);
+    expect(summary).toContain("not restored: Server settings and 2 more;");
+  });
+
+  it("keeps short warnings whole and drops trailing ones when lists can't shrink", () => {
+    expect(summarizeWarnings([])).toBeUndefined();
+    expect(summarizeWarnings([{ text: "Short", items: ["a", "b"] }])).toBe(
+      "Short: a, b",
+    );
+    const many = Array.from({ length: 12 }, (_, i) => ({
+      text: `Warning number ${i + 1} about something that went wrong`,
+    }));
+    const summary = summarizeWarnings(many)!;
+    expect(summary.length).toBeLessThanOrEqual(191);
+    expect(summary).toMatch(/; \d+ more warnings$/);
   });
 
   it("leaves unselected sections untouched and continues after a section error", async () => {
@@ -354,7 +659,9 @@ describe("snapshot action helpers", () => {
       data({ game: { script: "Script", settings: { Known: false } } }),
       ["server", "game"],
     );
-    expect(warnings).toEqual(["server: Read failed"]);
+    expect(warnings).toEqual([
+      "Server settings could not be restored: Read failed",
+    ]);
     expect(mocks.setScriptSettings).toHaveBeenCalledWith("server-a", {
       Known: false,
     });
@@ -410,7 +717,7 @@ describe("snapshot action helpers", () => {
     mocks.readSettings.mockRejectedValue(new Error("capture failed"));
     await expect(
       autoSnapshot("server-a", "user-a", "reason", true),
-    ).resolves.toBeUndefined();
+    ).resolves.toBeNull();
     expect(mocks.warn).toHaveBeenCalled();
   });
 

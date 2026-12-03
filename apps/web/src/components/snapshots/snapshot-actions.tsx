@@ -16,8 +16,9 @@ import CloneSnapshotModal from "./clone-snapshot-modal";
 import CompareSnapshotsModal from "./compare-snapshots-modal";
 import DeleteSnapshotModal from "./delete-snapshot-modal";
 import RestoreSnapshotModal from "./restore-snapshot-modal";
+import ViewSnapshotModal from "./view-snapshot-modal";
 
-type Dialog = "compare" | "restore" | "clone" | "delete";
+type Dialog = "view" | "compare" | "restore" | "clone" | "delete";
 
 export default function SnapshotActions({
   serverId,
@@ -51,7 +52,10 @@ export default function SnapshotActions({
             <MoreHorizontal className="h-4 w-4" />
           </IconButton>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
+        <DropdownMenuContent align="end" className="w-auto">
+          <DropdownMenuItem onClick={() => setDialog("view")}>
+            View
+          </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setDialog("compare")}>
             Compare with current
           </DropdownMenuItem>
@@ -71,6 +75,9 @@ export default function SnapshotActions({
         </DropdownMenuContent>
       </DropdownMenu>
 
+      <Modal {...dialogProps("view")}>
+        <ViewSnapshotModal serverId={serverId} data={snapshot} />
+      </Modal>
       <Modal {...dialogProps("compare")}>
         <CompareSnapshotsModal
           serverId={serverId}

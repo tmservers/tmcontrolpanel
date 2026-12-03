@@ -5,7 +5,10 @@ import { assertResourceId } from "@/lib/resource-id";
 import { ServerError, ServerResponse } from "@/types/responses";
 import {
   snapshotSectionsSchema,
+  snapshotSelectionSchema,
   type SnapshotSection,
+  type SnapshotSectionResult,
+  type SnapshotSelection,
 } from "@tmcontrolpanel/shared";
 import { z } from "zod";
 import {
@@ -26,6 +29,16 @@ function parseSections(sections: unknown): SnapshotSection[] {
   const result = snapshotSectionsSchema.safeParse(sections);
   if (!result.success)
     throw new ServerError("Choose at least one section", "ValidationError");
+  return result.data;
+}
+
+function parseSelection(selection: unknown): SnapshotSelection {
+  const result = snapshotSelectionSchema.safeParse(selection ?? {});
+  if (!result.success)
+    throw new ServerError(
+      "The selected changes are not valid",
+      "ValidationError",
+    );
   return result.data;
 }
 
@@ -67,7 +80,10 @@ export async function cloneServerSnapshot(
   snapshotId: string,
   targetServerId: string,
   sections: SnapshotSection[],
-): Promise<ServerResponse<{ warnings: string[] }>> {
+  selection: SnapshotSelection = {},
+): Promise<
+  ServerResponse<{ warnings: string[]; results: SnapshotSectionResult[] }>
+> {
   assertResourceId(serverId);
   assertResourceId(snapshotId);
   assertResourceId(targetServerId);
@@ -79,6 +95,7 @@ export async function cloneServerSnapshot(
       snapshotId,
       targetServerId,
       parseSections(sections),
+      parseSelection(selection),
     ),
   );
 }

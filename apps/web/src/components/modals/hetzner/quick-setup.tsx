@@ -1,6 +1,7 @@
 "use client";
 
 import { ModalContent } from "@/components/modals/modal";
+import Stepper from "@/components/steps/stepper";
 import { DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import AddServerForm from "@/forms/admin/hetzner/quick-setup/add-server-form";
 import ConnectStep from "@/forms/admin/hetzner/quick-setup/connect-step";
@@ -9,10 +10,11 @@ import LaunchStep, {
 } from "@/forms/admin/hetzner/quick-setup/launch-step";
 import { ServerTarget } from "@/forms/admin/hetzner/quick-setup/machine-choice";
 import ServerStep from "@/forms/admin/hetzner/quick-setup/server-step";
-import Stepper from "@/forms/admin/hetzner/quick-setup/stepper";
 import { useSession } from "next-auth/react";
 import { useEffect, useRef, useState } from "react";
 import { DefaultModalProps } from "../default-props";
+
+const STEPS = ["Connect Hetzner", "Server", "Launch"];
 
 export default function QuickSetupModal({
   data,
@@ -54,7 +56,7 @@ export default function QuickSetupModal({
         </DialogTitle>
       </DialogHeader>
 
-      <Stepper current={step} />
+      <Stepper steps={STEPS} current={step} />
 
       {step === 0 && (
         <ConnectStep

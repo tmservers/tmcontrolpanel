@@ -2,6 +2,7 @@
 
 import type { DefaultModalProps } from "@/components/modals/default-props";
 import { ModalContent } from "@/components/modals/modal";
+import { Button } from "@/components/ui/button";
 import {
   DialogDescription,
   DialogHeader,
@@ -21,6 +22,7 @@ import {
   useServerSnapshots,
 } from "@/hooks/use-server-snapshots";
 import { getErrorMessage } from "@/lib/utils";
+import { IconArrowsLeftRight } from "@tabler/icons-react";
 import { useState } from "react";
 import { SnapshotDiffView } from "./snapshot-diff-view";
 
@@ -67,16 +69,21 @@ export default function CompareSnapshotsModal({
   const [to, setTo] = useState(data?.to ?? CURRENT);
   const snapshots = useServerSnapshots(serverId ?? "");
   const diff = useServerSnapshotDiff(serverId ?? "", from, to);
+  const name = (id: string) =>
+    id === CURRENT
+      ? "Current"
+      : (snapshots.data?.find((snapshot) => snapshot.id === id)?.name ??
+        "Snapshot");
 
   return (
-    <ModalContent className="sm:max-w-2xl">
+    <ModalContent className="w-full sm:max-w-[min(48rem,calc(100%-1rem))]">
       <DialogHeader className="pr-6">
         <DialogTitle>Compare snapshots</DialogTitle>
         <DialogDescription>
-          Shows what changes going from the first to the second.
+          Shows what changes when going from the first version to the second.
         </DialogDescription>
       </DialogHeader>
-      <div className="flex flex-col gap-4 sm:flex-row">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
         <SnapshotSelect
           id="compare-from"
           label="From"
@@ -84,6 +91,18 @@ export default function CompareSnapshotsModal({
           onChange={setFrom}
           snapshots={snapshots.data ?? []}
         />
+        <Button
+          variant="outline"
+          size="icon"
+          aria-label="Swap From and To"
+          className="self-center sm:self-auto"
+          onClick={() => {
+            setFrom(to);
+            setTo(from);
+          }}
+        >
+          <IconArrowsLeftRight />
+        </Button>
         <SnapshotSelect
           id="compare-to"
           label="To"
@@ -103,7 +122,11 @@ export default function CompareSnapshotsModal({
           Failed to compare: {getErrorMessage(diff.error)}
         </span>
       ) : (
-        <SnapshotDiffView diff={diff.data.diff} />
+        <SnapshotDiffView
+          diff={diff.data.diff}
+          fromLabel={name(from)}
+          toLabel={name(to)}
+        />
       )}
     </ModalContent>
   );

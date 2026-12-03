@@ -139,6 +139,17 @@ export const getServerSnapshots = (
 ): ReturnType<typeof Snapshots.getServerSnapshots> =>
   apiGet(`${server(serverId)}/snapshots`, undefined, { ...dates, signal });
 
+export const getServerSnapshot = (
+  serverId: string,
+  snapshotId: string,
+  signal?: AbortSignal,
+): ReturnType<typeof Snapshots.getServerSnapshot> =>
+  apiGet(
+    `${server(serverId)}/snapshots/${encodeURIComponent(snapshotId)}`,
+    undefined,
+    { ...dates, signal },
+  );
+
 export const getServerSnapshotDiff = (
   serverId: string,
   from: string,
@@ -152,6 +163,18 @@ export const getSnapshotCloneTargets = (
   signal?: AbortSignal,
 ): ReturnType<typeof Snapshots.getSnapshotCloneTargets> =>
   apiGet(`${server(serverId)}/snapshots/clone-targets`, undefined, { signal });
+
+export const getSnapshotClonePreview = (
+  serverId: string,
+  snapshot: string,
+  target: string,
+  signal?: AbortSignal,
+): ReturnType<typeof Snapshots.getSnapshotClonePreview> =>
+  apiGet(
+    `${server(serverId)}/snapshots/clone-preview`,
+    { snapshot, target },
+    { signal },
+  );
 
 export const getGroupWebhooks = (
   groupId: string,

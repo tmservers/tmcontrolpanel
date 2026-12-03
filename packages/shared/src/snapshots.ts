@@ -5,6 +5,42 @@ import { z } from "zod";
 export const SNAPSHOT_SECTIONS = ["server", "game", "maps", "plugins"] as const;
 export type SnapshotSection = (typeof SNAPSHOT_SECTIONS)[number];
 
+export const SNAPSHOT_SECTION_LABELS: Record<SnapshotSection, string> = {
+  server: "Server settings",
+  game: "Mode and mode settings",
+  maps: "Map list",
+  plugins: "Plugin settings",
+};
+
+// Which individual changes to apply; a part left out applies everything in it
+export const snapshotSelectionSchema = z
+  .object({
+    server: z.array(z.string().max(200)).max(500).optional(),
+    game: z
+      .object({
+        script: z.boolean(),
+        settings: z.array(z.string().max(200)).max(1000),
+      })
+      .optional(),
+    maps: z
+      .object({
+        add: z.array(z.string().max(1000)).max(10000),
+        remove: z.array(z.string().max(1000)).max(10000),
+        reorder: z.boolean(),
+      })
+      .optional(),
+    plugins: z.array(z.string().max(200)).max(1000).optional(),
+  })
+  .strict();
+export type SnapshotSelection = z.infer<typeof snapshotSelectionSchema>;
+
+// How one part of a restore or clone went
+export interface SnapshotSectionResult {
+  section: SnapshotSection;
+  status: "done" | "warning" | "offline" | "failed";
+  messages: string[];
+}
+
 export const SNAPSHOT_TRIGGERS = ["manual", "auto"] as const;
 export type SnapshotTrigger = (typeof SNAPSHOT_TRIGGERS)[number];
 

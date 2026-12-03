@@ -4,16 +4,12 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import { IconAlertTriangle } from "@tabler/icons-react";
 import {
+  SNAPSHOT_SECTION_LABELS as SECTION_LABELS,
   SNAPSHOT_SECTIONS,
   type SnapshotSection,
 } from "@tmcontrolpanel/shared";
 
-export const SECTION_LABELS: Record<SnapshotSection, string> = {
-  server: "Server settings",
-  game: "Mode and mode settings",
-  maps: "Map list",
-  plugins: "Plugin settings",
-};
+export { SECTION_LABELS };
 
 export function SectionPicker({
   sections,

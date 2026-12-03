@@ -12,34 +12,36 @@
   font-size: 14px !important;
 }
 
-/* Scrollbar styling */
-/* For Firefox */
-* {
-  scroll-padding-left: 2px;
-  scrollbar-width: thin;
-  scrollbar-color: var(--color-muted) transparent;
-}
+/* Scrollbar styling, layered so utilities like no-scrollbar can override it */
+@layer base {
+  /* For Firefox */
+  * {
+    scroll-padding-left: 2px;
+    scrollbar-width: thin;
+    scrollbar-color: var(--color-muted) transparent;
+  }
 
-/* For Chrome, Edge, Safari */
-*::-webkit-scrollbar {
-  padding-left: 2px;
-  width: 8px;
-  height: 8px;
-}
+  /* For Chrome, Edge, Safari */
+  *::-webkit-scrollbar {
+    padding-left: 2px;
+    width: 8px;
+    height: 8px;
+  }
 
-*::-webkit-scrollbar-track {
-  background: transparent;
-}
+  *::-webkit-scrollbar-track {
+    background: transparent;
+  }
 
-*::-webkit-scrollbar-thumb {
-  background-color: var(--color-muted);
-  border-radius: 4px;
-  border: 2px solid transparent;
-  background-clip: content-box;
-}
+  *::-webkit-scrollbar-thumb {
+    background-color: var(--color-muted);
+    border-radius: 4px;
+    border: 2px solid transparent;
+    background-clip: content-box;
+  }
 
-*::-webkit-scrollbar-thumb:hover {
-  background-color: var(--color-muted-foreground);
+  *::-webkit-scrollbar-thumb:hover {
+    background-color: var(--color-muted-foreground);
+  }
 }
 
 input[type="checkbox"][aria-hidden="true"] {

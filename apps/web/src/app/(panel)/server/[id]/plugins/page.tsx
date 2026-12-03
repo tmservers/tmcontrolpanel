@@ -58,7 +58,7 @@ export default async function ServerPluginsPage({
       />
       <Tabs defaultValue="plugins" className="w-full">
         {/* Scroll the tab bar on narrow screens instead of overflowing */}
-        <div className="w-full overflow-x-auto">
+        <div className="no-scrollbar w-full overflow-x-auto overflow-y-hidden">
           <TabsList className="w-max min-w-full">
             <TabsTrigger value="plugins">Plugins</TabsTrigger>
             <TabsTrigger value="server-plugins">Server Plugins</TabsTrigger>

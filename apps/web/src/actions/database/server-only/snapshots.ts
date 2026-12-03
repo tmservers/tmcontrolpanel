@@ -23,6 +23,7 @@ import {
 } from "@/lib/gbx-service";
 import { getLogger } from "@/lib/logger";
 import { getFileManagerHealth } from "@/lib/managers/file-manager";
+import { getKeySnapshotApply, getRedisClient } from "@/lib/redis";
 import { getErrorMessage } from "@/lib/utils";
 import { readServerSettings } from "@/services/gbx/server";
 import { storedManifest } from "@/services/plugins";
@@ -44,6 +45,7 @@ import {
   type SnapshotSectionResult,
   type SnapshotSelection,
 } from "@tmcontrolpanel/shared";
+import { randomUUID } from "node:crypto";
 import "server-only";
 import { logAudit, MAX_AUDIT_ERROR_LENGTH } from "./audit-logs";
 
@@ -376,8 +378,17 @@ async function restoreGame(
       game.script,
     );
     // A new mode only starts with a map load, and its settings only exist once it runs
-    await client.call("JumpToMapIndex", 0);
-    await logAudit(actor.userId, serverId, "server.game.map.jump", 0);
+    // The server refuses to jump to the map it is already on, so restart it instead
+    const index = await client
+      .call<number>("GetCurrentMapIndex")
+      .catch(() => -1);
+    if (index === 0) {
+      await client.call("RestartMap");
+      await logAudit(actor.userId, serverId, "server.game.map.restart", 0);
+    } else {
+      await client.call("JumpToMapIndex", 0);
+      await logAudit(actor.userId, serverId, "server.game.map.jump", 0);
+    }
     if (!(await waitForScript(serverId, game.script))) {
       warnings.push({
         text: `The mode did not switch to ${game.script} in time; restore the mode settings again once it runs`,
@@ -941,8 +952,11 @@ async function applySections(
         messages: own.map((warning) => formatWarning(warning)),
       });
     } catch (error) {
-      warnings.push(...own);
       if (error instanceof Error && error.name === "ServerNotConnected") {
+        // The offline summary already explains the connection errors
+        warnings.push(
+          ...own.filter((warning) => !/not connected/i.test(warning.text)),
+        );
         offline.push(SNAPSHOT_SECTION_LABELS[section]);
         results.push({
           section,
@@ -950,6 +964,7 @@ async function applySections(
           messages: ["The server is not connected"],
         });
       } else {
+        warnings.push(...own);
         const message = getErrorMessage(error);
         failures.push({
           text: `${SNAPSHOT_SECTION_LABELS[section]} could not be restored: ${message}`,
@@ -972,6 +987,38 @@ async function applySections(
   return { warnings: [...summary, ...failures, ...warnings], results };
 }
 
+// Outlasts the slowest apply: big map copies plus a mode switch
+const APPLY_LOCK_MS = 15 * 60_000;
+const RELEASE_LOCK = `if redis.call("get", KEYS[1]) == ARGV[1] then return redis.call("del", KEYS[1]) end return 0`;
+
+// One snapshot apply per server at a time, across web hosts; interleaved applies mix both states
+async function withApplyLock<T>(
+  serverId: string,
+  run: () => Promise<T>,
+): Promise<T> {
+  const redis = await getRedisClient();
+  const key = getKeySnapshotApply(serverId);
+  const token = randomUUID();
+  if ((await redis.set(key, token, "PX", APPLY_LOCK_MS, "NX")) !== "OK") {
+    throw new ServerError(
+      "A snapshot is already being applied to this server. Try again when it finishes.",
+      "SnapshotApplyBusy",
+    );
+  }
+  try {
+    return await run();
+  } finally {
+    await redis
+      .eval(RELEASE_LOCK, 1, key, token)
+      .catch((error) =>
+        getLogger(serverId).warn(
+          { err: error },
+          "Could not release the snapshot apply lock",
+        ),
+      );
+  }
+}
+
 // Applies the chosen sections of a snapshot to a server and returns what could not be restored
 export async function applySnapshotData(
   actor: Actor,
@@ -980,12 +1027,9 @@ export async function applySnapshotData(
   sections: SnapshotSection[],
   selection: SnapshotSelection = {},
 ): Promise<string[]> {
-  const { warnings } = await applySections(
-    actor,
-    serverId,
-    data,
-    sections,
-    selection,
+  requirePermission(actor, serverPermissions.admin, serverId);
+  const { warnings } = await withApplyLock(serverId, () =>
+    applySections(actor, serverId, data, sections, selection),
   );
   return warnings.map((warning) => formatWarning(warning));
 }
@@ -1008,13 +1052,15 @@ export async function restoreSnapshotAs(
   requirePermission(actor, serverPermissions.admin, serverId);
   const snapshot = await findSnapshot(serverId, snapshotId);
 
-  await autoSnapshot(serverId, actor.userId, "server.snapshots.restore", true);
-  const { warnings } = await applySections(
-    actor,
-    serverId,
-    snapshot.data,
-    sections,
-  );
+  const { warnings } = await withApplyLock(serverId, async () => {
+    await autoSnapshot(
+      serverId,
+      actor.userId,
+      "server.snapshots.restore",
+      true,
+    );
+    return applySections(actor, serverId, snapshot.data, sections);
+  });
   await logAudit(
     actor.userId,
     serverId,
@@ -1044,19 +1090,24 @@ export async function cloneSnapshotAs(
   const snapshot = await findSnapshot(serverId, snapshotId);
   await assertServerExists(targetServerId);
 
-  await autoSnapshot(
+  const { warnings, results } = await withApplyLock(
     targetServerId,
-    actor.userId,
-    "server.snapshots.clone",
-    true,
-  );
-  const { warnings, results } = await applySections(
-    actor,
-    targetServerId,
-    snapshot.data,
-    sections,
-    selection,
-    serverId,
+    async () => {
+      await autoSnapshot(
+        targetServerId,
+        actor.userId,
+        "server.snapshots.clone",
+        true,
+      );
+      return applySections(
+        actor,
+        targetServerId,
+        snapshot.data,
+        sections,
+        selection,
+        serverId,
+      );
+    },
   );
   const details = {
     id: snapshot.id,

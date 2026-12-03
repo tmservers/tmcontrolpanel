@@ -29,6 +29,8 @@ const mocks = vi.hoisted(() => ({
   fmHealth: vi.fn(),
   listMapFiles: vi.fn(),
   listScripts: vi.fn(),
+  redisSet: vi.fn(),
+  redisEval: vi.fn(),
   readBytes: vi.fn(),
   upload: vi.fn(),
   mapList: [] as { FileName: string; UId: string; Name: string }[],
@@ -81,6 +83,10 @@ vi.mock("@/services/plugins", () => ({ storedManifest: mocks.storedManifest }));
 vi.mock("@/actions/server-only/plugins", () => ({
   ensureMarketplaceVersion: mocks.ensureMarketplaceVersion,
   installVersion: mocks.installVersion,
+}));
+vi.mock("@/lib/redis", () => ({
+  getRedisClient: async () => ({ set: mocks.redisSet, eval: mocks.redisEval }),
+  getKeySnapshotApply: (id: string) => `snapshots:apply:${id}`,
 }));
 vi.mock("@/lib/managers/file-manager", () => ({
   getFileManagerHealth: mocks.fmHealth,
@@ -139,6 +145,8 @@ const data = (overrides = {}) => ({
 beforeEach(() => {
   vi.resetAllMocks();
   mocks.mapList = [];
+  mocks.redisSet.mockResolvedValue("OK");
+  mocks.redisEval.mockResolvedValue(1);
   mocks.permission.mockImplementation(
     (_actor: unknown, _permission: unknown, serverId: string) => {
       if (serverId === "denied") throw new Error("Forbidden");
@@ -508,6 +516,37 @@ describe("snapshot action helpers", () => {
     expect(mocks.readBytes).not.toHaveBeenCalled();
   });
 
+  it("refuses a second apply on the same server while one runs", async () => {
+    mocks.redisSet.mockResolvedValue(null);
+    await expect(
+      cloneSnapshotAs(actor, "server-a", "snapshot-a", "server-b", ["maps"]),
+    ).rejects.toThrow("A snapshot is already being applied to this server");
+    await expect(
+      restoreSnapshotAs(actor, "server-a", "snapshot-a", ["maps"]),
+    ).rejects.toThrow("already being applied");
+    expect(mocks.create).not.toHaveBeenCalled();
+    expect(mocks.call).not.toHaveBeenCalled();
+    expect(mocks.redisSet).toHaveBeenCalledWith(
+      "snapshots:apply:server-b",
+      expect.any(String),
+      "PX",
+      expect.any(Number),
+      "NX",
+    );
+  });
+
+  it("releases only its own lock, even when a part fails", async () => {
+    mocks.readSettings.mockRejectedValue(new Error("boom"));
+    await restoreSnapshotAs(actor, "server-a", "snapshot-a", ["server"]);
+    const token = mocks.redisSet.mock.calls[0][1];
+    expect(mocks.redisEval).toHaveBeenCalledWith(
+      expect.stringContaining("del"),
+      1,
+      "snapshots:apply:server-a",
+      token,
+    );
+  });
+
   it("warns when addMaps adds fewer maps than requested", async () => {
     mocks.addMaps.mockResolvedValue({ count: 1 });
     const warnings = await applySnapshotData(
@@ -574,6 +613,62 @@ describe("snapshot action helpers", () => {
       Key: true,
     });
     expect(warnings).toEqual([]);
+  });
+
+  it("restarts the map instead of jumping when the server is already on the first map", async () => {
+    vi.useFakeTimers();
+    let script = "Other";
+    const calls: string[] = [];
+    mocks.call.mockImplementation(async (method: string) => {
+      calls.push(method);
+      if (method === "GetCurrentMapIndex") return 0;
+      if (method === "RestartMap") script = "Target";
+      if (method === "GetScriptName") return { CurrentValue: script };
+      if (method === "GetModeScriptSettings") return {};
+      return [];
+    });
+    const pending = applySnapshotData(
+      actor,
+      "server-a",
+      data({ game: { script: "Target", settings: {} } }),
+      ["game"],
+    );
+    await vi.advanceTimersByTimeAsync(2000);
+    const warnings = await pending;
+    vi.useRealTimers();
+    expect(calls).toContain("RestartMap");
+    expect(calls).not.toContain("JumpToMapIndex");
+    expect(mocks.audit).toHaveBeenCalledWith(
+      "user-a",
+      "server-a",
+      "server.game.map.restart",
+      0,
+    );
+    expect(warnings).toEqual([]);
+  });
+
+  it("keeps a section's own warnings but not its connection errors when it goes offline", async () => {
+    mocks.mapList = [{ FileName: "a", UId: "a", Name: "a" }];
+    const offline = Object.assign(new Error("Server is not connected"), {
+      name: "ServerNotConnected",
+    });
+    mocks.addMaps.mockRejectedValue(offline);
+    let reads = 0;
+    mocks.call.mockImplementation(async (method: string) => {
+      if (method === "GetMapList") {
+        if (++reads > 1) throw offline;
+        return mocks.mapList;
+      }
+    });
+    const warnings = await applySnapshotData(
+      actor,
+      "server-a",
+      data({ maps: [map("b")] }),
+      ["maps"],
+    );
+    expect(warnings).toEqual([
+      "The server is not connected, so these were not restored: Map list. Connect it and try again.",
+    ]);
   });
 
   it("warns when the new script does not start in time", async () => {

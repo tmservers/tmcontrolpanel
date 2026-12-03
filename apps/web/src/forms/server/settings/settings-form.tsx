@@ -53,11 +53,8 @@ export default function SettingsForm({ serverId }: { serverId: string }) {
   // Return skeleton if loading
   if (isLoading) {
     return (
-      <div
-        className="gap-6 lg:gap-x-8 2xl:gap-x-16 grid grid-rows-18 lg:grid-rows-9 
-        2xl:grid-rows-6 grid-flow-col"
-      >
-        {Array.from({ length: 18 }).map((_, index) => (
+      <div className="gap-6 lg:gap-x-8 2xl:gap-x-16 grid items-start lg:grid-flow-col lg:grid-rows-[repeat(9,auto)] 2xl:grid-rows-[repeat(6,auto)]">
+        {Array.from({ length: 21 }).map((_, index) => (
           <FormElementSkeleton key={index} />
         ))}
       </div>
@@ -70,10 +67,7 @@ export default function SettingsForm({ serverId }: { serverId: string }) {
         onSubmit={form.handleSubmit(onSubmit)}
         className="gap-8 flex flex-col"
       >
-        <div
-          className="gap-4 lg:gap-x-8 2xl:gap-x-16 grid grid-rows-18 lg:grid-rows-9 
-        2xl:grid-rows-6 grid-flow-col"
-        >
+        <div className="gap-4 lg:gap-x-8 2xl:gap-x-16 grid items-start lg:grid-flow-col lg:grid-rows-[repeat(9,auto)] 2xl:grid-rows-[repeat(6,auto)]">
           <FormElement
             name={"defaultOptions.Name"}
             label="Server Name"

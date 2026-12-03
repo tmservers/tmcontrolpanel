@@ -601,7 +601,7 @@ export function PluginConfigForm({
       control = (
         <div className="flex gap-2">
           <Select value={String(value ?? "")} onValueChange={update}>
-            <SelectTrigger id={inputId} className="w-full">
+            <SelectTrigger id={inputId} className="w-full min-w-0">
               <SelectValue placeholder="Choose..." />
             </SelectTrigger>
             <SelectContent>

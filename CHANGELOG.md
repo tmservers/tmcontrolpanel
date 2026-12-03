@@ -2,6 +2,58 @@
 
 Release notes of TMControlPanel, newest first. The entries are the descriptions of the [GitHub releases](https://github.com/tmservers/tmcontrolpanel/releases).
 
+## [1.3.0] - 2026-12-03
+
+### New Features
+
+- **Server snapshots**: save, compare, restore and clone a server's setup from the new **Snapshots** page: server settings (without passwords), mode script and settings, map list order and plugin state, config and version. Restores and clones snapshot the current setup first, and the panel takes an automatic snapshot before bulk map changes, match settings loads and playlist changes (25 kept per server).
+- **Health watchdog**: the GBX service checks each server every 15 seconds for failed pings, long offline periods, silent callbacks and mode scripts that stop responding while players are online. It can notify you, restart the Trackmania container or power-cycle a Hetzner machine, backing off up to 1 hour between attempts. Turn it on per server on the new **Health watchdog** page; off by default.
+- **Webhooks**: send server, match, record, moderation, plugin and watchdog events to Discord or any HTTP endpoint, per server or per group, with a delivery log, test sends and automatic retries. Generic webhooks are signed with HMAC. Private and loopback targets are blocked unless listed in `WEBHOOK_ALLOWED_PRIVATE_HOSTS`.
+- **Scheduled tasks**: restart the map, load or export match settings, or post a chat announcement on a cron schedule (with time zone) or a fixed interval, from **Server → Scheduled tasks**. Missed runs are logged instead of replayed.
+- **Player profiles and search**: the new **Players** page searches players by login or nickname across every server you can open. A profile shows known nicknames, first and last seen, playtime per server, records and matches, and, for servers you moderate, moderation history and recent chat. Playtime is counted from this release on.
+- **Chat log**: store player chat per server and search it by text, login and date on the new **Chat** tab of the Players page, or open a player's recent messages from the player list. Off by default; turn on **Chat log** in a server's settings and pick a retention of 1 to 365 days (default 30).
+- **Group bans**: ban a player from every server in a group from **Admin → Groups → Bans**, with a reason and an optional expiry. Banned players are kicked when they join or when the ban is added, and ban lists can be exported and imported as JSON.
+- **HUD layout**: move, scale and hide the game's built-in UI modules per server and mode script from the **HUD Layout** tab on the server plugins page, with a draggable preview. Needs a mode with script API 3.2.0 or later; the layout is applied on connect, mode change and map start.
+- **Admin game window** in game: open it with `/game` or the admin action button to jump to a map, set the next map, remove maps, add maps from the server's files, skip or restart, and change the mode script and its settings.
+- **Metrics**: the GBX service can serve Prometheus metrics for connections, cluster leases, plugins, the event archive, HTTP and WebSocket traffic and process resources. Set `METRICS_TOKEN` for `/metrics` on the service port, or `METRICS_PORT` and `METRICS_HOST` for a separate listener; off by default. The new **Admin → Metrics** page shows the same data without Prometheus, for admins and roles with the new `metrics:view` permission.
+- **Account deletion**: users can delete their own account from Settings, after seeing which servers, groups and Hetzner projects they still manage. Their access, API keys, notifications, chat messages and player sessions are removed. The last panel admin can't delete their account.
+- **Server switcher** in the sidebar, and Hetzner quick setup can now use an existing machine, choose the controller, put the new server in a group and show provisioning progress.
+- **First-visit guide** that walks new users through the panel, adapted to their permissions. Restart it from the account menu with **Show guide**.
+- Signed-out visitors to `/` see the landing page instead of being sent to the login page.
+
+### Changes
+
+- The panel has a refreshed look, and the server sidebar is grouped into sections. **Files** is under Advanced and **Scheduled tasks** sits at the bottom.
+- Every panel page has a title and description, buttons have tooltips, and loading text is replaced with skeletons and spinners.
+- The game, plugins, maps, live, Hetzner project and admin servers pages load their data in parallel, and the game page streams its settings in.
+- Mode script settings and the script name refresh when a new map starts.
+- Game modes show readable names.
+- Plugin uploads use a drag-and-drop area.
+- The cluster tab shows workers as cards, separate from the server list.
+- In-game windows update in place instead of flickering on every redraw.
+
+### Bug Fixes
+
+- Server settings, the HUD layout tab, tab bars, modals and wide tables fit narrow screens instead of widening the page.
+- Form inputs line up when labels have hints or a required marker, and the dedicated server login hint shows under both credential fields.
+- The map records table fills the modal next to the map card, and the plugin config dialog no longer widens while maps load.
+- Plugin version delete buttons and the Hetzner server actions menu are aligned and sized correctly.
+
+### Plugins
+
+Plugins can now use **Plugin SDK 6**. SDK 5 and older plugins keep working.
+
+- New `files:read` capability: list the mode scripts and maps in the server's file manager without seeing their contents or the file manager credentials. Requires SDK 6.
+- The SDK `Select` no longer shows the hidden entry through the field, and its open list is no longer clipped.
+- **Live Round** 2.1.11 → 2.1.12, **Live Ranking** 2.1.2 → 2.1.3, **Player Info** 2.1.2 → 2.1.3, **Time Attack Leaderboard** 2.1.3 → 2.1.4 and **Time Attack Active Runs** 2.1.4 → 2.1.7. Country flags load for players who join late, and fake players show the World flag.
+- **Admin Help** 2.1.1 → 2.1.2, **eCircuitMania** 2.2.0 → 2.2.1, **Hello** 1.2.1 → 1.2.2, **Map Info** 2.1.9 → 2.1.10, **Match** 2.1.6 → 2.1.7, **Openplanet Control** 2.1.2 → 2.1.3, **Records Info** 2.1.7 → 2.1.8 and **Team Score** 2.1.4 → 2.1.5. Rebuilt with the select and window flicker fixes, with no other changes.
+
+### File Manager
+
+File manager 1.5.2, image `marijnregterschot/trackmania-server-fm:latest`. Pull the new image to get this fix.
+
+- Files whose names contain `#`, `?` or `%` open, download and save correctly.
+
 ## [1.2.0] - 2026-11-28
 
 ### New Features

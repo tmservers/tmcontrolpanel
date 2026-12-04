@@ -2,6 +2,7 @@
 
 import { nextMap, pauseMatch, restartMap } from "@/actions/gbx/game";
 import ConfirmModal from "@/components/modals/confirm-modal";
+import { useServerSwitcher } from "@/components/shell/navbar/server-switcher";
 import { useSidebar } from "@/components/ui/sidebar";
 import { useHotkeySettings } from "@/hooks/use-hotkey-settings";
 import { getPauseState } from "@/lib/api-client/gbx";
@@ -14,12 +15,7 @@ import {
   matchSequence,
   resolveBindings,
 } from "@/lib/hotkeys";
-import {
-  generatePath,
-  getCurrentId,
-  getErrorMessage,
-  hasPermissionSync,
-} from "@/lib/utils";
+import { generatePath, getErrorMessage, hasPermissionSync } from "@/lib/utils";
 import { useServers } from "@/providers/servers-provider";
 import { routePermissions, routes } from "@/routes";
 import { useQueryClient } from "@tanstack/react-query";
@@ -165,7 +161,8 @@ export function HotkeysProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const pathname = usePathname();
-  const currentId = getCurrentId(pathname);
+  // Falls back to the server picked in the sidebar switcher on non-server pages
+  const { selectedId: currentId } = useServerSwitcher();
   const currentServer = servers.find((s) => s.id === currentId);
 
   const [palette, setPalette] = useState<PaletteMode | null>(null);

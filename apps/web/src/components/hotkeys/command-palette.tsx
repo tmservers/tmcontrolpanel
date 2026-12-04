@@ -1,5 +1,6 @@
 "use client";
 
+import { useServerSwitcher } from "@/components/shell/navbar/server-switcher";
 import {
   Command,
   CommandEmpty,
@@ -16,7 +17,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { HOTKEY_ACTIONS, HotkeyActionId } from "@/lib/hotkeys";
-import { cn, getCurrentId } from "@/lib/utils";
+import { cn } from "@/lib/utils";
 import { useServers } from "@/providers/servers-provider";
 import {
   IconArrowLeft,
@@ -143,7 +144,7 @@ function PaletteContent({
   const { data: session } = useSession();
   const { servers, loading } = useServers();
   const pathname = usePathname();
-  const currentId = getCurrentId(pathname);
+  const { selectedId: currentId } = useServerSwitcher();
   const currentPage = pathname.match(/^\/server\/[^/]+\/([^/]+)/)?.[1];
 
   const [serverId, setServerId] = useState<string | null>(null);

@@ -16,6 +16,9 @@ import type * as Snapshots from "@/services/database/snapshots";
 import type * as Users from "@/services/database/users";
 import type * as Watchdog from "@/services/database/watchdog";
 import type * as Webhooks from "@/services/database/webhooks";
+import type * as PublicStatus from "@/services/public-status";
+import type { ServerResponse } from "@/types/responses";
+import type { PublicStatus as PublicStatusPayload } from "@tmcontrolpanel/shared";
 import { apiGet } from "./http";
 
 // The database returns Date objects, so every call turns the timestamps back into Dates
@@ -133,6 +136,19 @@ export const getServerWatchdog = (
   signal?: AbortSignal,
 ): ReturnType<typeof Watchdog.getServerWatchdog> =>
   apiGet(`${server(serverId)}/watchdog`, undefined, { signal });
+
+export const getServerStatusPage = (
+  serverId: string,
+  signal?: AbortSignal,
+): ReturnType<typeof PublicStatus.getServerStatusPage> =>
+  apiGet(`${server(serverId)}/status-page`, undefined, { signal });
+
+// Unauthenticated public snapshot behind a status page slug
+export const getPublicStatus = (
+  slug: string,
+  signal?: AbortSignal,
+): Promise<ServerResponse<PublicStatusPayload>> =>
+  apiGet(`/api/status/${encodeURIComponent(slug)}`, undefined, { signal });
 
 export const getServerSnapshots = (
   serverId: string,

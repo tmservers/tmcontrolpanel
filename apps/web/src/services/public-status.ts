@@ -4,6 +4,7 @@ import { gbxService, getGbxClient } from "@/lib/gbx-service";
 import { getLogger } from "@/lib/logger";
 import {
   buildLeaderboard,
+  modeLabel,
   topRecords,
   toPublicPlayers,
 } from "@/lib/public-status";
@@ -170,7 +171,7 @@ async function loadPublicStatus(slug: string): Promise<PublicStatus | null> {
         : null,
     matches:
       matches?.map((match) => ({
-        mode: match.mode,
+        mode: modeLabel(match.mode),
         mapName: match.map.name,
         playedAt: match.createdAt.toISOString(),
       })) ?? null,

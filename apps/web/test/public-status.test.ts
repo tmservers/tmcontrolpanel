@@ -1,6 +1,7 @@
 import {
   buildLeaderboard,
   LEADERBOARD_LIMIT,
+  modeLabel,
   RECORDS_LIMIT,
   topRecords,
   toPublicPlayers,
@@ -108,5 +109,13 @@ describe("toPublicPlayers", () => {
       false,
       true,
     ]);
+  });
+});
+
+describe("modeLabel", () => {
+  it("labels known scripts and tidies custom script paths", () => {
+    expect(modeLabel("Trackmania/TM_Teams_Online.Script.txt")).toBe("Teams");
+    expect(modeLabel("trackmania/tm_rounds_online.script.txt")).toBe("Rounds");
+    expect(modeLabel("Custom/Sub/TM_MyCup_Online.Script.txt")).toBe("MyCup");
   });
 });

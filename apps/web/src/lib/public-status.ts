@@ -1,9 +1,10 @@
-import type {
-  LiveInfo,
-  PlayerInfo,
-  PublicLeaderboard,
-  PublicStatusPlayer,
-  PublicStatusRecord,
+import {
+  GAME_MODE_SCRIPTS,
+  type LiveInfo,
+  type PlayerInfo,
+  type PublicLeaderboard,
+  type PublicStatusPlayer,
+  type PublicStatusRecord,
 } from "@tmcontrolpanel/shared";
 
 // Pure shaping helpers for the public status page; nothing here may leak logins
@@ -85,4 +86,16 @@ export function topRecords(rows: RecordRow[]): PublicStatusRecord[] {
     if (result.length >= RECORDS_LIMIT) break;
   }
   return result;
+}
+
+// Matches store the mode script path; show its label, or a tidied file name for custom scripts
+export function modeLabel(script: string): string {
+  const known = GAME_MODE_SCRIPTS.find(
+    (entry) => entry.file.toLowerCase() === script.toLowerCase(),
+  );
+  if (known) return known.label;
+  const base = script.split(/[\\/]/).pop() ?? script;
+  return (
+    base.replace(/\.Script\.txt$/i, "").replace(/^TM_|_Online$/gi, "") || script
+  );
 }

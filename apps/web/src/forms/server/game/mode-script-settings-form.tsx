@@ -6,16 +6,16 @@ import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import { getErrorMessage } from "@/lib/utils";
 import { ModeScriptInfo } from "@/types/gbx";
+import { ServerError } from "@/types/responses";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { IconDeviceFloppy } from "@tabler/icons-react";
-import { useCallback, useMemo } from "react";
+import { useCallback, useEffect, useMemo } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import {
   ModeScriptSettingsSchema,
   ModeScriptSettingsSchemaType,
 } from "./game-schema";
-import { ServerError } from "@/types/responses";
 
 export default function ModeScriptSettingsForm({
   serverId,
@@ -30,6 +30,14 @@ export default function ModeScriptSettingsForm({
     resolver: zodResolver(ModeScriptSettingsSchema),
     defaultValues: modeScriptSettings as ModeScriptSettingsSchemaType,
   });
+
+  // Follow changes made elsewhere, such as the command palette, without dropping edits
+  useEffect(() => {
+    modeScriptSettingsForm.reset(
+      modeScriptSettings as ModeScriptSettingsSchemaType,
+      { keepDirtyValues: true },
+    );
+  }, [modeScriptSettings, modeScriptSettingsForm]);
 
   const onSubmitModeScriptSettings = useCallback(
     async (values: ModeScriptSettingsSchemaType) => {
@@ -53,13 +61,15 @@ export default function ModeScriptSettingsForm({
           throw new ServerError(error, "SetModeScriptSettingsError");
         }
         toast.success("Mode Script Settings successfully updated");
+        // Saved values become the baseline, so later outside changes show up again
+        modeScriptSettingsForm.reset(values);
       } catch (error) {
         toast.error("Failed to update Mode Script Settings", {
           description: getErrorMessage(error),
         });
       }
     },
-    [serverId],
+    [serverId, modeScriptSettingsForm],
   );
 
   const descriptions = useMemo(() => {

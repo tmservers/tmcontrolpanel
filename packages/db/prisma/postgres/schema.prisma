@@ -47,6 +47,8 @@ model Users {
   authenticated Boolean  @default(false)
   // Set once the user finishes or dismisses the first-visit guide
   guideCompletedAt DateTime?
+  // Keyboard shortcut overrides, null means defaults
+  hotkeys Json?
   deletedAt DateTime?
 
   notifications Notifications[]

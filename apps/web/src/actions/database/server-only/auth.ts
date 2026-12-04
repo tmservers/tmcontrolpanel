@@ -143,7 +143,12 @@ export async function getUserByLogin(
 export async function upsertUserAuth(
   user: Omit<
     Users,
-    "id" | "createdAt" | "updatedAt" | "deletedAt" | "guideCompletedAt"
+    | "id"
+    | "createdAt"
+    | "updatedAt"
+    | "deletedAt"
+    | "guideCompletedAt"
+    | "hotkeys"
   >,
 ): Promise<UsersWithGroupsWithServers> {
   const db = getClient();

@@ -1,4 +1,6 @@
+import { HotkeysProvider } from "@/components/hotkeys/hotkeys-provider";
 import { AppSidebar } from "@/components/shell/app-sidebar";
+import { ServerSwitcherProvider } from "@/components/shell/navbar/server-switcher";
 import { SiteHeader } from "@/components/shell/site-header";
 import { TourProvider } from "@/components/tour/tour-provider";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -36,13 +38,17 @@ export default async function TMControlPanelLayout({
             } as React.CSSProperties
           }
         >
-          <TourProvider>
-            <AppSidebar variant="inset" />
-            <SidebarInset className="min-w-0">
-              <SiteHeader />
-              <div className="h-full">{children}</div>
-            </SidebarInset>
-          </TourProvider>
+          <ServerSwitcherProvider>
+            <HotkeysProvider>
+              <TourProvider>
+                <AppSidebar variant="inset" />
+                <SidebarInset className="min-w-0">
+                  <SiteHeader />
+                  <div className="h-full">{children}</div>
+                </SidebarInset>
+              </TourProvider>
+            </HotkeysProvider>
+          </ServerSwitcherProvider>
         </SidebarProvider>
       </NotificationProvider>
     </ServersProvider>

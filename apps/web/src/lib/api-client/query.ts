@@ -31,6 +31,10 @@ export const queryKeys = {
   mapList: (serverId: string) => ["servers", serverId, "maps"] as const,
   localMaps: (serverId: string) => ["servers", serverId, "local-maps"] as const,
   scripts: (serverId: string) => ["servers", serverId, "scripts"] as const,
+  palettePlugins: (serverId: string) =>
+    ["servers", serverId, "plugins", "palette"] as const,
+  matchSettings: (serverId: string) =>
+    ["servers", serverId, "match-settings"] as const,
   settings: (serverId: string) => ["servers", serverId, "settings"] as const,
   uiModules: (serverId: string) => ["servers", serverId, "ui-modules"] as const,
   serverPlugin: (serverId: string) =>

@@ -32,6 +32,7 @@ import {
   installMarketplacePluginAs,
   installVersion,
   type ResolvedVersion,
+  runServerPluginCommandAs,
   saveServerPluginConfigAs,
   setServerPluginEnabledAs,
   uninstallServerPluginAs,
@@ -262,6 +263,24 @@ export async function setServerPluginEnabled(
       serverId,
       pluginId,
       enabled,
+    ),
+  );
+}
+
+export async function runServerPluginCommand(
+  serverId: string,
+  pluginId: string,
+  command: string,
+  args: string[] = [],
+): Promise<ServerResponse> {
+  assertResourceId(serverId);
+  return doServerActionWithAuth(serverAdmin(serverId), (session) =>
+    runServerPluginCommandAs(
+      actorFromSession(session),
+      serverId,
+      pluginId,
+      command,
+      args,
     ),
   );
 }

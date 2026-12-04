@@ -16,12 +16,13 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { HOTKEY_ACTIONS, HotkeyActionId } from "@/lib/hotkeys";
+import { HOTKEY_ACTIONS, HotkeyAction, HotkeyActionId } from "@/lib/hotkeys";
 import { cn } from "@/lib/utils";
 import { useServers } from "@/providers/servers-provider";
 import {
   IconArrowLeft,
   IconChevronRight,
+  IconHistory,
   IconServer,
   IconServerOff,
 } from "@tabler/icons-react";
@@ -30,10 +31,28 @@ import { useSession } from "next-auth/react";
 import { usePathname } from "next/navigation";
 import { useMemo, useState } from "react";
 import { HotkeyKeys, Kbd } from "./kbd";
+import {
+  CommandFlow,
+  CommandFlowItems,
+  findCommand,
+  flowPlaceholder,
+  flowTitle,
+  isCommandAvailable,
+  isInstantCommand,
+  PALETTE_COMMANDS,
+  PaletteCommand,
+  previousFlow,
+  runInstantCommand,
+} from "./palette-commands";
+import { useRecentItems } from "./recent-items";
 import { getServerListGroups, getServerPages } from "./server-list";
 
+// Typed-value and status rows always match, so they count as results
+const ALWAYS_SHOWN = new Set(["submit", "status"]);
+
 // Values hold IDs, so only the keywords take part in the search
-function filterByKeywords(_value: string, search: string, keywords?: string[]) {
+function filterByKeywords(value: string, search: string, keywords?: string[]) {
+  if (ALWAYS_SHOWN.has(value)) return 1;
   const haystack = (keywords ?? []).join(" ").toLowerCase();
   const terms = search.toLowerCase().split(/\s+/).filter(Boolean);
   if (!terms.every((t) => haystack.includes(t))) return 0;
@@ -122,11 +141,30 @@ export function CommandPalette({
             onOpenChange(false);
             onNavigate(url);
           }}
+          onClose={() => onOpenChange(false)}
         />
       )}
     </Dialog>
   );
 }
+
+type RecentEntry =
+  | { kind: "action"; raw: string; action: HotkeyAction }
+  | {
+      kind: "command";
+      raw: string;
+      command: PaletteCommand;
+      server: ServerInfo;
+    }
+  | {
+      kind: "page";
+      raw: string;
+      url: string;
+      label: string;
+      server: ServerInfo;
+      icon?: React.ElementType;
+    }
+  | { kind: "server"; raw: string; server: ServerInfo };
 
 function PaletteContent({
   mode,
@@ -134,36 +172,57 @@ function PaletteContent({
   isActionAvailable,
   onRunAction,
   onNavigate,
+  onClose,
 }: {
   mode: PaletteMode;
   bindings: Record<HotkeyActionId, string | null>;
   isActionAvailable: (id: HotkeyActionId) => boolean;
   onRunAction: (id: HotkeyActionId) => void;
   onNavigate: (url: string) => void;
+  onClose: () => void;
 }) {
   const { data: session } = useSession();
   const { servers, loading } = useServers();
   const pathname = usePathname();
   const { selectedId: currentId } = useServerSwitcher();
   const currentPage = pathname.match(/^\/server\/[^/]+\/([^/]+)/)?.[1];
+  const recent = useRecentItems();
 
   const [serverId, setServerId] = useState<string | null>(null);
+  const [flow, setFlow] = useState<CommandFlow | null>(null);
   const [search, setSearch] = useState("");
   const [selected, setSelected] = useState("");
+  // Item to highlight again when stepping back to the previous list
+  const [returnTo, setReturnTo] = useState<string[]>([]);
 
   const groups = useMemo(
     () => getServerListGroups(servers, session),
     [servers, session],
   );
   const server = serverId ? servers.find((s) => s.id === serverId) : undefined;
+  const flowServer = flow
+    ? servers.find((s) => s.id === flow.serverId)
+    : undefined;
   const currentServer = currentId
     ? servers.find((s) => s.id === currentId)
     : undefined;
 
-  const [returnTo, setReturnTo] = useState("");
+  const pushStep = (itemValue: string, nextSelected = "") => {
+    setReturnTo((r) => [...r, itemValue]);
+    setSearch("");
+    setSelected(nextSelected);
+  };
+
+  const back = () => {
+    if (flow) setFlow(previousFlow(flow));
+    else setServerId(null);
+    setSearch("");
+    setSelected(returnTo[returnTo.length - 1] ?? "");
+    setReturnTo((r) => r.slice(0, -1));
+  };
+  const inStep = !!server || !!flow;
 
   const openServer = (s: ServerInfo, itemValue: string) => {
-    setReturnTo(itemValue);
     const pages = getServerPages(s, session);
     // Preselect the page you're on, so Enter keeps you on the same page type
     const same = pages.find(
@@ -171,56 +230,95 @@ function PaletteContent({
     );
     const first = same ?? pages.find((p) => !p.disabled);
     setServerId(s.id);
-    setSearch("");
-    setSelected(first ? `page:${first.url}` : "");
+    pushStep(itemValue, first ? `page:${first.url}` : "");
   };
 
-  // Runs the item behind a cmdk value; false when nothing matched
-  const selectValue = (value: string): boolean => {
-    const [kind, ...rest] = value.split(":");
-    if (kind === "server") {
-      const target = servers.find((s) => s.id === rest[rest.length - 1]);
-      if (!target) return false;
-      openServer(target, value);
-      return true;
+  const startCommand = (
+    command: PaletteCommand,
+    s: ServerInfo,
+    itemValue: string,
+  ) => {
+    recent.remember(`command:${command.id}:${s.id}`);
+    if (isInstantCommand(command.id)) {
+      runTask(() => runInstantCommand(command.id, s.id));
+      return;
     }
-    if (kind === "page") {
-      const url = rest.join(":");
-      const owner = server ?? currentServer;
-      const page = owner
-        ? getServerPages(owner, session).find((p) => p.url === url)
-        : undefined;
-      if (!page || page.disabled) return false;
-      onNavigate(url);
-      return true;
-    }
-    if (kind === "action") {
-      const action = HOTKEY_ACTIONS.find(
-        (a) => a.id.toLowerCase() === rest.join(":").toLowerCase(),
-      );
-      if (!action) return false;
-      onRunAction(action.id);
-      return true;
-    }
-    return false;
+    setFlow({ command: command.id, serverId: s.id });
+    pushStep(itemValue);
   };
 
-  const back = () => {
-    setServerId(null);
-    setSearch("");
-    setSelected(returnTo);
+  const goTo = (url: string) => {
+    recent.remember(`page:${url}`);
+    onNavigate(url);
   };
 
-  const title = server
-    ? `Pages of ${server.name}`
-    : mode === "servers"
-      ? "Switch server"
-      : "Command palette";
-  const placeholder = server
-    ? `Search pages of ${server.name}…`
-    : mode === "servers"
-      ? "Search servers…"
-      : "Search actions, pages and servers…";
+  const runAction = (id: HotkeyActionId) => {
+    recent.remember(`action:${id}`);
+    onRunAction(id);
+  };
+
+  // Closes the palette first, so toasts and dialogs show on the page
+  const runTask = (task: () => Promise<void>) => {
+    onClose();
+    void task();
+  };
+
+  const recentEntries = useMemo(() => {
+    const entries: RecentEntry[] = [];
+    for (const raw of recent.items) {
+      const [kind, ...rest] = raw.split(":");
+      if (kind === "action") {
+        const action = HOTKEY_ACTIONS.find((a) => a.id === rest.join(":"));
+        if (
+          action &&
+          !HIDDEN_ACTIONS.has(action.id) &&
+          isActionAvailable(action.id)
+        ) {
+          entries.push({ kind, raw, action });
+        }
+      } else if (kind === "command") {
+        const command = findCommand(rest[0] ?? "");
+        const s = servers.find((x) => x.id === rest[1]);
+        if (command && s && isCommandAvailable(command, s, session)) {
+          entries.push({ kind, raw, command, server: s });
+        }
+      } else if (kind === "page") {
+        const url = rest.join(":");
+        const s = servers.find((x) => x.id === url.split("/")[2]);
+        const page = s && getServerPages(s, session).find((p) => p.url === url);
+        if (s && page && !page.disabled) {
+          entries.push({
+            kind,
+            raw,
+            url,
+            label: page.name,
+            server: s,
+            icon: page.icon,
+          });
+        }
+      } else if (kind === "server") {
+        const s = servers.find((x) => x.id === rest[0]);
+        if (s) entries.push({ kind, raw, server: s });
+      }
+    }
+    return entries;
+  }, [recent.items, servers, session, isActionAvailable]);
+
+  const title = flow
+    ? flowTitle(flow)
+    : server
+      ? `Pages of ${server.name}`
+      : mode === "servers"
+        ? "Switch server"
+        : "Command palette";
+  const placeholder = flow
+    ? flowPlaceholder(flow)
+    : server
+      ? `Search pages of ${server.name}…`
+      : mode === "servers"
+        ? "Search servers…"
+        : "Search actions, pages and servers…";
+  const stepServer = flowServer ?? server;
 
   const serverItems = (keyPrefix: string) =>
     groups.map((group) => (
@@ -230,7 +328,10 @@ function PaletteContent({
             key={s.id}
             value={`server:${group.id}:${s.id}`}
             keywords={[s.name, group.name]}
-            onSelect={() => openServer(s, `server:${group.id}:${s.id}`)}
+            onSelect={() => {
+              recent.remember(`server:${s.id}`);
+              openServer(s, `server:${group.id}:${s.id}`);
+            }}
           >
             <ServerIcon server={s} />
             <span className="min-w-0 flex-1 truncate">{s.name}</span>
@@ -255,7 +356,7 @@ function PaletteContent({
         value={`page:${page.url}`}
         keywords={withServerName ? [page.name, s.name] : [page.name]}
         disabled={page.disabled}
-        onSelect={() => onNavigate(page.url)}
+        onSelect={() => goTo(page.url)}
       >
         {page.icon && <page.icon />}
         <span className="min-w-0 flex-1 truncate">
@@ -271,6 +372,130 @@ function PaletteContent({
       </CommandItem>
     ));
 
+  const commandItems = (s: ServerInfo, withServerName: boolean) => {
+    const commands = PALETTE_COMMANDS.filter((c) =>
+      isCommandAvailable(c, s, session),
+    );
+    if (commands.length === 0) return null;
+    return (
+      <CommandGroup
+        heading={withServerName ? `Actions on ${s.name}` : "Actions"}
+      >
+        {commands.map((command) => (
+          <CommandItem
+            key={command.id}
+            value={`command:${command.id}`}
+            keywords={
+              withServerName
+                ? [command.label, ...command.keywords, s.name]
+                : [command.label, ...command.keywords]
+            }
+            onSelect={() => startCommand(command, s, `command:${command.id}`)}
+          >
+            <command.icon />
+            <span className="min-w-0 flex-1 truncate">{command.label}</span>
+            {!isInstantCommand(command.id) && (
+              <Trailing>
+                <IconChevronRight
+                  aria-hidden
+                  className="text-muted-foreground"
+                />
+              </Trailing>
+            )}
+          </CommandItem>
+        ))}
+      </CommandGroup>
+    );
+  };
+
+  const recentItem = (entry: RecentEntry) => {
+    const value = `recent:${entry.raw}`;
+    switch (entry.kind) {
+      case "action":
+        return (
+          <CommandItem
+            key={value}
+            value={value}
+            keywords={[entry.action.label]}
+            onSelect={() => runAction(entry.action.id)}
+          >
+            <IconHistory className="text-muted-foreground" />
+            <span className="min-w-0 flex-1 truncate">
+              {entry.action.label}
+            </span>
+            <Trailing>
+              <HotkeyKeys binding={bindings[entry.action.id]} />
+            </Trailing>
+          </CommandItem>
+        );
+      case "command":
+        return (
+          <CommandItem
+            key={value}
+            value={value}
+            keywords={[entry.command.label, entry.server.name]}
+            onSelect={() => startCommand(entry.command, entry.server, value)}
+          >
+            <entry.command.icon />
+            <span className="min-w-0 flex-1 truncate">
+              {entry.command.label}
+            </span>
+            <Trailing>
+              <span className="max-w-32 truncate text-[10px] text-muted-foreground">
+                {entry.server.name}
+              </span>
+              {!isInstantCommand(entry.command.id) && (
+                <IconChevronRight
+                  aria-hidden
+                  className="text-muted-foreground"
+                />
+              )}
+            </Trailing>
+          </CommandItem>
+        );
+      case "page":
+        return (
+          <CommandItem
+            key={value}
+            value={value}
+            keywords={[entry.label, entry.server.name]}
+            onSelect={() => goTo(entry.url)}
+          >
+            {entry.icon ? (
+              <entry.icon />
+            ) : (
+              <IconHistory className="text-muted-foreground" />
+            )}
+            <span className="min-w-0 flex-1 truncate">{entry.label}</span>
+            <Trailing>
+              <span className="max-w-32 truncate text-[10px] text-muted-foreground">
+                {entry.server.name}
+              </span>
+            </Trailing>
+          </CommandItem>
+        );
+      case "server":
+        return (
+          <CommandItem
+            key={value}
+            value={value}
+            keywords={[entry.server.name]}
+            onSelect={() => {
+              recent.remember(entry.raw);
+              openServer(entry.server, value);
+            }}
+          >
+            <ServerIcon server={entry.server} />
+            <span className="min-w-0 flex-1 truncate">{entry.server.name}</span>
+            <Trailing>
+              <StatusLabel server={entry.server} />
+              <IconChevronRight aria-hidden className="text-muted-foreground" />
+            </Trailing>
+          </CommandItem>
+        );
+    }
+  };
+
   const actions = HOTKEY_ACTIONS.filter(
     (a) => !HIDDEN_ACTIONS.has(a.id) && isActionAvailable(a.id),
   );
@@ -281,8 +506,8 @@ function PaletteContent({
       showCloseButton={false}
       className="top-1/4 translate-y-0 overflow-hidden rounded-xl! p-0 sm:max-w-lg"
       onEscapeKeyDown={(e) => {
-        // Esc steps back from a server's pages before it closes the palette
-        if (server) {
+        // Esc steps back before it closes the palette
+        if (inStep) {
           e.preventDefault();
           back();
         }
@@ -291,7 +516,7 @@ function PaletteContent({
       <DialogTitle className="sr-only">{title}</DialogTitle>
       <DialogDescription className="sr-only">
         Type to filter, use the arrow keys to move and Enter or Tab to open.
-        {server && " Press Backspace on an empty search to go back."}
+        {inStep && " Press Backspace on an empty search to go back."}
       </DialogDescription>
       <Command
         label={title}
@@ -299,7 +524,7 @@ function PaletteContent({
         onValueChange={setSelected}
         filter={filterByKeywords}
         onKeyDown={(e) => {
-          if (e.key === "Backspace" && server && search === "") {
+          if (e.key === "Backspace" && inStep && search === "") {
             e.preventDefault();
             back();
           }
@@ -310,10 +535,17 @@ function PaletteContent({
             !e.ctrlKey &&
             !e.altKey &&
             !e.metaKey;
-          if (plainTab && selected && selectValue(selected)) e.preventDefault();
+          if (!plainTab) return;
+          const item = e.currentTarget.querySelector<HTMLElement>(
+            '[cmdk-item][data-selected="true"]:not([data-disabled="true"])',
+          );
+          if (item) {
+            e.preventDefault();
+            item.click();
+          }
         }}
       >
-        {server && (
+        {inStep && stepServer && (
           <div className="flex items-center gap-2 px-3 pt-2 text-xs">
             <button
               type="button"
@@ -321,16 +553,16 @@ function PaletteContent({
               className="flex items-center gap-1 rounded-md px-1.5 py-0.5 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none"
             >
               <IconArrowLeft className="size-3.5" />
-              <span>Servers</span>
+              <span>Back</span>
             </button>
             <span aria-hidden className="text-muted-foreground">
               /
             </span>
-            <ServerIcon server={server} />
+            <ServerIcon server={stepServer} />
             <span className="min-w-0 flex-1 truncate font-medium">
-              {server.name}
+              {flow ? `${stepServer.name} › ${title}` : stepServer.name}
             </span>
-            <StatusLabel server={server} />
+            <StatusLabel server={stepServer} />
           </div>
         )}
         <CommandInput
@@ -341,29 +573,56 @@ function PaletteContent({
           autoFocus
         />
         <span className="sr-only" role="status" aria-live="polite">
-          {server ? `Showing pages of ${server.name}` : title}
+          {flow && stepServer
+            ? `${title} on ${stepServer.name}`
+            : server
+              ? `Showing pages of ${server.name}`
+              : title}
         </span>
         <CommandList className="max-h-96">
           <CommandEmpty>
             {loading ? "Loading servers…" : "No results found."}
           </CommandEmpty>
 
-          {server ? (
-            <CommandGroup heading="Pages">
-              {pageItems(server, false)}
-            </CommandGroup>
+          {flow && flowServer ? (
+            <CommandFlowItems
+              flow={flow}
+              server={flowServer}
+              search={search}
+              onRun={runTask}
+              onStep={(next, itemValue) => {
+                setFlow(next);
+                pushStep(itemValue);
+              }}
+              onNavigate={goTo}
+            />
+          ) : server ? (
+            <>
+              <CommandGroup heading="Pages">
+                {pageItems(server, false)}
+              </CommandGroup>
+              {commandItems(server, false)}
+            </>
           ) : mode === "servers" ? (
             serverItems("")
           ) : (
             <>
+              {search === "" && recentEntries.length > 0 && (
+                <>
+                  <CommandGroup heading="Recent">
+                    {recentEntries.map(recentItem)}
+                  </CommandGroup>
+                  <CommandSeparator />
+                </>
+              )}
               {actions.length > 0 && (
-                <CommandGroup heading="Actions">
+                <CommandGroup heading="Shortcuts">
                   {actions.map((action) => (
                     <CommandItem
                       key={action.id}
                       value={`action:${action.id}`}
                       keywords={[action.label]}
-                      onSelect={() => onRunAction(action.id)}
+                      onSelect={() => runAction(action.id)}
                     >
                       <span className="min-w-0 flex-1 truncate">
                         {action.label}
@@ -378,6 +637,7 @@ function PaletteContent({
               {currentServer && (
                 <>
                   <CommandSeparator />
+                  {commandItems(currentServer, true)}
                   <CommandGroup heading={`Pages of ${currentServer.name}`}>
                     {pageItems(currentServer, true)}
                   </CommandGroup>
@@ -398,15 +658,15 @@ function PaletteContent({
           </span>
           <span className="flex items-center gap-1">
             <Kbd>Enter</Kbd>
-            <Kbd>Tab</Kbd> {server ? "open page" : "select"}
+            <Kbd>Tab</Kbd> select
           </span>
-          {server && (
+          {inStep && (
             <span className="flex items-center gap-1">
               <Kbd>Backspace</Kbd> back
             </span>
           )}
           <span className="flex items-center gap-1">
-            <Kbd>Esc</Kbd> {server ? "back" : "close"}
+            <Kbd>Esc</Kbd> {inStep ? "back" : "close"}
           </span>
         </div>
       </Command>

@@ -226,3 +226,8 @@ export const getAccountDeletionImpact = (
   signal?: AbortSignal,
 ): ReturnType<typeof Account.getAccountDeletionImpact> =>
   apiGet("/api/account/deletion-impact", undefined, { signal });
+
+export const getHotkeySettings = (
+  signal?: AbortSignal,
+): ReturnType<typeof Account.getHotkeySettings> =>
+  apiGet("/api/account/hotkeys", undefined, { signal });

@@ -1,4 +1,7 @@
 "use client";
+import { useHotkeys } from "@/components/hotkeys/hotkeys-provider";
+import { HotkeyKeys } from "@/components/hotkeys/kbd";
+import { Button } from "@/components/ui/button";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -17,6 +20,8 @@ import {
   IconBrandGithub,
   IconCoffee,
   IconDotsVertical,
+  IconKeyboard,
+  IconSearch,
 } from "@tabler/icons-react";
 import { useParams, usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
@@ -49,6 +54,7 @@ const headerLinks = [
 export function SiteHeader() {
   const pathname = usePathname();
   const params = useParams();
+  const { bindings, enabled, openPalette, openHelp } = useHotkeys();
 
   const [activeBreadCrumbs, setActiveBreadCrumbs] = useState<TBreadcrumb[]>([]);
 
@@ -100,6 +106,24 @@ export function SiteHeader() {
         />
 
         <Breadcrumbs crumbs={activeBreadCrumbs} className="min-w-0 flex-1" />
+
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => openPalette("commands")}
+          className="hidden gap-2 text-muted-foreground sm:flex"
+        >
+          <IconSearch />
+          <span>Search</span>
+          {enabled && <HotkeyKeys binding={bindings["palette.commands"]} />}
+        </Button>
+        <IconButton
+          label="Keyboard shortcuts"
+          onClick={openHelp}
+          className="hidden sm:inline-flex"
+        >
+          <IconKeyboard />
+        </IconButton>
 
         <div className="ml-auto hidden gap-2 md:flex lg:gap-4">
           {headerLinks.map(({ label, href, icon: Icon }) => (

@@ -10,6 +10,7 @@ import {
   type CommandBody,
   type CommandResult,
   type GbxCallBody,
+  type LiveSnapshot,
   type MapsChangeResult,
   type MetricsOverview,
   type PanelEventBody,
@@ -109,6 +110,8 @@ export const gbxService = {
 
   serverStatus: (serverId: string) =>
     request<ServerClient>("GET", internalPaths.server(serverId)),
+  liveSnapshot: (serverId: string) =>
+    request<LiveSnapshot>("GET", internalPaths.live(serverId)),
 
   executeCommand: (serverId: string, body: CommandBody) =>
     request<CommandResult>("POST", internalPaths.command(serverId), body, {

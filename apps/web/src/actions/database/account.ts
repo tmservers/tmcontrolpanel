@@ -6,6 +6,7 @@ import { getClient } from "@/lib/dbclient";
 import { logger } from "@/lib/logger";
 import { disconnectTmevents } from "@/lib/tmevents/oauth";
 import { ServerError, ServerResponse } from "@/types/responses";
+import { Prisma } from "@tmcontrolpanel/db";
 import { auditLogData } from "./server-only/audit-logs";
 
 /**
@@ -111,6 +112,7 @@ export async function deleteOwnAccount(
             authenticated: false,
             ubiUid: null,
             guideCompletedAt: null,
+            hotkeys: Prisma.DbNull,
             path: "",
           },
         });

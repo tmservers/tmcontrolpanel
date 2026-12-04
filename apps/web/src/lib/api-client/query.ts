@@ -15,6 +15,9 @@ export async function unwrap<T>(
 // One place for the cache keys, so a write can invalidate the reads it affects
 export const queryKeys = {
   accountDeletionImpact: () => ["account", "deletion-impact"] as const,
+  hotkeySettings: () => ["account", "hotkeys"] as const,
+  pauseState: (serverId: string) =>
+    ["servers", serverId, "pause-state"] as const,
   server: (serverId: string) => ["servers", serverId] as const,
   banlist: (serverId: string) => ["servers", serverId, "banlist"] as const,
   blacklist: (serverId: string) => ["servers", serverId, "blacklist"] as const,

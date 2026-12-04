@@ -16,9 +16,11 @@ import {
   DialogDescription,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { queryKeys } from "@/lib/api-client/query";
 import { HOTKEY_ACTIONS, HotkeyAction, HotkeyActionId } from "@/lib/hotkeys";
 import { cn } from "@/lib/utils";
 import { useServers } from "@/providers/servers-provider";
+import type { ModeScript } from "@/services/gbx/game";
 import {
   IconArrowLeft,
   IconChevronRight,
@@ -26,10 +28,11 @@ import {
   IconServer,
   IconServerOff,
 } from "@tabler/icons-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { ServerInfo } from "@tmcontrolpanel/shared";
 import { useSession } from "next-auth/react";
 import { usePathname } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { HotkeyKeys, Kbd } from "./kbd";
 import {
   CommandFlow,
@@ -47,8 +50,8 @@ import {
 import { useRecentItems } from "./recent-items";
 import { getServerListGroups, getServerPages } from "./server-list";
 
-// Typed-value and status rows always match, so they count as results
-const ALWAYS_SHOWN = new Set(["submit", "status"]);
+// Loading and error rows always match, so they count as results
+const ALWAYS_SHOWN = new Set(["status"]);
 
 // Values hold IDs, so only the keywords take part in the search
 function filterByKeywords(value: string, search: string, keywords?: string[]) {
@@ -187,6 +190,7 @@ function PaletteContent({
   const { selectedId: currentId } = useServerSwitcher();
   const currentPage = pathname.match(/^\/server\/[^/]+\/([^/]+)/)?.[1];
   const recent = useRecentItems();
+  const queryClient = useQueryClient();
 
   const [serverId, setServerId] = useState<string | null>(null);
   const [flow, setFlow] = useState<CommandFlow | null>(null);
@@ -207,13 +211,34 @@ function PaletteContent({
     ? servers.find((s) => s.id === currentId)
     : undefined;
 
+  // Value steps: Enter applies the typed value until an arrow key picks an item
+  const submitRef = useRef<(() => void) | null>(null);
+  const navigatedRef = useRef(false);
+
+  if (!flow || !flowServer) submitRef.current = null;
+
+  // Type of the picked script setting, cached by the previous step
+  const settingType = flow?.setting
+    ? queryClient
+        .getQueryData<ModeScript>(queryKeys.modeScript(flow.serverId))
+        ?.info.ParamDescs.find((d) => d.Name === flow.setting)?.Type
+    : undefined;
+
+  const changeSearch = (value: string) => {
+    navigatedRef.current = false;
+    if (submitRef.current) setSelected("");
+    setSearch(value);
+  };
+
   const pushStep = (itemValue: string, nextSelected = "") => {
+    navigatedRef.current = false;
     setReturnTo((r) => [...r, itemValue]);
     setSearch("");
     setSelected(nextSelected);
   };
 
   const back = () => {
+    navigatedRef.current = false;
     if (flow) setFlow(previousFlow(flow));
     else setServerId(null);
     setSearch("");
@@ -312,7 +337,7 @@ function PaletteContent({
         ? "Switch server"
         : "Command palette";
   const placeholder = flow
-    ? flowPlaceholder(flow)
+    ? flowPlaceholder(flow, settingType)
     : server
       ? `Search pages of ${server.name}…`
       : mode === "servers"
@@ -521,21 +546,34 @@ function PaletteContent({
       <Command
         label={title}
         value={selected}
-        onValueChange={setSelected}
+        onValueChange={(value) => {
+          // Keep value steps unhighlighted until the user moves with the keys
+          if (submitRef.current && !navigatedRef.current) return;
+          setSelected(value);
+        }}
         filter={filterByKeywords}
         onKeyDown={(e) => {
           if (e.key === "Backspace" && inStep && search === "") {
             e.preventDefault();
             back();
+            return;
+          }
+          if (
+            ["ArrowUp", "ArrowDown", "Home", "End"].includes(e.key) ||
+            (e.ctrlKey && ["n", "j", "p", "k"].includes(e.key))
+          ) {
+            navigatedRef.current = true;
+          }
+          const plainKey = !e.shiftKey && !e.ctrlKey && !e.altKey && !e.metaKey;
+          const submitKey = plainKey && (e.key === "Enter" || e.key === "Tab");
+          // Enter or Tab applies the typed value unless an item was picked
+          if (submitKey && submitRef.current && !navigatedRef.current) {
+            e.preventDefault();
+            submitRef.current();
+            return;
           }
           // Tab picks the highlighted item, like Enter
-          const plainTab =
-            e.key === "Tab" &&
-            !e.shiftKey &&
-            !e.ctrlKey &&
-            !e.altKey &&
-            !e.metaKey;
-          if (!plainTab) return;
+          if (!(plainKey && e.key === "Tab")) return;
           const item = e.currentTarget.querySelector<HTMLElement>(
             '[cmdk-item][data-selected="true"]:not([data-disabled="true"])',
           );
@@ -567,7 +605,7 @@ function PaletteContent({
         )}
         <CommandInput
           value={search}
-          onValueChange={setSearch}
+          onValueChange={changeSearch}
           placeholder={placeholder}
           aria-label={placeholder}
           autoFocus
@@ -580,9 +618,12 @@ function PaletteContent({
               : title}
         </span>
         <CommandList className="max-h-96">
-          <CommandEmpty>
-            {loading ? "Loading servers…" : "No results found."}
-          </CommandEmpty>
+          {/* Steps of a command render their own empty state */}
+          {!flow && (
+            <CommandEmpty>
+              {loading ? "Loading servers…" : "No results found."}
+            </CommandEmpty>
+          )}
 
           {flow && flowServer ? (
             <CommandFlowItems
@@ -595,6 +636,7 @@ function PaletteContent({
                 pushStep(itemValue);
               }}
               onNavigate={goTo}
+              submitRef={submitRef}
             />
           ) : server ? (
             <>

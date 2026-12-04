@@ -12,7 +12,11 @@ import {
   runServerPluginCommand,
   setServerPluginEnabled,
 } from "@/actions/plugins";
-import { CommandGroup, CommandItem } from "@/components/ui/command";
+import {
+  CommandEmpty,
+  CommandGroup,
+  CommandItem,
+} from "@/components/ui/command";
 import { getMatchSettings, getScripts } from "@/lib/api-client/filemanager";
 import { getModeScript, getScriptName } from "@/lib/api-client/gbx";
 import { getPalettePlugins } from "@/lib/api-client/plugins";
@@ -187,9 +191,17 @@ export function flowTitle(flow: CommandFlow): string {
   return findCommand(flow.command)?.label ?? "Command";
 }
 
-export function flowPlaceholder(flow: CommandFlow): string {
-  if (flow.setting) return `New value for ${flow.setting}…`;
-  if (flow.pluginCommand) return "Arguments, separated by spaces (optional)…";
+export function flowPlaceholder(
+  flow: CommandFlow,
+  settingType?: string,
+): string {
+  if (flow.setting) {
+    if (!settingType) return `New value for ${flow.setting}…`;
+    const article = /^[aeiou]/i.test(settingType) ? "an" : "a";
+    return `Type ${article} ${settingType} value…`;
+  }
+  if (flow.pluginCommand)
+    return "Type arguments separated by spaces, or press Enter…";
   if (flow.plugin) return `Search commands of ${flow.plugin.name}…`;
   switch (flow.command) {
     case "game.scriptName":
@@ -199,9 +211,9 @@ export function flowPlaceholder(flow: CommandFlow): string {
     case "game.loadMatchSettings":
       return "Search match settings files…";
     case "game.saveMatchSettings":
-      return "File name, such as matchlist.txt…";
+      return "Type a file name, such as matchlist.txt…";
     case "game.showOpponents":
-      return "0 = no override, 1 = all, or a number…";
+      return "Type a number of opponents…";
     case "plugins.command":
     case "plugins.toggle":
     case "plugins.settings":
@@ -229,8 +241,41 @@ async function report(
   }
 }
 
-// Typed-value items stay selectable, so Enter never falls through to the next item
-const SUBMIT_CLASS = "data-invalid:text-muted-foreground";
+// Status line under the search box in steps where the search box holds the value
+function ValueHint({
+  invalid,
+  children,
+  aside,
+}: {
+  invalid?: boolean;
+  children: React.ReactNode;
+  aside?: React.ReactNode;
+}) {
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      className="flex items-center gap-2 px-3 py-2 text-xs/relaxed"
+    >
+      <span
+        className={
+          invalid
+            ? "min-w-0 flex-1 truncate text-destructive"
+            : "min-w-0 flex-1 truncate text-muted-foreground"
+        }
+      >
+        {children}
+      </span>
+      {aside && (
+        <span className="shrink-0 text-[10px] text-muted-foreground">
+          {aside}
+        </span>
+      )}
+    </div>
+  );
+}
+
+const EMPTY = <CommandEmpty>No results found.</CommandEmpty>;
 
 function StatusItem({ children }: { children: React.ReactNode }) {
   return (
@@ -285,6 +330,7 @@ export function CommandFlowItems({
   onRun,
   onStep,
   onNavigate,
+  submitRef,
 }: {
   flow: CommandFlow;
   server: ServerInfo;
@@ -293,6 +339,8 @@ export function CommandFlowItems({
   // Moves to a deeper step; itemValue is highlighted again on the way back
   onStep: (next: CommandFlow, itemValue: string) => void;
   onNavigate: (url: string) => void;
+  // Set in steps where Enter applies the typed value; null in list steps
+  submitRef: React.MutableRefObject<(() => void) | null>;
 }) {
   const queryClient = useQueryClient();
   const serverId = server.id;
@@ -336,6 +384,7 @@ export function CommandFlowItems({
   });
 
   const typed = search.trim();
+  submitRef.current = null;
 
   if (command.startsWith("plugins.")) {
     if (plugins.isPending) return <StatusItem>Loading plugins…</StatusItem>;
@@ -347,38 +396,41 @@ export function CommandFlowItems({
       if (list.length === 0)
         return <StatusItem>No plugins installed on this server</StatusItem>;
       return (
-        <CommandGroup heading="Plugins">
-          {list.map((plugin) => (
-            <CommandItem
-              key={plugin.pluginId}
-              value={`plugin:${plugin.pluginId}`}
-              keywords={[plugin.name]}
-              onSelect={() =>
-                onRun(async () => {
-                  const ok = await report(
-                    setServerPluginEnabled(
-                      serverId,
-                      plugin.pluginId,
-                      !plugin.enabled,
-                    ),
-                    `${plugin.name} turned ${plugin.enabled ? "off" : "on"}`,
-                    `Failed to turn ${plugin.name} ${plugin.enabled ? "off" : "on"}`,
-                  );
-                  if (ok) {
-                    queryClient.invalidateQueries({
-                      queryKey: queryKeys.palettePlugins(serverId),
-                    });
-                  }
-                })
-              }
-            >
-              <span className="min-w-0 flex-1 truncate">
-                {plugin.enabled ? "Turn off" : "Turn on"} {plugin.name}
-              </span>
-              <Hint>{plugin.enabled ? "On" : "Off"}</Hint>
-            </CommandItem>
-          ))}
-        </CommandGroup>
+        <>
+          {EMPTY}
+          <CommandGroup heading="Plugins">
+            {list.map((plugin) => (
+              <CommandItem
+                key={plugin.pluginId}
+                value={`plugin:${plugin.pluginId}`}
+                keywords={[plugin.name]}
+                onSelect={() =>
+                  onRun(async () => {
+                    const ok = await report(
+                      setServerPluginEnabled(
+                        serverId,
+                        plugin.pluginId,
+                        !plugin.enabled,
+                      ),
+                      `${plugin.name} turned ${plugin.enabled ? "off" : "on"}`,
+                      `Failed to turn ${plugin.name} ${plugin.enabled ? "off" : "on"}`,
+                    );
+                    if (ok) {
+                      queryClient.invalidateQueries({
+                        queryKey: queryKeys.palettePlugins(serverId),
+                      });
+                    }
+                  })
+                }
+              >
+                <span className="min-w-0 flex-1 truncate">
+                  {plugin.enabled ? "Turn off" : "Turn on"} {plugin.name}
+                </span>
+                <Hint>{plugin.enabled ? "On" : "Off"}</Hint>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        </>
       );
     }
 
@@ -387,23 +439,26 @@ export function CommandFlowItems({
       if (configurable.length === 0)
         return <StatusItem>No plugins with settings on this server</StatusItem>;
       return (
-        <CommandGroup heading="Plugins">
-          {configurable.map((plugin) => (
-            <CommandItem
-              key={plugin.pluginId}
-              value={`plugin:${plugin.pluginId}`}
-              keywords={[plugin.name]}
-              onSelect={() =>
-                onNavigate(
-                  `${generatePath(routes.servers.plugins, { id: serverId })}?configure=${encodeURIComponent(plugin.pluginId)}`,
-                )
-              }
-            >
-              <span className="min-w-0 flex-1 truncate">{plugin.name}</span>
-              {!plugin.enabled && <Hint>Off</Hint>}
-            </CommandItem>
-          ))}
-        </CommandGroup>
+        <>
+          {EMPTY}
+          <CommandGroup heading="Plugins">
+            {configurable.map((plugin) => (
+              <CommandItem
+                key={plugin.pluginId}
+                value={`plugin:${plugin.pluginId}`}
+                keywords={[plugin.name]}
+                onSelect={() =>
+                  onNavigate(
+                    `${generatePath(routes.servers.plugins, { id: serverId })}?configure=${encodeURIComponent(plugin.pluginId)}`,
+                  )
+                }
+              >
+                <span className="min-w-0 flex-1 truncate">{plugin.name}</span>
+                {!plugin.enabled && <Hint>Off</Hint>}
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        </>
       );
     }
 
@@ -413,32 +468,35 @@ export function CommandFlowItems({
       if (withCommands.length === 0)
         return <StatusItem>No plugins with commands on this server</StatusItem>;
       return (
-        <CommandGroup heading="Plugins">
-          {withCommands.map((plugin) => (
-            <CommandItem
-              key={plugin.pluginId}
-              value={`plugin:${plugin.pluginId}`}
-              keywords={[plugin.name, ...plugin.commands]}
-              disabled={!plugin.enabled}
-              onSelect={() =>
-                onStep(
-                  {
-                    ...flow,
-                    plugin: { id: plugin.pluginId, name: plugin.name },
-                  },
-                  `plugin:${plugin.pluginId}`,
-                )
-              }
-            >
-              <span className="min-w-0 flex-1 truncate">{plugin.name}</span>
-              <Hint>
-                {plugin.enabled
-                  ? `${plugin.commands.length} command${plugin.commands.length === 1 ? "" : "s"}`
-                  : "Off"}
-              </Hint>
-            </CommandItem>
-          ))}
-        </CommandGroup>
+        <>
+          {EMPTY}
+          <CommandGroup heading="Plugins">
+            {withCommands.map((plugin) => (
+              <CommandItem
+                key={plugin.pluginId}
+                value={`plugin:${plugin.pluginId}`}
+                keywords={[plugin.name, ...plugin.commands]}
+                disabled={!plugin.enabled}
+                onSelect={() =>
+                  onStep(
+                    {
+                      ...flow,
+                      plugin: { id: plugin.pluginId, name: plugin.name },
+                    },
+                    `plugin:${plugin.pluginId}`,
+                  )
+                }
+              >
+                <span className="min-w-0 flex-1 truncate">{plugin.name}</span>
+                <Hint>
+                  {plugin.enabled
+                    ? `${plugin.commands.length} command${plugin.commands.length === 1 ? "" : "s"}`
+                    : "Off"}
+                </Hint>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        </>
       );
     }
 
@@ -448,55 +506,56 @@ export function CommandFlowItems({
 
     if (!flow.pluginCommand) {
       return (
-        <CommandGroup heading="Commands">
-          {plugin.commands.map((name) => (
-            <CommandItem
-              key={name}
-              value={`plugin-command:${name}`}
-              keywords={[name, `/${name}`]}
-              onSelect={() =>
-                onStep(
-                  { ...flow, pluginCommand: name },
-                  `plugin-command:${name}`,
-                )
-              }
-            >
-              <span className="min-w-0 flex-1 truncate">/{name}</span>
-            </CommandItem>
-          ))}
-        </CommandGroup>
+        <>
+          {EMPTY}
+          <CommandGroup heading="Commands">
+            {plugin.commands.map((name) => (
+              <CommandItem
+                key={name}
+                value={`plugin-command:${name}`}
+                keywords={[name, `/${name}`]}
+                onSelect={() =>
+                  onStep(
+                    { ...flow, pluginCommand: name },
+                    `plugin-command:${name}`,
+                  )
+                }
+              >
+                <span className="min-w-0 flex-1 truncate">/{name}</span>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        </>
       );
     }
 
     const name = flow.pluginCommand;
     const args = typed.split(/\s+/).filter(Boolean);
     const tooLong = args.length > 20 || args.some((a) => a.length > 100);
+    submitRef.current = () => {
+      if (tooLong) return;
+      onRun(async () => {
+        await report(
+          runServerPluginCommand(serverId, plugin.pluginId, name, args),
+          `Ran /${name}`,
+          `Failed to run /${name}`,
+        );
+      });
+    };
     return (
-      <CommandGroup heading={`Run /${name}`}>
-        <CommandItem
-          value="submit"
-          forceMount
-          data-invalid={tooLong || undefined}
-          className={SUBMIT_CLASS}
-          onSelect={() =>
-            !tooLong &&
-            onRun(async () => {
-              await report(
-                runServerPluginCommand(serverId, plugin.pluginId, name, args),
-                `Ran /${name}`,
-                `Failed to run /${name}`,
-              );
-            })
-          }
-        >
-          <span className="min-w-0 flex-1 truncate font-mono">
-            {tooLong
-              ? "Up to 20 arguments of 100 characters"
-              : `/${name}${args.length ? ` ${args.join(" ")}` : ""}`}
-          </span>
-          <Hint>Runs as you</Hint>
-        </CommandItem>
-      </CommandGroup>
+      <ValueHint invalid={tooLong} aside="Runs as you">
+        {tooLong ? (
+          "Up to 20 arguments of 100 characters"
+        ) : (
+          <>
+            Press Enter to run{" "}
+            <span className="font-mono text-foreground">
+              /{name}
+              {args.length ? ` ${args.join(" ")}` : ""}
+            </span>
+          </>
+        )}
+      </ValueHint>
     );
   }
 
@@ -505,32 +564,35 @@ export function CommandFlowItems({
     if (scripts.error)
       return <StatusItem>{getErrorMessage(scripts.error)}</StatusItem>;
     return (
-      <CommandGroup heading="Scripts">
-        {scripts.data.map((script) => (
-          <CommandItem
-            key={script}
-            value={`script:${script}`}
-            keywords={[script]}
-            onSelect={() =>
-              onRun(async () => {
-                const ok = await report(
-                  setScriptName(serverId, script),
-                  `${script} loads on the next map`,
-                  "Failed to set the mode script",
-                );
-                if (ok) {
-                  queryClient.invalidateQueries({
-                    queryKey: queryKeys.scriptName(serverId),
-                  });
-                }
-              })
-            }
-          >
-            <span className="min-w-0 flex-1 truncate">{script}</span>
-            {nextScript.data === script && <Hint>Next</Hint>}
-          </CommandItem>
-        ))}
-      </CommandGroup>
+      <>
+        {EMPTY}
+        <CommandGroup heading="Scripts">
+          {scripts.data.map((script) => (
+            <CommandItem
+              key={script}
+              value={`script:${script}`}
+              keywords={[script]}
+              onSelect={() =>
+                onRun(async () => {
+                  const ok = await report(
+                    setScriptName(serverId, script),
+                    `${script} loads on the next map`,
+                    "Failed to set the mode script",
+                  );
+                  if (ok) {
+                    queryClient.invalidateQueries({
+                      queryKey: queryKeys.scriptName(serverId),
+                    });
+                  }
+                })
+              }
+            >
+              <span className="min-w-0 flex-1 truncate">{script}</span>
+              {nextScript.data === script && <Hint>Next</Hint>}
+            </CommandItem>
+          ))}
+        </CommandGroup>
+      </>
     );
   }
 
@@ -544,26 +606,32 @@ export function CommandFlowItems({
 
     if (!flow.setting) {
       return (
-        <CommandGroup heading={`Settings of ${info.Name.split("/").pop()}`}>
-          {descs.map((desc) => (
-            <CommandItem
-              key={desc.Name}
-              value={`setting:${desc.Name}`}
-              keywords={[desc.Name, desc.Desc]}
-              onSelect={() =>
-                onStep({ ...flow, setting: desc.Name }, `setting:${desc.Name}`)
-              }
-            >
-              <span className="flex min-w-0 flex-1 flex-col">
-                <span className="truncate">{desc.Name}</span>
-                <span className="truncate text-[10px] text-muted-foreground">
-                  {desc.Desc}
+        <>
+          {EMPTY}
+          <CommandGroup heading={`Settings of ${info.Name.split("/").pop()}`}>
+            {descs.map((desc) => (
+              <CommandItem
+                key={desc.Name}
+                value={`setting:${desc.Name}`}
+                keywords={[desc.Name, desc.Desc]}
+                onSelect={() =>
+                  onStep(
+                    { ...flow, setting: desc.Name },
+                    `setting:${desc.Name}`,
+                  )
+                }
+              >
+                <span className="flex min-w-0 flex-1 flex-col">
+                  <span className="truncate">{desc.Name}</span>
+                  <span className="truncate text-[10px] text-muted-foreground">
+                    {desc.Desc}
+                  </span>
                 </span>
-              </span>
-              <Hint>{String(settings[desc.Name] ?? desc.Default)}</Hint>
-            </CommandItem>
-          ))}
-        </CommandGroup>
+                <Hint>{String(settings[desc.Name] ?? desc.Default)}</Hint>
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        </>
       );
     }
 
@@ -587,56 +655,59 @@ export function CommandFlowItems({
 
     if (desc.Type === "boolean") {
       return (
-        <CommandGroup heading={desc.Desc}>
-          {[true, false].map((value) => (
-            <CommandItem
-              key={String(value)}
-              value={`bool:${value}`}
-              keywords={[value ? "on true yes enable" : "off false no disable"]}
-              onSelect={() => apply(value)}
-            >
-              <span className="min-w-0 flex-1 truncate">
-                {value ? "On" : "Off"}
-              </span>
-              {current === value && <Hint>Current</Hint>}
-            </CommandItem>
-          ))}
-        </CommandGroup>
+        <>
+          {EMPTY}
+          <CommandGroup heading={desc.Desc}>
+            {[true, false].map((value) => (
+              <CommandItem
+                key={String(value)}
+                value={`bool:${value}`}
+                keywords={[
+                  value ? "on true yes enable" : "off false no disable",
+                ]}
+                onSelect={() => apply(value)}
+              >
+                <span className="min-w-0 flex-1 truncate">
+                  {value ? "On" : "Off"}
+                </span>
+                {current === value && <Hint>Current</Hint>}
+              </CommandItem>
+            ))}
+          </CommandGroup>
+        </>
       );
     }
 
     const parsed = parseSettingValue(desc, search);
     const defaultValue = parseSettingValue(desc, desc.Default);
+    const valid = typed !== "" && parsed !== null;
+    submitRef.current = () => valid && apply(parsed);
     return (
-      <CommandGroup heading={desc.Desc}>
-        <CommandItem
-          value="submit"
-          forceMount
-          data-invalid={typed === "" || parsed === null || undefined}
-          className={SUBMIT_CLASS}
-          onSelect={() => typed !== "" && parsed !== null && apply(parsed)}
+      <>
+        <ValueHint
+          invalid={typed !== "" && parsed === null}
+          aside={`Current: ${String(current ?? desc.Default)}`}
         >
-          <span className="min-w-0 flex-1 truncate">
-            {typed === ""
-              ? `Type a ${desc.Type} value`
-              : parsed === null
-                ? `"${typed}" is not a valid ${desc.Type}`
-                : `Set to ${String(parsed)}`}
-          </span>
-          <Hint>Current: {String(current ?? desc.Default)}</Hint>
-        </CommandItem>
+          {typed === ""
+            ? desc.Desc
+            : parsed === null
+              ? `"${typed}" is not a valid ${desc.Type}`
+              : `Press Enter to set ${desc.Name} to ${String(parsed)}`}
+        </ValueHint>
         {defaultValue !== null && (
-          <CommandItem
-            value="default"
-            keywords={["default", "reset", desc.Default]}
-            onSelect={() => apply(defaultValue)}
-          >
-            <span className="min-w-0 flex-1 truncate">
-              Reset to default ({desc.Default})
-            </span>
-          </CommandItem>
+          <CommandGroup>
+            <CommandItem
+              value="default"
+              keywords={["default", "reset", desc.Default]}
+              onSelect={() => apply(defaultValue)}
+            >
+              <span className="min-w-0 flex-1 truncate">
+                Reset to default ({desc.Default})
+              </span>
+            </CommandItem>
+          </CommandGroup>
         )}
-      </CommandGroup>
+      </>
     );
   }
 
@@ -648,26 +719,29 @@ export function CommandFlowItems({
     if (matchSettings.data.length === 0)
       return <StatusItem>No match settings files found</StatusItem>;
     return (
-      <CommandGroup heading="Match settings files">
-        {matchSettings.data.map((file) => (
-          <CommandItem
-            key={file}
-            value={`file:${file}`}
-            keywords={[file]}
-            onSelect={() =>
-              onRun(async () => {
-                await report(
-                  loadMatchSettings(serverId, `MatchSettings/${file}`),
-                  `Loaded ${file}`,
-                  "Failed to load match settings",
-                );
-              })
-            }
-          >
-            <span className="min-w-0 flex-1 truncate">{file}</span>
-          </CommandItem>
-        ))}
-      </CommandGroup>
+      <>
+        {EMPTY}
+        <CommandGroup heading="Match settings files">
+          {matchSettings.data.map((file) => (
+            <CommandItem
+              key={file}
+              value={`file:${file}`}
+              keywords={[file]}
+              onSelect={() =>
+                onRun(async () => {
+                  await report(
+                    loadMatchSettings(serverId, `MatchSettings/${file}`),
+                    `Loaded ${file}`,
+                    "Failed to load match settings",
+                  );
+                })
+              }
+            >
+              <span className="min-w-0 flex-1 truncate">{file}</span>
+            </CommandItem>
+          ))}
+        </CommandGroup>
+      </>
     );
   }
 
@@ -686,25 +760,16 @@ export function CommandFlowItems({
         }
       });
     const existing = matchSettings.data ?? [];
+    submitRef.current = () => typed !== "" && save(typed);
     return (
       <>
-        <CommandGroup heading="New file">
-          <CommandItem
-            value="submit"
-            forceMount
-            data-invalid={typed === "" || undefined}
-            className={SUBMIT_CLASS}
-            onSelect={() => typed && save(typed)}
-          >
-            <span className="min-w-0 flex-1 truncate">
-              {typed === ""
-                ? "Type a file name"
-                : existing.includes(typed)
-                  ? `Overwrite ${typed}`
-                  : `Save as ${typed}`}
-            </span>
-          </CommandItem>
-        </CommandGroup>
+        <ValueHint>
+          {typed === ""
+            ? "Type a file name, or pick a file below to overwrite it"
+            : existing.includes(typed)
+              ? `Press Enter to overwrite ${typed}`
+              : `Press Enter to save as ${typed}`}
+        </ValueHint>
         {existing.length > 0 && (
           <CommandGroup heading="Overwrite an existing file">
             {existing.map((file) => (
@@ -725,36 +790,28 @@ export function CommandFlowItems({
 
   // Show opponents
   const count = /^\d+$/.test(typed) ? Number(typed) : null;
+  submitRef.current = () =>
+    count !== null &&
+    onRun(async () => {
+      await report(
+        setShowOpponents(serverId, count),
+        opponentsLabel(count),
+        "Failed to update show opponents",
+      );
+    });
   return (
-    <CommandGroup heading="Show opponents">
-      <CommandItem
-        value="submit"
-        forceMount
-        data-invalid={count === null || undefined}
-        className={SUBMIT_CLASS}
-        onSelect={() =>
-          count !== null &&
-          onRun(async () => {
-            await report(
-              setShowOpponents(serverId, count),
-              opponentsLabel(count),
-              "Failed to update show opponents",
-            );
-          })
-        }
-      >
-        <span className="min-w-0 flex-1 truncate">
-          {typed === ""
-            ? "Type 0 for no override, 1 for all, or a number of opponents"
-            : count === null
-              ? `"${typed}" is not a whole number`
-              : count === 0
-                ? "Remove the opponents override"
+    <ValueHint invalid={typed !== "" && count === null}>
+      {typed === ""
+        ? "0 removes the override, 1 shows all opponents, any other number is a count"
+        : count === null
+          ? `"${typed}" is not a whole number`
+          : `Press Enter to ${
+              count === 0
+                ? "remove the opponents override"
                 : count === 1
-                  ? "Show all opponents"
-                  : `Show ${count} opponents`}
-        </span>
-      </CommandItem>
-    </CommandGroup>
+                  ? "show all opponents"
+                  : `show ${count} opponents`
+            }`}
+    </ValueHint>
   );
 }

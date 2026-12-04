@@ -40,6 +40,7 @@ import {
   IconStopwatch,
   IconUsers,
   IconWebhook,
+  IconWorld,
 } from "@tabler/icons-react";
 import { ServerInfo } from "@tmcontrolpanel/shared";
 import { Session } from "next-auth";
@@ -271,6 +272,20 @@ export function getServerGroup(
         auth: hasPermissionSync(
           session,
           routePermissions.servers.watchdog,
+          server.id,
+        ),
+        needsConnection: false,
+      },
+      {
+        section: "automation",
+        name: "Status page",
+        url: generatePath(routes.servers.statusPage, {
+          id: server.id,
+        }),
+        icon: IconWorld,
+        auth: hasPermissionSync(
+          session,
+          routePermissions.servers.statusPage,
           server.id,
         ),
         needsConnection: false,

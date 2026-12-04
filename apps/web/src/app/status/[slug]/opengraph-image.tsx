@@ -92,7 +92,9 @@ export default async function Image({
         >
           {rows.map((row, i) => (
             <div key={i} style={{ display: "flex", fontSize: 36 }}>
-              <div style={{ width: 70, color: "#a1a1aa" }}>{row.rank}.</div>
+              <div
+                style={{ width: 70, color: "#a1a1aa" }}
+              >{`${row.rank}.`}</div>
               <div style={{ flex: 1 }}>
                 {stripTmTags(row.name).slice(0, 28)}
               </div>

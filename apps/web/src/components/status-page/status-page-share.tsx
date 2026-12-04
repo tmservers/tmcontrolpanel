@@ -4,14 +4,27 @@ import { regenerateServerStatusPageSlug } from "@/actions/database/status-page";
 import ConfirmModal from "@/components/modals/confirm-modal";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
-import { Copy } from "@/components/ui/copy";
 import { queryKeys } from "@/lib/api-client/query";
 import { getErrorMessage } from "@/lib/utils";
 import { ServerError } from "@/types/responses";
-import { IconExternalLink, IconRefresh } from "@tabler/icons-react";
+import {
+  IconClipboard,
+  IconExternalLink,
+  IconRefresh,
+} from "@tabler/icons-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
+
+const noSubscribe = () => () => {};
+
+// The panel's own origin, empty during server rendering
+const useOrigin = () =>
+  useSyncExternalStore(
+    noSubscribe,
+    () => window.location.origin,
+    () => "",
+  );
 
 function Snippet({
   label,
@@ -22,14 +35,36 @@ function Snippet({
   text: string;
   copyMessage: string;
 }) {
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast.success(copyMessage);
+    } catch {
+      toast.error("Failed to copy text");
+    }
+  }
+
+  // Long snippets truncate so the copy button stays visible
   return (
     <div className="flex flex-col gap-1">
       <span className="text-sm font-medium">{label}</span>
-      <Copy
-        text={text}
-        copyMessage={copyMessage}
-        className="max-w-full justify-between font-mono text-xs"
-      />
+      <div className="flex min-w-0 items-center gap-1 rounded-md bg-background pl-3">
+        <code
+          className="min-w-0 flex-1 truncate font-mono text-xs"
+          title={text}
+        >
+          {text}
+        </code>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          onClick={copy}
+          aria-label={`Copy ${label.toLowerCase()}`}
+        >
+          <IconClipboard />
+        </Button>
+      </div>
     </div>
   );
 }
@@ -46,6 +81,7 @@ export function StatusPageShare({
   const queryClient = useQueryClient();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [pending, setPending] = useState(false);
+  const origin = useOrigin();
 
   if (!slug) {
     return (
@@ -58,7 +94,6 @@ export function StatusPageShare({
     );
   }
 
-  const origin = window.location.origin;
   const pageUrl = `${origin}/status/${slug}`;
   const embed = `<iframe src="${origin}/status/${slug}/embed" width="400" height="220" frameborder="0" title="Server status"></iframe>`;
   const badgeUrl = `${origin}/api/status/${slug}/badge.svg`;

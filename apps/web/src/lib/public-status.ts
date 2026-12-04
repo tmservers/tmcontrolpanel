@@ -29,7 +29,15 @@ export function buildLeaderboard(info: LiveInfo): PublicLeaderboard {
   const byTime = (a: number, b: number) =>
     (a > 0 ? a : Infinity) - (b > 0 ? b : Infinity);
 
-  const rows = Object.values(info.players)
+  // Live state can lack fields for players that haven't driven yet
+  const players = Object.values(info.players).map((player) => ({
+    ...player,
+    name: player.name ?? "",
+    bestTime: player.bestTime ?? -1,
+    matchPoints: player.matchPoints ?? 0,
+  }));
+
+  const rows = players
     // Players who left still count once they have a time or points
     .filter(
       (player) =>
@@ -50,7 +58,7 @@ export function buildLeaderboard(info: LiveInfo): PublicLeaderboard {
       name: player.name,
       bestTime: player.bestTime > 0 ? player.bestTime : -1,
       points: player.matchPoints,
-      team: TEAM_MODES.has(info.type) ? player.team : null,
+      team: TEAM_MODES.has(info.type) ? (player.team ?? null) : null,
     }));
 
   const teams =

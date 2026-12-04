@@ -119,3 +119,19 @@ describe("modeLabel", () => {
     expect(modeLabel("Custom/Sub/TM_MyCup_Online.Script.txt")).toBe("MyCup");
   });
 });
+
+describe("buildLeaderboard with partial live state", () => {
+  it("defaults missing points and times instead of dropping them", () => {
+    const info = createEmptyLiveInfo();
+    info.type = "rounds";
+    info.players = {
+      a: { login: "a", name: "A", connected: true } as never,
+      b: { login: "b", name: "B", connected: true, matchPoints: 3 } as never,
+    };
+    const { rows } = buildLeaderboard(info);
+    expect(rows.map((r) => [r.name, r.points, r.bestTime])).toEqual([
+      ["B", 3, -1],
+      ["A", 0, -1],
+    ]);
+  });
+});

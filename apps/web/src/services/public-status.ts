@@ -175,16 +175,18 @@ async function loadPublicStatus(slug: string): Promise<PublicStatus | null> {
         mapName: match.map.name,
         playedAt: match.createdAt.toISOString(),
       })) ?? null,
-    records: page.showRecords
-      ? topRecords(
-          (records ?? []).map((row) => ({
-            login: row.login,
-            time: row.time,
-            createdAt: row.createdAt,
-            nickName: row.user?.nickName ?? null,
-          })),
-        )
-      : null,
+    // Records belong to the current map, so there is nothing to show without one
+    records:
+      page.showRecords && mapUid
+        ? topRecords(
+            (records ?? []).map((row) => ({
+              login: row.login,
+              time: row.time,
+              createdAt: row.createdAt,
+              nickName: row.user?.nickName ?? null,
+            })),
+          )
+        : null,
     updatedAt: new Date().toISOString(),
   };
 }

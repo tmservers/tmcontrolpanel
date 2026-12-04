@@ -30,7 +30,7 @@ function Ago({ iso }: { iso: string }) {
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
-    <Card>
+    <Card className="gap-3 py-4">
       <CardHeader>
         <CardTitle className="text-base">{title}</CardTitle>
       </CardHeader>
@@ -58,7 +58,7 @@ export function StatusView({
 
   return (
     <div className="mx-auto flex min-h-screen w-full max-w-4xl flex-col gap-4 p-4 sm:p-6">
-      <Card>
+      <Card className="gap-3 py-4">
         <CardContent className="flex flex-col gap-4 sm:flex-row sm:items-center">
           {map?.thumbnailUrl && (
             // eslint-disable-next-line @next/next/no-img-element
@@ -101,7 +101,7 @@ export function StatusView({
       </Card>
 
       {!status.online && (
-        <Card>
+        <Card className="gap-3 py-4">
           <CardContent className="py-8 text-center text-muted-foreground">
             This server is currently offline.
           </CardContent>

@@ -3,20 +3,21 @@ import type { GbxConnection } from "../gbx/connection";
 import type { LiveState } from "../live/live-state";
 import type { Logger } from "../logger";
 import type { Clock } from "../ports";
+import type { StaffRole } from "./staff-commands";
 
 export const SYSTEM_COMMAND_HELP: Record<string, string> = {
   uptime: "shows service uptime and server connection duration",
   status: "shows connection state, game mode, and player count",
   plugins: "lists installed plugins, versions, and enabled/running state",
   ping: "measures the dedicated server XML-RPC response time",
-  sysinfo:
-    "shows runtime, memory usage, and host CPU load (server admins only)",
-  diagnostics:
-    "checks database, Redis, and GBX connectivity (server admins only)",
+  sysinfo: "shows runtime, memory and host CPU load (server admins only)",
+  diagnostics: "checks database, Redis and GBX (server admins only)",
 };
 
 export interface SystemCommandServices {
   isAdmin(serverId: string, login: string): Promise<boolean>;
+  // Highest panel role on the server; without it every staff command is refused
+  staffRole?(serverId: string, login: string): Promise<StaffRole | null>;
   checkDatabase(): Promise<void>;
   checkRedis(): Promise<void>;
 }

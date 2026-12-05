@@ -57,6 +57,17 @@ export class CommandRouter {
     return () => set.delete(entry);
   }
 
+  // Registered plugin commands and their owners, for the commands window
+  list(): { name: string; owner: string }[] {
+    const result: { name: string; owner: string }[] = [];
+    for (const [name, handlers] of this.handlers)
+      for (const handler of handlers) {
+        const owner = this.owners.get(handler);
+        if (owner) result.push({ name, owner });
+      }
+    return result;
+  }
+
   // Runs one owner's handlers for a command as `login`; false when it has none
   async runAs(
     owner: string,
@@ -138,7 +149,7 @@ export class CommandRouter {
           Object.keys(native)
             .map((name) => `/${name}`)
             .join(", ") +
-          ". To get help for a specific plugin, use /help <plugin>. Available plugins: " +
+          ". Staff commands start with //, see /commands. To get help for a specific plugin, use /help <plugin>. Available plugins: " +
           provider.pluginNames().join(", ")
         : args[0].toLowerCase() === "version"
           ? "/version: shows the control panel app version."

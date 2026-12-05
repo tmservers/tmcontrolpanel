@@ -380,7 +380,7 @@ describe("/help", () => {
     await without.dispatch("/help", "abc");
     expect(reply).toHaveBeenLastCalledWith(
       "abc",
-      expect.not.stringContaining("/co"),
+      expect.not.stringMatching(/\/co\b/),
     );
   });
 });

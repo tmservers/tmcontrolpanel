@@ -1,5 +1,6 @@
 import type { DbClient } from "@tmcontrolpanel/db";
 import type { Redis } from "ioredis";
+import type { StaffRole } from "../../core/chat/staff-commands";
 import type { SystemCommandServices } from "../../core/chat/system-commands";
 
 export class PrismaSystemCommandServices implements SystemCommandServices {
@@ -32,6 +33,30 @@ export class PrismaSystemCommandServices implements SystemCommandServices {
       select: { id: true },
     });
     return user !== null;
+  }
+
+  async staffRole(serverId: string, login: string): Promise<StaffRole | null> {
+    const users = await this.db.users.findMany({
+      where: { login, deletedAt: null },
+      select: {
+        admin: true,
+        userServers: { where: { serverId }, select: { role: true } },
+        groupMembers: {
+          where: {
+            group: { deletedAt: null, groupServers: { some: { serverId } } },
+          },
+          select: { role: true },
+        },
+      },
+    });
+    const roles = new Set<string>();
+    for (const user of users) {
+      if (user.admin) return "Admin";
+      for (const { role } of [...user.userServers, ...user.groupMembers])
+        roles.add(role);
+    }
+    if (roles.has("Admin")) return "Admin";
+    return roles.has("Moderator") ? "Moderator" : null;
   }
 
   async checkDatabase(): Promise<void> {

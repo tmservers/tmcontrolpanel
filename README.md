@@ -514,6 +514,13 @@ after three seconds. Error details remain in service logs. `/help <command>`
 describes each command when help is enabled. These native command names are
 reserved and cannot be claimed by plugins.
 
+Staff can use `//skip`, `//res`, `//endround`, `//pause`, `//unpause`, `//kick <login> [reason]`,
+`//mute <login>`, `//unmute <login>`, and `//spec <login>` as moderators or
+admins. Only admins can use `//ban <login> [reason]` and `//unban <login>`.
+Moderators cannot target server admins. Staff roles come from the panel's
+server or group role, or from global admin access. `/commands` opens a window
+listing available commands and the plugin each command belongs to.
+
 Everything that talks to a dedicated server (connection errors, plugins, chat commands, match recording) is logged by the **GBX service**:
 
 ```bash

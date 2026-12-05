@@ -107,11 +107,12 @@ async function loadPublicStatus(slug: string): Promise<PublicStatus | null> {
         mapUid = mapInfo.UId;
         const stored = await db.maps.findFirst({
           where: { uid: mapInfo.UId, deletedAt: null },
-          select: { thumbnailUrl: true },
+          select: { thumbnailUrl: true, authorNickname: true },
         });
         map = {
           name: mapInfo.Name,
-          author: mapInfo.AuthorNickname || mapInfo.Author,
+          // The server often leaves AuthorNickname empty; never fall back to the account login
+          author: mapInfo.AuthorNickname || stored?.authorNickname || "",
           thumbnailUrl: stored?.thumbnailUrl ?? null,
           authorTime: mapInfo.AuthorTime > 0 ? mapInfo.AuthorTime : null,
         };

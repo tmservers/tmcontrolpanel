@@ -216,7 +216,7 @@ export async function GET(
                 }}
               >
                 {[
-                  `by ${clean(map.author, 24)}`,
+                  map.author ? `by ${clean(map.author, 24)}` : null,
                   map.authorTime ? `AT ${formatTime(map.authorTime)}` : null,
                 ]
                   .filter(Boolean)

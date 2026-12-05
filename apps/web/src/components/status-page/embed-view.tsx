@@ -101,10 +101,17 @@ export function EmbedView({
         {map && (
           <div className="flex min-w-0 flex-col">
             <TmName text={map.name} className="text-sm" />
-            <span className="truncate text-xs text-muted-foreground">
-              by <TmName text={map.author} />
-              {map.authorTime ? ` · AT ${formatTime(map.authorTime)}` : ""}
-            </span>
+            {(map.author || map.authorTime) && (
+              <span className="truncate text-xs text-muted-foreground">
+                {map.author && (
+                  <>
+                    by <TmName text={map.author} />
+                  </>
+                )}
+                {map.author && map.authorTime ? " · " : ""}
+                {map.authorTime ? `AT ${formatTime(map.authorTime)}` : ""}
+              </span>
+            )}
           </div>
         )}
 

@@ -251,10 +251,14 @@ export function StatusView({
             {online && map && (
               <p className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm text-muted-foreground">
                 <TmName text={map.name} className="text-foreground" />
-                <span aria-hidden>·</span>
-                <span className="flex min-w-0 gap-1">
-                  by <TmName text={map.author} />
-                </span>
+                {map.author && (
+                  <>
+                    <span aria-hidden>·</span>
+                    <span className="flex min-w-0 gap-1">
+                      by <TmName text={map.author} />
+                    </span>
+                  </>
+                )}
               </p>
             )}
           </div>

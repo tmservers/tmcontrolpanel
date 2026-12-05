@@ -305,6 +305,58 @@ describe.skipIf(!url)("Prisma repositories", () => {
     ]);
   });
 
+  it("finds top records across shared servers, one best time per login", async () => {
+    await createServer("s1");
+    await createServer("s2");
+    await createServer("s3");
+    await db.groups.create({
+      data: {
+        name: "shared",
+        description: "",
+        shareRecords: true,
+        groupServers: { create: [{ serverId: "s1" }, { serverId: "s2" }] },
+      },
+    });
+    const map = await createMap("uid-1");
+    const players = new PrismaPlayerRepository(db);
+    for (const login of ["a", "b", "c", "deleted", "zero"])
+      await players.ensureExists(login, login.toUpperCase());
+
+    const records = new PrismaRecordRepository(db);
+    const save = (serverId: string, login: string, time: number) =>
+      records.save({
+        serverId,
+        matchId: null,
+        round: null,
+        mapId: map.id,
+        mapUid: map.uid,
+        login,
+        time,
+        checkpoints: [],
+      });
+    await save("s1", "a", 5000);
+    await save("s1", "a", 3000);
+    await save("s2", "b", 2000);
+    await save("s1", "c", 4000);
+    await save("s1", "deleted", 1000);
+    await save("s1", "zero", 0);
+    await save("s3", "b", 500);
+    await db.records.updateMany({
+      where: { serverId: "s1", login: "deleted" },
+      data: { deletedAt: new Date() },
+    });
+
+    expect(await records.findTopRecords("s1", "uid-1", 10)).toEqual([
+      { login: "b", time: 2000, nickName: "B" },
+      { login: "a", time: 3000, nickName: "A" },
+      { login: "c", time: 4000, nickName: "C" },
+    ]);
+    expect(await records.findTopRecords("s1", "uid-1", 2)).toEqual([
+      { login: "b", time: 2000, nickName: "B" },
+      { login: "a", time: 3000, nickName: "A" },
+    ]);
+  });
+
   it("notifies direct and group admins once each", async () => {
     await createServer("s1");
     const users = await Promise.all(

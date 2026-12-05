@@ -40,6 +40,11 @@ export class UiModules {
   private sequence = 0;
   // undefined until asked for this session; null when the mode didn't answer
   private apiVersion: string | null | undefined;
+  // Modules running plugins hide, and those hidden so far this session
+  private pluginHidden: string[] = [];
+  private appliedHidden = new Set<string>();
+  // Serializes plugin hide updates
+  private hideQueue: Promise<void> = Promise.resolve();
 
   constructor(private readonly deps: UiModulesDeps) {}
 
@@ -69,6 +74,7 @@ export class UiModules {
   // New session: the mode script and its API version may differ
   resetSession(): void {
     this.apiVersion = undefined;
+    this.appliedHidden.clear();
     for (const id of [...this.pending.keys()]) this.settle(id, null);
   }
 
@@ -109,6 +115,8 @@ export class UiModules {
     if ((await this.currentScript()) !== script) return { applied: false };
     if (!(await this.isSupported())) return { applied: false };
     if (overrides.length > 0) await this.setProperties(overrides);
+    // Plugin hides win over the saved layout
+    await this.hidePluginModules();
     return { applied: true };
   }
 
@@ -126,6 +134,7 @@ export class UiModules {
         toResetPropertiesPayload(targets),
       );
     }
+    await this.hidePluginModules();
     return { applied: true };
   }
 
@@ -137,15 +146,63 @@ export class UiModules {
       const script = await this.currentScript();
       if (!script) return;
       const overrides = await repository.find(serverId, script);
-      if (overrides.length === 0) return;
+      if (overrides.length === 0 && this.pluginHidden.length === 0) return;
       if (!(await this.isSupported())) return;
-      await this.setProperties(overrides);
+      if (overrides.length > 0) await this.setProperties(overrides);
+      await this.hidePluginModules();
     } catch (error) {
       log.warn(
         { err: errorMessage(error) },
         "Could not reapply the HUD layout",
       );
     }
+  }
+
+  // Hides what running plugins ask for; modules no longer asked for go back to the saved layout
+  setPluginHidden(ids: string[]): Promise<void> {
+    const run = this.hideQueue.then(() => this.syncPluginHidden(ids));
+    this.hideQueue = run;
+    return run;
+  }
+
+  private async syncPluginHidden(ids: string[]): Promise<void> {
+    this.pluginHidden = ids;
+    const removed = [...this.appliedHidden].filter((id) => !ids.includes(id));
+    const added = ids.filter((id) => !this.appliedHidden.has(id));
+    if (removed.length === 0 && added.length === 0) return;
+    try {
+      if (!(await this.isSupported())) return;
+      if (removed.length > 0) {
+        await this.deps.gbx.callScript(
+          "Common.UIModules.ResetProperties",
+          toResetPropertiesPayload(removed),
+        );
+        for (const id of removed) this.appliedHidden.delete(id);
+        const saved = await this.savedOverrides();
+        const restore = saved.filter((o) => removed.includes(o.id));
+        if (restore.length > 0) await this.setProperties(restore);
+      }
+      await this.hidePluginModules();
+    } catch (error) {
+      this.deps.log.warn(
+        { err: errorMessage(error) },
+        "Could not update the UI modules hidden by plugins",
+      );
+    }
+  }
+
+  private async hidePluginModules(): Promise<void> {
+    const ids = this.pluginHidden;
+    if (ids.length === 0) return;
+    await this.setProperties(ids.map((id) => ({ id, visible: false })));
+    this.appliedHidden = new Set(ids);
+  }
+
+  private async savedOverrides(): Promise<UiModuleOverride[]> {
+    const { repository, serverId } = this.deps;
+    if (!repository) return [];
+    const script = await this.currentScript();
+    return script ? repository.find(serverId, script) : [];
   }
 
   private async isSupported(): Promise<boolean> {

@@ -392,6 +392,8 @@ export function guestRuntime(global: any): void {
       local: (mapUid: string) => callAsync("records.local", mapUid),
       forPlayers: (mapUid: string, logins: string[]) =>
         callAsync("records.forPlayers", mapUid, logins),
+      top: (mapUid: string, limit: number) =>
+        callAsync("records.top", mapUid, limit),
     }),
     maps: Object.freeze({
       findByUid: (uid: string) => callAsync("maps.findByUid", uid),

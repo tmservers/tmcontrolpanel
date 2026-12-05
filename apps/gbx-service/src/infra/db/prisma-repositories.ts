@@ -581,6 +581,38 @@ export class PrismaRecordRepository implements RecordRepository {
     }));
   }
 
+  async findTopRecords(
+    serverId: string,
+    mapUid: string,
+    limit: number,
+  ): Promise<LocalRecord[]> {
+    const serverIds = await this.sharedServerIds(serverId);
+    const best = await this.db.records.groupBy({
+      by: ["login"],
+      where: {
+        serverId: { in: serverIds },
+        mapUid,
+        login: { not: null },
+        deletedAt: null,
+        time: { gt: 0 },
+      },
+      _min: { time: true },
+      orderBy: [{ _min: { time: "asc" } }, { login: "asc" }],
+      take: limit,
+    });
+    const logins = best.flatMap((row) => (row.login ? [row.login] : []));
+    const users = await this.db.users.findMany({
+      where: { login: { in: logins } },
+      select: { login: true, nickName: true },
+    });
+    const names = new Map(users.map((user) => [user.login, user.nickName]));
+    return best.map((row) => ({
+      login: row.login,
+      time: row._min.time ?? 0,
+      nickName: (row.login && names.get(row.login)) ?? null,
+    }));
+  }
+
   // serverId plus servers sharing records with it through a group with shareRecords enabled
   private async sharedServerIds(serverId: string): Promise<string[]> {
     const groups = await this.db.groups.findMany({

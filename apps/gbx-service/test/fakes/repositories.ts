@@ -271,6 +271,12 @@ export class InMemoryRecordRepository implements RecordRepository {
       (r) => r.login && logins.includes(r.login),
     );
   }
+
+  async findTopRecords(_serverId: string, _mapUid: string, limit: number) {
+    return [...this.playerRecords]
+      .sort((a, b) => a.time - b.time)
+      .slice(0, limit);
+  }
 }
 
 export class InMemoryNotificationRepository implements NotificationRepository {

@@ -9,6 +9,7 @@ export interface WidgetFrameProps {
   // A component's props.position ({ x, y }) or a maniatsx Vec2
   position: Vec2 | { x: number; y: number };
   hideWhileDriving?: boolean;
+  hideDirection?: "side" | "up";
   children?: Node;
 }
 
@@ -31,7 +32,11 @@ export function WidgetFrame(props: WidgetFrameProps) {
         {props.children}
       </frame>
       {/* After the children so its loop call runs last, as in widget.hbs */}
-      <HideWhileDriving target="widget" active={props.hideWhileDriving} />
+      <HideWhileDriving
+        target="widget"
+        active={props.hideWhileDriving}
+        direction={props.hideDirection}
+      />
     </Page>
   );
 }

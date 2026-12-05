@@ -223,6 +223,7 @@ model Servers {
   playerSessions   PlayerSessions[]
   watchdog         ServerWatchdogs?
   snapshots        ServerSnapshots[]
+  statusPage       ServerStatusPages?
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -759,6 +760,23 @@ model ServerWatchdogs {
   updatedAt DateTime @updatedAt
 
   @@map("server_watchdogs")
+}
+
+// Opt-in public status page; slug is the unguessable public URL segment
+model ServerStatusPages {
+  serverId        String  @id
+  server          Servers @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  slug            String  @unique @db.VarChar(64)
+  enabled         Boolean @default(false)
+  showPlayers     Boolean @default(true)
+  showLeaderboard Boolean @default(true)
+  showMatches     Boolean @default(true)
+  showRecords     Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("server_status_pages")
 }
 
 // A player banned on every server of a group; unbanning deletes the row, the audit log keeps history

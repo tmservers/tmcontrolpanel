@@ -51,6 +51,9 @@ export const queryKeys = {
   groupWebhooks: (groupId: string) => ["groups", groupId, "webhooks"] as const,
   serverWatchdog: (serverId: string) =>
     ["servers", serverId, "watchdog"] as const,
+  serverStatusPage: (serverId: string) =>
+    ["servers", serverId, "status-page"] as const,
+  publicStatus: (slug: string) => ["public-status", slug] as const,
   serverSnapshots: (serverId: string) =>
     ["servers", serverId, "snapshots"] as const,
   serverSnapshot: (serverId: string, snapshotId: string) =>

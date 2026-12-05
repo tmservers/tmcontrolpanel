@@ -9,6 +9,7 @@ export * from "./scheduled-tasks";
 export * from "./scripts";
 export * from "./server-events";
 export * from "./snapshots";
+export * from "./status-pages";
 export * from "./themes";
 export * from "./types/cluster";
 export * from "./types/gbx";

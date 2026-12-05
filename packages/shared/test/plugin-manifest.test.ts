@@ -144,6 +144,44 @@ describe("manifest", () => {
     expect(result.manifest.gamemodes).toEqual([]);
   });
 
+  it("validates hideUiModules and its SDK 7 boolean setting", () => {
+    const manifest = {
+      ...validManifest,
+      sdk: 7,
+      configSchema: {
+        type: "object",
+        properties: { hideRecords: { type: "boolean", default: true } },
+      },
+      hideUiModules: { modules: ["Race_Record"], setting: "hideRecords" },
+    };
+    expect(parseManifest(manifest).success).toBe(true);
+    expect(parseManifest({ ...manifest, sdk: 6 }).success).toBe(false);
+    expect(
+      parseManifest({
+        ...manifest,
+        configSchema: {
+          type: "object",
+          properties: { hideRecords: { type: "string" } },
+        },
+      }).success,
+    ).toBe(false);
+    expect(
+      parseManifest({
+        ...manifest,
+        hideUiModules: { modules: ["Race_Record"], setting: "missing" },
+      }).success,
+    ).toBe(false);
+    expect(
+      parseManifest({
+        ...manifest,
+        hideUiModules: { modules: ["Race_Record", "Race_Record"] },
+      }).success,
+    ).toBe(false);
+    expect(
+      parseManifest({ ...manifest, hideUiModules: { modules: [] } }).success,
+    ).toBe(false);
+  });
+
   it.each(NATIVE_COMMANDS)(
     "rejects reserved names, /%s and unknown capabilities",
     (command) => {

@@ -461,6 +461,7 @@ export class ServerRuntime {
       async (record) => (deps.packages ? deps.packages.resolve(record) : null),
       (pluginId, error) =>
         notifier?.pluginCrashed(pluginId, errorMessage(error)),
+      () => void this.uiModules.setPluginHidden(this.plugins.hiddenUiModules()),
     );
 
     this.handler = new GameEventHandler({

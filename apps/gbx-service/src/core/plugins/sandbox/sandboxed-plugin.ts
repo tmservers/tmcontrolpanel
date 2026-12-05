@@ -136,6 +136,25 @@ function jsonSize(value: unknown): number {
   return Buffer.byteLength(JSON.stringify(value ?? null), "utf8");
 }
 
+// The manifest's hideUiModules; a toggle without a saved value uses its configSchema default
+function hideUiModulesOf(
+  pkg: PluginPackage,
+): PluginDefinition<unknown>["hideUiModules"] {
+  const hide = pkg.manifest.hideUiModules;
+  if (!hide) return undefined;
+  const setting = hide.setting;
+  if (!setting) return { modules: hide.modules, enabled: () => true };
+  const field = pkg.manifest.configSchema?.properties[setting];
+  const fallback = field?.type === "boolean" && field.default === true;
+  return {
+    modules: hide.modules,
+    enabled: (config) => {
+      const value = (config as Record<string, unknown> | null)?.[setting];
+      return typeof value === "boolean" ? value : fallback;
+    },
+  };
+}
+
 // Builds the definition PluginHost loads for an installed package
 export function sandboxedDefinition(
   pkg: PluginPackage,
@@ -148,6 +167,7 @@ export function sandboxedDefinition(
     id: pkg.manifest.slug,
     gamemodes: pkg.manifest.gamemodes,
     helpText: pkg.manifest.helpText,
+    hideUiModules: hideUiModulesOf(pkg),
     create: (ctx) => new SandboxedPlugin(ctx, pkg, templates, record, deps),
   };
 }
@@ -962,6 +982,18 @@ export class SandboxedPlugin implements PluginInstance {
           text(mapUid, "mapUid", 100),
           textList(logins, "logins", 500),
         );
+      },
+
+      "records.top": async (mapUid: unknown, limit: unknown) => {
+        this.require("records:read");
+        if (
+          typeof limit !== "number" ||
+          !Number.isInteger(limit) ||
+          limit < 1 ||
+          limit > 100
+        )
+          throw new Error("limit must be an integer from 1 to 100");
+        return this.ctx.records.top(text(mapUid, "mapUid", 100), limit);
       },
 
       "maps.findByUid": async (uid: unknown) => {

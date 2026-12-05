@@ -276,6 +276,8 @@ export interface PluginContext<Config = Record<string, unknown>> {
   readonly records: {
     local(mapUid: string): Promise<LocalRecord | null>;
     forPlayers(mapUid: string, logins: string[]): Promise<LocalRecord[]>;
+    // Fastest best time per player, limit 1-100 (SDK 7)
+    top(mapUid: string, limit: number): Promise<LocalRecord[]>;
   };
   // Capability "maps:read"
   readonly maps: {

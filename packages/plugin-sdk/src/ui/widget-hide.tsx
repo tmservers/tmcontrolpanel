@@ -7,7 +7,21 @@ export interface HideWhileDrivingProps {
   target: string;
   // The functions and globals are always present; only the per-frame call is optional
   active?: boolean;
+  // "side" slides to the nearest screen edge, "up" off the top
+  direction?: "side" | "up";
 }
+
+const HIDE_SIDE = `declare Real x;
+          if (widgetBasePosition[0] < 0.0) {
+            x = (HS_Target.Size[0] * -HS_Target.RelativeScale) - 322.0;
+          } else {
+            x = 322.0;
+          }
+          AnimMgr.Add(HS_Target, "<frame pos='" ^ x ^ " " ^ widgetBasePosition[1] ^ "' />", duration, CAnimManager::EAnimManagerEasing::ExpInOut);`;
+
+// 180 up clears the top edge for any widget that fits on screen
+const HIDE_UP = `declare Real y = widgetBasePosition[1] + 180.0;
+          AnimMgr.Add(HS_Target, "<frame pos='" ^ widgetBasePosition[0] ^ " " ^ y ^ "' />", duration, CAnimManager::EAnimManagerEasing::ExpInOut);`;
 
 // Port of scripts/hide.hbs, as hand-written ManiaScript composed through Script.*
 export function HideWhileDriving(props: HideWhileDrivingProps) {
@@ -21,13 +35,7 @@ export function HideWhileDriving(props: HideWhileDrivingProps) {
       <Script.Functions id="hide-while-driving">{ms`
         Void hs_hide(Integer duration) {
           HS_Hidden = True;
-          declare Real x;
-          if (widgetBasePosition[0] < 0.0) {
-            x = (HS_Target.Size[0] * -HS_Target.RelativeScale) - 322.0;
-          } else {
-            x = 322.0;
-          }
-          AnimMgr.Add(HS_Target, "<frame pos='" ^ x ^ " " ^ widgetBasePosition[1] ^ "' />", duration, CAnimManager::EAnimManagerEasing::ExpInOut);
+          ${ms.raw(props.direction === "up" ? HIDE_UP : HIDE_SIDE)}
         }
 
         Void hs_show(Integer duration) {

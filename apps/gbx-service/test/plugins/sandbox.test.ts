@@ -161,6 +161,27 @@ describe("sandboxed plugins", () => {
     expect(lastChatTo(h)).toEqual(["Moin Nick p1! (greeting #1)", "p1"]);
   });
 
+  it("uses the manifest hideUiModules setting and its default", async () => {
+    const bytes = testPackage("", {
+      sdk: 7,
+      configSchema: {
+        type: "object",
+        properties: { hideNativeRecords: { type: "boolean", default: true } },
+      },
+      hideUiModules: { modules: ["Race_Record"], setting: "hideNativeRecords" },
+    });
+    const h = await createHarness({ packages: [{ bytes }] });
+    expect(h.runtime.plugins.hiddenUiModules()).toEqual(["Race_Record"]);
+
+    record(h, "test-plugin").config = { hideNativeRecords: false };
+    await h.runtime.refreshPlugins();
+    expect(h.runtime.plugins.hiddenUiModules()).toEqual([]);
+
+    record(h, "test-plugin").config = {};
+    await h.runtime.refreshPlugins();
+    expect(h.runtime.plugins.hiddenUiModules()).toEqual(["Race_Record"]);
+  });
+
   it("answers /help with the manifest help text", async () => {
     const h = await createHarness({
       packages: [{ bytes: hello }],
@@ -911,6 +932,53 @@ describe("sandboxed plugins", () => {
         (s) => !String(s.params[0]).includes("test-plugin:staff"),
       ),
     ).toBe(true);
+  });
+});
+
+describe("records:read", () => {
+  const listing = `const attempt = async (key, fn) => {
+       try { await ctx.storage.set(key, await fn()); }
+       catch (error) { await ctx.storage.set(key, error.message); }
+     };
+     ctx.action("top", async () => {
+       await attempt("top", () => ctx.records.top("map-a", 2));
+       for (const limit of [0, 101, 2.5])
+         await attempt("limit-" + limit, () => ctx.records.top("map-a", limit));
+     });`;
+
+  it("returns top records and rejects invalid limits", async () => {
+    const h = await createHarness({
+      packages: [
+        {
+          bytes: testPackage(listing, {
+            sdk: 7,
+            capabilities: ["storage", "records:read"],
+          }),
+        },
+      ],
+      players: [player("p1")],
+    });
+    h.records.playerRecords = [
+      { login: "a", time: 1000, nickName: "A" },
+      { login: "b", time: 2000, nickName: "B" },
+    ];
+    await h.click("p1", "test-plugin:top");
+    expect(stored(h, "top")).toEqual(h.records.playerRecords);
+    for (const limit of [0, 101, 2.5])
+      expect(stored(h, `limit-${limit}`)).toBe(
+        "limit must be an integer from 1 to 100",
+      );
+  });
+
+  it("requires records:read", async () => {
+    const h = await createHarness({
+      packages: [
+        { bytes: testPackage(listing, { sdk: 7, capabilities: ["storage"] }) },
+      ],
+      players: [player("p1")],
+    });
+    await h.click("p1", "test-plugin:top");
+    expect(stored(h, "top")).toMatch(/records:read/);
   });
 });
 

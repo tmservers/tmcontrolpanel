@@ -272,6 +272,12 @@ export interface RecordRepository {
     mapUid: string,
     logins: string[],
   ): Promise<LocalRecord[]>;
+  // Fastest best time per login, at most limit entries
+  findTopRecords(
+    serverId: string,
+    mapUid: string,
+    limit: number,
+  ): Promise<LocalRecord[]>;
 }
 
 export interface UserRepository {

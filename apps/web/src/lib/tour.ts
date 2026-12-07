@@ -33,7 +33,7 @@ export const tours: Record<TourId, TourStep[]> = {
       target: "server-switcher",
       sidebar: true,
       title: "Your servers",
-      body: "Switch between servers here. The pages below always belong to the server you pick. With no servers yet, this takes you to server setup.",
+      body: "Switch between servers here. The server you open shows its pages in a second sidebar next to this one. With no servers yet, this takes you to server setup.",
     },
     {
       id: "get-started",
@@ -58,7 +58,7 @@ export const tours: Record<TourId, TourStep[]> = {
       target: "server-nav",
       sidebar: true,
       title: "Server pages",
-      body: "Live matches, players, maps, game mode and settings of the selected server. Pages that need a connection are disabled while it's offline.",
+      body: "Live matches, players, maps, game mode and settings of the open server. Pages that need a connection are disabled while it's offline.",
     },
     {
       id: "dashboard-servers",

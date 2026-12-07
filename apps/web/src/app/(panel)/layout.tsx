@@ -1,6 +1,7 @@
 import { HotkeysProvider } from "@/components/hotkeys/hotkeys-provider";
 import { AppSidebar } from "@/components/shell/app-sidebar";
 import { ServerSwitcherProvider } from "@/components/shell/navbar/server-switcher";
+import { ServerSidebar } from "@/components/shell/server-sidebar";
 import { SiteHeader } from "@/components/shell/site-header";
 import { TourProvider } from "@/components/tour/tour-provider";
 import { SidebarInset, SidebarProvider } from "@/components/ui/sidebar";
@@ -42,6 +43,7 @@ export default async function TMControlPanelLayout({
             <HotkeysProvider>
               <TourProvider>
                 <AppSidebar variant="inset" />
+                <ServerSidebar />
                 <SidebarInset className="min-w-0">
                   <SiteHeader />
                   <div className="h-full">{children}</div>

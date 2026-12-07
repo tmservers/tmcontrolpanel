@@ -19,6 +19,7 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
   SidebarSeparator,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 import { useServers } from "@/providers/servers-provider";
@@ -144,7 +145,7 @@ function NavItemList({
 }
 
 // Pages of the server picked in the switcher
-function NavActiveServer() {
+export function NavActiveServer() {
   const { data: session } = useSession();
   const pathname = usePathname();
   const { servers } = useServers();
@@ -242,6 +243,8 @@ export default function ServerNav({
 }) {
   const { open } = useServerSwitcher();
   const { servers, loading } = useServers();
+  // Desktop shows server pages in the second sidebar instead
+  const { isMobile } = useSidebar();
   // Nothing to pick from when the user has no servers
   const showList = open && (loading || servers.length > 0);
 
@@ -257,7 +260,7 @@ export default function ServerNav({
           </>
         )}
       </div>
-      <NavActiveServer />
+      {isMobile && <NavActiveServer />}
     </>
   );
 }

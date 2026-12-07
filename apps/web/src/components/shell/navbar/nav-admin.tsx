@@ -123,7 +123,7 @@ export default async function NavAdmin({
   return (
     <SidebarGroup
       data-tour="nav-admin"
-      className="group-data-[collapsible=icon]:hidden select-none"
+      className="select-none"
       key={group.name || "default"}
     >
       {group.name && <SidebarGroupLabel>{group.name}</SidebarGroupLabel>}

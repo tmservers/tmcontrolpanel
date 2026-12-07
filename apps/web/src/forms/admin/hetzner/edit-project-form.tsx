@@ -6,8 +6,13 @@ import { Button } from "@/components/ui/button";
 import { Form, FormLabel } from "@/components/ui/form";
 import { IconButton } from "@/components/ui/hint";
 import { useSearchUsers } from "@/hooks/use-search-users";
+import {
+  isCloudProviderKind,
+  LIGHTSAIL_REGIONS,
+  PROVIDER_LABELS,
+} from "@/lib/cloud/types";
 import { getErrorMessage, getList } from "@/lib/utils";
-import type { HetznerProjectsWithUsers } from "@/services/database/hetzner-projects";
+import type { ClientProject } from "@/services/database/hetzner-projects";
 import { ServerError } from "@/types/responses";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { IconDeviceFloppy, IconPlus, IconTrash } from "@tabler/icons-react";
@@ -23,17 +28,27 @@ export default function EditProjectForm({
   project,
   callback,
 }: {
-  project: HetznerProjectsWithUsers;
+  project: ClientProject;
   callback?: () => void;
 }) {
   const { search, searchResults, searching, loading } = useSearchUsers({
     defaultUsers: project.hetznerProjectUsers.map((user) => user.userId),
   });
 
+  const isLightsail = project.provider === "lightsail";
+  const providerLabel = isCloudProviderKind(project.provider)
+    ? PROVIDER_LABELS[project.provider]
+    : project.provider;
+  const regionLabel =
+    LIGHTSAIL_REGIONS.find((region) => region.id === project.region)?.label ??
+    project.region;
+
   const form = useForm<EditProjectSchemaType>({
     resolver: zodResolver(EditProjectSchema),
     defaultValues: {
-      ...project,
+      name: project.name,
+      accessKeyId: "",
+      secretAccessKey: "",
       apiTokens: getList<string>(project.apiTokens),
       hetznerProjectUsers: project.hetznerProjectUsers.map((user) => ({
         userId: user.userId,
@@ -44,9 +59,16 @@ export default function EditProjectForm({
 
   async function onSubmit(values: EditProjectSchemaType) {
     try {
+      const accessKeyId = values.accessKeyId?.trim();
+      const secretAccessKey = values.secretAccessKey?.trim();
       const { error } = await updateHetznerProject(project.id, {
-        ...values,
-        apiTokens: getList<string>(values.apiTokens),
+        name: values.name,
+        ...(!isLightsail
+          ? { apiTokens: getList<string>(values.apiTokens) }
+          : accessKeyId &&
+            secretAccessKey && {
+              awsCredentials: { accessKeyId, secretAccessKey },
+            }),
         hetznerProjectUsers: values.hetznerProjectUsers?.map((user) => ({
           userId: user.userId,
           role: user.role as HetznerProjectRole,
@@ -76,6 +98,21 @@ export default function EditProjectForm({
         onSubmit={form.handleSubmit(onSubmit)}
         className="flex flex-col gap-4"
       >
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
+          <dt className="text-muted-foreground">Provider</dt>
+          <dd>{providerLabel}</dd>
+          {isLightsail && (
+            <>
+              <dt className="text-muted-foreground">Region</dt>
+              <dd>{regionLabel}</dd>
+              <dt className="text-muted-foreground">Access key ID</dt>
+              <dd className="break-all font-mono">
+                {project.awsAccessKeyId ?? "Unavailable"}
+              </dd>
+            </>
+          )}
+        </dl>
+
         <FormElement
           name="name"
           label="Project Name"
@@ -84,49 +121,70 @@ export default function EditProjectForm({
           isRequired
         />
 
-        {/* API Tokens */}
-        <div className="flex flex-col gap-2">
-          <FormLabel className="text-sm">API Tokens</FormLabel>
-          {form.watch("apiTokens")?.map((_, index) => (
-            <div key={index} className="flex gap-2">
-              <div className="min-w-0 flex-1">
-                <FormElement
-                  name={`apiTokens.${index}`}
-                  className="w-full"
-                  placeholder="Enter API token"
-                  isRequired
-                />
+        {isLightsail ? (
+          <>
+            <FormElement
+              name="accessKeyId"
+              label="New access key ID"
+              description="Leave both fields empty to keep the current key."
+              placeholder="AKIA..."
+              autoComplete="off"
+              rootClassName="max-w-full"
+            />
+            <FormElement
+              name="secretAccessKey"
+              label="New secret access key"
+              placeholder="Enter secret access key"
+              type="password"
+              autoComplete="off"
+              rootClassName="max-w-full"
+            />
+          </>
+        ) : (
+          /* API Tokens */
+          <div className="flex flex-col gap-2">
+            <FormLabel className="text-sm">API Tokens</FormLabel>
+            {form.watch("apiTokens")?.map((_, index) => (
+              <div key={index} className="flex gap-2">
+                <div className="min-w-0 flex-1">
+                  <FormElement
+                    name={`apiTokens.${index}`}
+                    className="w-full"
+                    placeholder="Enter API token"
+                    isRequired
+                  />
+                </div>
+                <IconButton
+                  label="Remove Token"
+                  delay={600}
+                  type="button"
+                  variant="destructive"
+                  size={"icon"}
+                  onClick={() => {
+                    const currentTokens = form.getValues("apiTokens");
+                    form.setValue(
+                      "apiTokens",
+                      currentTokens?.filter((_, i) => i !== index),
+                    );
+                  }}
+                >
+                  <IconTrash />
+                </IconButton>
               </div>
-              <IconButton
-                label="Remove Token"
-                delay={600}
-                type="button"
-                variant="destructive"
-                size={"icon"}
-                onClick={() => {
-                  const currentTokens = form.getValues("apiTokens");
-                  form.setValue(
-                    "apiTokens",
-                    currentTokens?.filter((_, i) => i !== index),
-                  );
-                }}
-              >
-                <IconTrash />
-              </IconButton>
-            </div>
-          ))}
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              const currentTokens = form.getValues("apiTokens") || [];
-              form.setValue("apiTokens", [...currentTokens, ""]);
-            }}
-          >
-            <IconPlus />
-            Add Token
-          </Button>
-        </div>
+            ))}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                const currentTokens = form.getValues("apiTokens") || [];
+                form.setValue("apiTokens", [...currentTokens, ""]);
+              }}
+            >
+              <IconPlus />
+              Add Token
+            </Button>
+          </div>
+        )}
 
         {/* Users with roles */}
         <div className="flex flex-col gap-2">

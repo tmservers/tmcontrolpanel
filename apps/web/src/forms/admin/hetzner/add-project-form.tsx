@@ -6,6 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Form, FormLabel } from "@/components/ui/form";
 import { IconButton } from "@/components/ui/hint";
 import { useSearchUsers } from "@/hooks/use-search-users";
+import {
+  LIGHTSAIL_REGIONS,
+  PROJECT_PROVIDERS,
+  PROVIDER_LABELS,
+} from "@/lib/cloud/types";
 import { getErrorMessage, getList } from "@/lib/utils";
 import { ServerError } from "@/types/responses";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -30,6 +35,8 @@ export default function AddProjectForm({
   const form = useForm<AddProjectSchemaType>({
     resolver: zodResolver(AddProjectSchema),
     defaultValues: {
+      provider: "hetzner",
+      region: "",
       hetznerProjectUsers: [
         { userId: session?.user.id, role: HetznerProjectRole.Admin },
       ],
@@ -37,6 +44,7 @@ export default function AddProjectForm({
   });
 
   const { control } = form;
+  const provider = form.watch("provider");
   const {
     fields: userFields,
     append,
@@ -49,8 +57,17 @@ export default function AddProjectForm({
   async function onSubmit(values: AddProjectSchemaType) {
     try {
       const { error } = await createHetznerProject({
-        ...values,
-        apiTokens: getList<string>(values.apiTokens),
+        name: values.name,
+        provider: values.provider,
+        ...(values.provider === "lightsail"
+          ? {
+              region: values.region,
+              awsCredentials: {
+                accessKeyId: values.accessKeyId ?? "",
+                secretAccessKey: values.secretAccessKey ?? "",
+              },
+            }
+          : { apiTokens: getList<string>(values.apiTokens) }),
         hetznerProjectUsers:
           values.hetznerProjectUsers?.map((user) => ({
             userId: user.userId,
@@ -81,6 +98,18 @@ export default function AddProjectForm({
         className="flex flex-col gap-4"
       >
         <FormElement
+          name="provider"
+          label="Provider"
+          type="select"
+          options={PROJECT_PROVIDERS.map((value) => ({
+            label: PROVIDER_LABELS[value],
+            value,
+          }))}
+          rootClassName="max-w-full"
+          isRequired
+        />
+
+        <FormElement
           name="name"
           label="Project Name"
           placeholder="Enter project name"
@@ -88,49 +117,86 @@ export default function AddProjectForm({
           isRequired
         />
 
-        {/* API Tokens */}
-        <div className="flex flex-col gap-2">
-          <FormLabel className="text-sm">API Tokens</FormLabel>
-          {form.watch("apiTokens")?.map((_, index) => (
-            <div key={index} className="flex gap-2">
-              <div className="min-w-0 flex-1">
-                <FormElement
-                  name={`apiTokens.${index}`}
-                  className="w-full"
-                  placeholder="Enter API token"
-                  isRequired
-                />
+        {provider === "lightsail" ? (
+          <>
+            <FormElement
+              name="region"
+              label="Region"
+              placeholder="Select region"
+              type="select"
+              options={LIGHTSAIL_REGIONS.map((region) => ({
+                label: region.label,
+                value: region.id,
+              }))}
+              rootClassName="max-w-full"
+              isRequired
+            />
+            <FormElement
+              name="accessKeyId"
+              label="Access key ID"
+              placeholder="AKIA..."
+              autoComplete="off"
+              rootClassName="max-w-full"
+              isRequired
+            />
+            <FormElement
+              name="secretAccessKey"
+              label="Secret access key"
+              placeholder="Enter secret access key"
+              type="password"
+              autoComplete="off"
+              rootClassName="max-w-full"
+              isRequired
+            />
+            <p className="text-xs text-muted-foreground">
+              Use the access key of an IAM user that is limited to Lightsail.
+            </p>
+          </>
+        ) : (
+          /* API Tokens */
+          <div className="flex flex-col gap-2">
+            <FormLabel className="text-sm">API Tokens</FormLabel>
+            {form.watch("apiTokens")?.map((_, index) => (
+              <div key={index} className="flex gap-2">
+                <div className="min-w-0 flex-1">
+                  <FormElement
+                    name={`apiTokens.${index}`}
+                    className="w-full"
+                    placeholder="Enter API token"
+                    isRequired
+                  />
+                </div>
+                <IconButton
+                  label="Remove Token"
+                  delay={600}
+                  type="button"
+                  variant="destructive"
+                  size={"icon"}
+                  onClick={() => {
+                    const currentTokens = form.getValues("apiTokens");
+                    form.setValue(
+                      "apiTokens",
+                      currentTokens?.filter((_, i) => i !== index),
+                    );
+                  }}
+                >
+                  <IconTrash />
+                </IconButton>
               </div>
-              <IconButton
-                label="Remove Token"
-                delay={600}
-                type="button"
-                variant="destructive"
-                size={"icon"}
-                onClick={() => {
-                  const currentTokens = form.getValues("apiTokens");
-                  form.setValue(
-                    "apiTokens",
-                    currentTokens?.filter((_, i) => i !== index),
-                  );
-                }}
-              >
-                <IconTrash />
-              </IconButton>
-            </div>
-          ))}
-          <Button
-            type="button"
-            variant="outline"
-            onClick={() => {
-              const currentTokens = form.getValues("apiTokens") || [];
-              form.setValue("apiTokens", [...currentTokens, ""]);
-            }}
-          >
-            <IconPlus />
-            Add Token
-          </Button>
-        </div>
+            ))}
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => {
+                const currentTokens = form.getValues("apiTokens") || [];
+                form.setValue("apiTokens", [...currentTokens, ""]);
+              }}
+            >
+              <IconPlus />
+              Add Token
+            </Button>
+          </div>
+        )}
 
         {/* Users with roles */}
         <div className="flex flex-col gap-2">

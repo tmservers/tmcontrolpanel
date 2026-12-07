@@ -13,9 +13,14 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/hint";
+import {
+  isCloudProviderKind,
+  LIGHTSAIL_REGIONS,
+  PROVIDER_LABELS,
+} from "@/lib/cloud/types";
 import { getErrorMessage, getList, hasPermissionSync } from "@/lib/utils";
 import { routePermissions } from "@/routes";
-import type { HetznerProjectsWithUsers } from "@/services/database/hetzner-projects";
+import type { ClientProject } from "@/services/database/hetzner-projects";
 import { ServerError } from "@/types/responses";
 import { ColumnDef } from "@tanstack/react-table";
 import { MoreHorizontal } from "lucide-react";
@@ -26,7 +31,7 @@ import { toast } from "sonner";
 
 export const createColumns = (
   refetch: () => void,
-): ColumnDef<HetznerProjectsWithUsers>[] => [
+): ColumnDef<ClientProject>[] => [
   {
     accessorKey: "name",
     header: ({ column }) => (
@@ -34,9 +39,25 @@ export const createColumns = (
     ),
   },
   {
+    accessorKey: "provider",
+    header: ({ column }) => (
+      <DataTableColumnHeader column={column} title="Provider" />
+    ),
+    cell: ({ row }) => {
+      const { provider, region } = row.original;
+      const label = isCloudProviderKind(provider)
+        ? PROVIDER_LABELS[provider]
+        : provider;
+      const regionLabel =
+        LIGHTSAIL_REGIONS.find((r) => r.id === region)?.label ?? region;
+      return <span>{regionLabel ? `${label} (${regionLabel})` : label}</span>;
+    },
+  },
+  {
     accessorKey: "apiTokens",
     header: "API Tokens",
     cell: ({ row }) => {
+      if (row.original.provider === "lightsail") return <span>AWS key</span>;
       const tokens = getList(row.original.apiTokens);
       return <span>{tokens.length}</span>;
     },

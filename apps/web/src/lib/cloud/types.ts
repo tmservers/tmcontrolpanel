@@ -145,3 +145,34 @@ export const TRACKMANIA_PORTS: CloudPortRange[] = [
   { protocol: "tcp", from: 5000, to: 5009 },
   { protocol: "tcp", from: 3300, to: 3309 },
 ];
+
+// Providers a project can be created with today; "custom" (own VPS) follows later
+export const PROJECT_PROVIDERS = ["hetzner", "lightsail"] as const;
+export type ProjectProvider = (typeof PROJECT_PROVIDERS)[number];
+
+export const PROVIDER_LABELS: Record<CloudProviderKind, string> = {
+  hetzner: "Hetzner Cloud",
+  lightsail: "Amazon Lightsail",
+};
+
+// Lightsail regions a project can use; one project is bound to one region
+export const LIGHTSAIL_REGIONS = [
+  { id: "us-east-1", label: "US East (N. Virginia)" },
+  { id: "us-east-2", label: "US East (Ohio)" },
+  { id: "us-west-2", label: "US West (Oregon)" },
+  { id: "ca-central-1", label: "Canada (Central)" },
+  { id: "eu-west-1", label: "Europe (Ireland)" },
+  { id: "eu-west-2", label: "Europe (London)" },
+  { id: "eu-west-3", label: "Europe (Paris)" },
+  { id: "eu-central-1", label: "Europe (Frankfurt)" },
+  { id: "eu-north-1", label: "Europe (Stockholm)" },
+  { id: "ap-south-1", label: "Asia Pacific (Mumbai)" },
+  { id: "ap-northeast-1", label: "Asia Pacific (Tokyo)" },
+  { id: "ap-northeast-2", label: "Asia Pacific (Seoul)" },
+  { id: "ap-southeast-1", label: "Asia Pacific (Singapore)" },
+  { id: "ap-southeast-2", label: "Asia Pacific (Sydney)" },
+] as const;
+export const LIGHTSAIL_REGION_IDS = LIGHTSAIL_REGIONS.map((r) => r.id) as [
+  (typeof LIGHTSAIL_REGIONS)[number]["id"],
+  ...(typeof LIGHTSAIL_REGIONS)[number]["id"][],
+];

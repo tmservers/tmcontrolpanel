@@ -24,6 +24,13 @@ export const HETZNER_DIR_SHELL =
 
 export async function getApiToken(projectId: string): Promise<string> {
   const project = await getHetznerProject(projectId);
+  // Other providers store different credentials; never send them to Hetzner
+  if (project && project.provider !== "hetzner") {
+    throw new ServerError(
+      "This project does not use Hetzner Cloud; its servers are managed in a later update",
+      "CloudProviderMismatch",
+    );
+  }
   const apiTokens = getList<string>(project?.apiTokens);
 
   if (apiTokens.length === 0) {

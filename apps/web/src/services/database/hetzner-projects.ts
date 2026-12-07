@@ -1,6 +1,9 @@
 import { doServerActionWithAuth } from "@/lib/actions";
+import {
+  apiTokensForClient,
+  awsAccessKeyIdForClient,
+} from "@/lib/cloud/project-secrets";
 import { getClient } from "@/lib/dbclient";
-import { decryptHetznerToken } from "@/lib/hetzner";
 import { getList, hasPermissionSync } from "@/lib/utils";
 import { PaginationResponse, ServerResponse } from "@/types/responses";
 import { PaginationState } from "@tanstack/react-table";
@@ -45,11 +48,17 @@ export type HetznerProjectsWithUsers = Prisma.HetznerProjectsGetPayload<{
   include: typeof hetznerProjectUsersSchema;
 }>;
 
+// What the browser gets: Hetzner tokens for admins, never the AWS secret
+export type ClientProject = Omit<HetznerProjectsWithUsers, "apiTokens"> & {
+  apiTokens: string[];
+  awsAccessKeyId: string | null;
+};
+
 export async function getHetznerProjectsPaginated(
   pagination: PaginationState,
   sorting: { field: string; order: "asc" | "desc" },
   filter?: string,
-): Promise<ServerResponse<PaginationResponse<HetznerProjectsWithUsers>>> {
+): Promise<ServerResponse<PaginationResponse<ClientProject>>> {
   return doServerActionWithAuth(
     ["hetzner:view", "hetzner:create", "hetzner::moderator", "hetzner::admin"],
     async (session) => {
@@ -92,30 +101,26 @@ export async function getHetznerProjectsPaginated(
 
       return {
         totalCount,
-        data: projects.map((project) => ({
-          ...project,
-          apiTokens: hasPermissionSync(
+        data: projects.map((project) => {
+          const isAdmin = hasPermissionSync(
             session,
             ["hetzner:edit", "hetzner:id:admin"],
             project.id,
-          )
-            ? getList<string>(project.apiTokens).map((token) =>
-                // An unreadable token shows up empty, so it has to be entered again
-                tryDecrypt(token),
-              )
-            : Array.from({ length: getList(project.apiTokens).length }, () =>
-                crypto.randomUUID(),
-              ),
-        })),
+          );
+          return {
+            ...project,
+            // An unreadable Hetzner token shows up empty, so it has to be entered again
+            apiTokens: isAdmin
+              ? apiTokensForClient(project.provider, project.apiTokens)
+              : Array.from({ length: getList(project.apiTokens).length }, () =>
+                  crypto.randomUUID(),
+                ),
+            awsAccessKeyId: isAdmin
+              ? awsAccessKeyIdForClient(project.provider, project.apiTokens)
+              : null,
+          };
+        }),
       };
     },
   );
-}
-
-function tryDecrypt(token: string): string {
-  try {
-    return decryptHetznerToken(token);
-  } catch {
-    return "";
-  }
 }

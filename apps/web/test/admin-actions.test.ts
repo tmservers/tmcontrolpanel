@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   groups: { update: vi.fn() },
   groupServers: { findMany: vi.fn() },
   users: { findUnique: vi.fn(), update: vi.fn() },
-  hetznerProjects: { update: vi.fn() },
+  hetznerProjects: { update: vi.fn(), findUnique: vi.fn() },
   matches: { updateMany: vi.fn() },
   records: { updateMany: vi.fn() },
   auditLogs: { create: vi.fn() },
@@ -113,6 +113,10 @@ beforeEach(() => {
   mocks.servers.update.mockResolvedValue({ id: "s1" });
   mocks.groups.update.mockResolvedValue({ theme: null, groupServers: [] });
   mocks.hetznerProjects.update.mockResolvedValue({ apiTokens: [] });
+  mocks.hetznerProjects.findUnique.mockResolvedValue({
+    provider: "hetzner",
+    region: null,
+  });
 });
 
 describe("server actions", () => {

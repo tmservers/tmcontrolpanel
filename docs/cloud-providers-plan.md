@@ -1,6 +1,13 @@
 # Cloud provider layer and Amazon Lightsail
 
-Goal: provision and manage Trackmania machines on more than one cloud. Hetzner Cloud stays the default; Amazon Lightsail is the second provider. Branch: `feat/cloud-providers`.
+Goal: provision and manage Trackmania machines on more than one cloud. Hetzner Cloud stays the default; Amazon Lightsail is the second provider, and users can bring their own VPS. Branch: `feat/cloud-providers`.
+
+## Requirements
+
+- Hetzner Cloud keeps working as it does today.
+- Amazon Lightsail: create, manage and delete machines from the panel with the user's own AWS credentials.
+- **Own VPS:** users can deploy Trackmania servers to a machine they already have (any host, dedicated box or home server) by giving its address and SSH access. The panel installs and manages the stacks over SSH but never creates, powers off or deletes the machine itself.
+- All three share one provider layer, one project/membership model and the same provisioning scripts.
 
 ## Why Lightsail instead of EC2
 
@@ -41,6 +48,19 @@ Lightsail is the closest match to the Hetzner model: fixed monthly bundles with 
 - Power: start, stop, reboot. Hard reset maps to force stop + start.
 - Metrics: `GetInstanceMetricData` (CPU, network in/out), 5-minute periods.
 
+### Own VPS (`custom` provider)
+
+- A project with provider `custom` holds no cloud credentials; its machines are registered by hand: name, host (IP or DNS), SSH port, SSH user.
+- Access: the panel generates the key pair and shows the public key to add to `authorized_keys`. Optionally a one-time root password installs the key; the password is never stored. The SSH user must be root or have passwordless sudo.
+- Host key: the user may paste the expected fingerprint; otherwise trust on first use, like the cloud providers.
+- Preflight check over SSH before provisioning: x86_64, Ubuntu/Debian with apt, systemd, outbound internet, free ports (2350+, 5000+, 3300+), enough disk. Failures are shown per check.
+- Provisioning runs `server-init.sh.hbs` over SSH instead of user data, with `public_ip` set to the host's resolved address, and streams the output into the provisioning status.
+- Firewall is the user's job: the panel lists the ports to open, and if `ufw` is active it offers to add the rules.
+- Capabilities: no create, power on/off, metrics, networks or volumes. Reboot runs `reboot` over SSH; reset is unavailable to the watchdog (it falls back to restarting the stack).
+- Removing a machine unlinks it and optionally runs each stack's `down.sh`; it never wipes the host.
+- `CloudServers` gains `host`, `sshPort` and `sshUser` (nullable; filled for custom machines, optional elsewhere).
+- The interface grows a `provisioning: "user-data" | "ssh"` capability and `power`/`create` flags so the UI and watchdog adapt.
+
 ### Minimal IAM policy (Lightsail project)
 
 `lightsail:CreateInstances`, `DeleteInstance`, `GetInstance`, `GetInstances`, `StartInstance`, `StopInstance`, `RebootInstance`, `GetBundles`, `GetBlueprints`, `GetRegions`, `ImportKeyPair`, `DeleteKeyPair`, `AllocateStaticIp`, `AttachStaticIp`, `ReleaseStaticIp`, `GetStaticIp`, `PutInstancePublicPorts`, `TagResource`, `UntagResource`, `GetInstanceMetricData`.
@@ -51,12 +71,14 @@ Lightsail is the closest match to the Hetzner model: fixed monthly bundles with 
 2. **Projects:** provider choice and Lightsail credentials/region in the add/edit project forms; validate credentials on save.
 3. **Servers through the layer:** project page server list, details, power actions, metrics and provisioning status read through `CloudProvider`; Hetzner-only tabs (networks, volumes) hidden by capability.
 4. **Provisioning:** simple setup and quick setup create machines through the layer; add/delete Trackmania stacks via `CloudServers`. Advanced setup (networks, separate database) stays Hetzner-only.
-5. **Watchdog and dashboard:** recovery through the layer, dashboard lists all providers.
-6. **Hetzner migration:** copy `HetznerServers` into `CloudServers`, switch Hetzner callers, then drop the old table and columns. Optionally rename the project model.
-7. **Docs:** README/user docs for Lightsail setup, the IAM policy and cost notes (transfer allowance, static IP).
+5. **Own VPS:** `custom` provider, manual machine registration, preflight check, SSH provisioning, unlink.
+6. **Watchdog and dashboard:** recovery through the layer, dashboard lists all providers.
+7. **Hetzner migration:** copy `HetznerServers` into `CloudServers`, switch Hetzner callers, then drop the old table and columns. Optionally rename the project model.
+8. **Docs:** README/user docs for Lightsail setup, the IAM policy, cost notes (transfer allowance, static IP) and own-VPS requirements.
 
 ## Risks and open points
 
 - Bandwidth: Lightsail bundles include a transfer allowance, overage costs about $0.09/GB. Per-player Trackmania bandwidth is not published; measure on an existing server.
 - `@aws-sdk/client-lightsail` under Bun is not officially documented; verify the client works in the panel runtime.
+- Own VPS: hosts vary widely (other OSes, existing Docker installs, port clashes); the preflight check must catch these before anything is installed.
 - Creating a Lightsail machine is asynchronous; the static IP is attached once the instance exists, and provisioning status polls the instance state.

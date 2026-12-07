@@ -1,5 +1,6 @@
 import { chatConfigSchema } from "@tmcontrolpanel/shared";
 import { z } from "zod";
+import { LIGHTSAIL_REGION_IDS, PROJECT_PROVIDERS } from "./cloud/types";
 
 // Server-side schemas for the admin Server Actions. TypeScript types don't exist at runtime, so
 // every action parses its input here and builds its Prisma data from the parsed fields only.
@@ -111,16 +112,62 @@ const projectUser = z
   .object({ userId: id, role: z.enum(["Admin", "Moderator"]) })
   .strict();
 
-export const createProjectInput = z
+// Long-term IAM user keys only; temporary (ASIA) keys need a session token and expire
+export const awsCredentialsInput = z
   .object({
-    name,
-    apiTokens: z.array(z.string().trim().min(1).max(500)).max(50).optional(),
-    hetznerProjectUsers: z.array(projectUser).max(500).optional(),
+    accessKeyId: z
+      .string()
+      .trim()
+      .regex(/^AKIA[A-Z0-9]{16}$/, "Must be an IAM access key ID (AKIA...)"),
+    secretAccessKey: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z0-9/+=]{40}$/, "Must be a 40-character secret key"),
   })
   .strict();
 
-export const updateProjectInput = createProjectInput
-  .extend({ name: name.optional() })
+const projectFields = {
+  name,
+  apiTokens: z.array(z.string().trim().min(1).max(500)).max(50).optional(),
+  awsCredentials: awsCredentialsInput.optional(),
+  hetznerProjectUsers: z.array(projectUser).max(500).optional(),
+};
+
+export const createProjectInput = z
+  .object({
+    ...projectFields,
+    provider: z.enum(PROJECT_PROVIDERS).default("hetzner"),
+    region: z.enum(LIGHTSAIL_REGION_IDS).optional(),
+  })
+  .strict()
+  .superRefine((input, ctx) => {
+    if (input.provider === "lightsail") {
+      if (!input.region)
+        ctx.addIssue({ code: "custom", path: ["region"], message: "Required" });
+      if (!input.awsCredentials)
+        ctx.addIssue({
+          code: "custom",
+          path: ["awsCredentials"],
+          message: "Required",
+        });
+      if (input.apiTokens?.length)
+        ctx.addIssue({
+          code: "custom",
+          path: ["apiTokens"],
+          message: "Lightsail projects use AWS credentials",
+        });
+    } else if (input.region || input.awsCredentials) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["provider"],
+        message: "Region and AWS credentials are for Lightsail projects",
+      });
+    }
+  });
+
+// Provider and region are fixed once machines may exist in them
+export const updateProjectInput = z
+  .object({ ...projectFields, name: name.optional() })
   .strict();
 
 // Parses an action's input; a bad request becomes a ValidationError for the caller

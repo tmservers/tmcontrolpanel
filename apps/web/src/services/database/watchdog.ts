@@ -71,7 +71,8 @@ export async function getServerWatchdog(
           select: watchdogSelect,
         }),
         db.hetznerProjects.findMany({
-          where: { deletedAt: null },
+          // Recovery only drives Hetzner machines until the watchdog uses the provider layer
+          where: { deletedAt: null, provider: "hetzner" },
           select: { id: true, name: true },
           orderBy: [{ name: "asc" }, { id: "asc" }],
         }),

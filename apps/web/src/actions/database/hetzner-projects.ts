@@ -7,33 +7,49 @@ import {
   parseInput,
   updateProjectInput,
 } from "@/lib/admin-inputs";
-import { decryptHetznerToken, encryptHetznerToken } from "@/lib/hetzner";
-import { getList } from "@/lib/utils";
+import type { LightsailCredentials } from "@/lib/cloud/lightsail";
 import {
-  EditHetznerProjects,
+  apiTokensForClient,
+  awsAccessKeyIdForClient,
+  encryptLightsailCredentials,
+  verifyLightsailCredentials,
+} from "@/lib/cloud/project-secrets";
+import type { ProjectProvider } from "@/lib/cloud/types";
+import { getClient } from "@/lib/dbclient";
+import { encryptHetznerToken } from "@/lib/hetzner";
+import {
+  type ClientProject,
   HetznerProjectsWithUsers,
   hetznerProjectUsersSchema,
 } from "@/services/database/hetzner-projects";
-import { ServerResponse } from "@/types/responses";
+import type { ServerResponse } from "@/types/responses";
+import { ServerError } from "@/types/responses";
 import { withAudit } from "./server-only/audit-logs";
 
 export async function createHetznerProject(
-  // Provider and region default to Hetzner until the form offers a choice
-  hetznerProject: Omit<
-    EditHetznerProjects,
-    "id" | "createdAt" | "updatedAt" | "deletedAt" | "provider" | "region"
-  >,
-): Promise<ServerResponse<HetznerProjectsWithUsers>> {
+  hetznerProject: ProjectInput & {
+    provider?: ProjectProvider;
+    region?: string;
+  },
+): Promise<ServerResponse<ClientProject>> {
   return doServerActionWithAuth(["hetzner:create"], async (session) => {
     const input = parseInput(createProjectInput, hetznerProject);
+    if (input.provider === "lightsail") {
+      await verifyLightsailCredentials(input.awsCredentials!, input.region!);
+    }
     const newProject = await withAudit(
       (tx) =>
         tx.hetznerProjects.create({
           data: {
             name: input.name,
-            apiTokens: (input.apiTokens ?? []).map((token) =>
-              encryptHetznerToken(token),
-            ),
+            provider: input.provider,
+            region: input.region ?? null,
+            apiTokens:
+              input.provider === "lightsail"
+                ? [encryptLightsailCredentials(input.awsCredentials!)]
+                : (input.apiTokens ?? []).map((token) =>
+                    encryptHetznerToken(token),
+                  ),
             hetznerProjectUsers: {
               create: (input.hetznerProjectUsers ?? []).map((hpu) => ({
                 role: hpu.role,
@@ -51,26 +67,33 @@ export async function createHetznerProject(
       ],
     );
 
-    return {
-      ...newProject,
-      apiTokens: getList<string>(newProject.apiTokens).map((token) =>
-        decryptHetznerToken(token),
-      ),
-    };
+    return toClientProject(newProject);
   });
 }
 
 export async function updateHetznerProject(
   hetznerProjectId: string,
-  hetznerProject: Partial<
-    Omit<EditHetznerProjects, "id" | "createdAt" | "updatedAt" | "deletedAt">
-  >,
-): Promise<ServerResponse<HetznerProjectsWithUsers>> {
+  hetznerProject: Partial<ProjectInput>,
+): Promise<ServerResponse<ClientProject>> {
   assertResourceId(hetznerProjectId);
   return doServerActionWithAuth(
     ["hetzner:edit", `hetzner:${hetznerProjectId}:admin`],
     async (session) => {
       const input = parseInput(updateProjectInput, hetznerProject);
+      const existing = await getClient().hetznerProjects.findUnique({
+        where: { id: hetznerProjectId, deletedAt: null },
+        select: { provider: true, region: true },
+      });
+      if (!existing) {
+        throw new ServerError("Project not found", "CloudProjectNotFound");
+      }
+      const tokens = updatedTokens(existing.provider, input);
+      if (input.awsCredentials) {
+        await verifyLightsailCredentials(
+          input.awsCredentials,
+          existing.region ?? "",
+        );
+      }
 
       const updatedHetznerProject = await withAudit(
         (tx) =>
@@ -81,12 +104,8 @@ export async function updateHetznerProject(
             },
             data: {
               name: input.name,
-              // Tokens and members are only replaced when the caller sends them
-              ...(input.apiTokens && {
-                apiTokens: input.apiTokens.map((token) =>
-                  encryptHetznerToken(token),
-                ),
-              }),
+              // Credentials and members are only replaced when the caller sends them
+              ...(tokens && { apiTokens: tokens }),
               ...(input.hetznerProjectUsers && {
                 hetznerProjectUsers: {
                   deleteMany: {},
@@ -107,12 +126,7 @@ export async function updateHetznerProject(
         ],
       );
 
-      return {
-        ...updatedHetznerProject,
-        apiTokens: getList<string>(updatedHetznerProject.apiTokens).map(
-          (token) => decryptHetznerToken(token),
-        ),
-      };
+      return toClientProject(updatedHetznerProject);
     },
   );
 }
@@ -138,16 +152,67 @@ export async function deleteHetznerProject(
   );
 }
 
-// API tokens never go into the audit log
+type ProjectInput = {
+  name: string;
+  apiTokens?: string[];
+  awsCredentials?: LightsailCredentials;
+  hetznerProjectUsers?: { userId: string; role: string }[];
+};
+
+function toClientProject(project: HetznerProjectsWithUsers): ClientProject {
+  return {
+    ...project,
+    apiTokens: apiTokensForClient(project.provider, project.apiTokens),
+    awsAccessKeyId: awsAccessKeyIdForClient(
+      project.provider,
+      project.apiTokens,
+    ),
+  };
+}
+
+// Encrypted credentials to store, or undefined to keep the current ones
+function updatedTokens(
+  provider: string,
+  input: { apiTokens?: string[]; awsCredentials?: LightsailCredentials },
+): string[] | undefined {
+  if (provider === "lightsail") {
+    if (input.apiTokens) {
+      throw new ServerError(
+        "Lightsail projects use AWS credentials",
+        "CloudCredentialsInvalid",
+      );
+    }
+    return input.awsCredentials
+      ? [encryptLightsailCredentials(input.awsCredentials)]
+      : undefined;
+  }
+  if (input.awsCredentials) {
+    throw new ServerError(
+      "AWS credentials are for Lightsail projects",
+      "CloudCredentialsInvalid",
+    );
+  }
+  return input.apiTokens?.map((token) => encryptHetznerToken(token));
+}
+
+// Credentials never go into the audit log
 function auditDetails(input: {
   name?: string;
+  provider?: string;
+  region?: string;
   apiTokens?: string[];
+  awsCredentials?: LightsailCredentials;
   hetznerProjectUsers?: { userId: string; role: string }[];
 }) {
   return {
     name: input.name,
+    provider: input.provider,
+    region: input.region,
     apiTokens: input.apiTokens
       ? `${input.apiTokens.length} token(s)`
+      : undefined,
+    awsCredentials: input.awsCredentials
+      ? `access key ${input.awsCredentials.accessKeyId}`
       : undefined,
     hetznerProjectUsers: input.hetznerProjectUsers,
   };

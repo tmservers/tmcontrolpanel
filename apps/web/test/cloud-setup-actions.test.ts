@@ -1,0 +1,278 @@
+import type { CloudServerSetupSchemaType } from "@/forms/admin/cloud/setup-steps/cloud/cloud-server-setup-schema";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const m = vi.hoisted(() => ({
+  session: { user: { id: "admin" } },
+  provider: {} as Record<string, unknown> & { kind: string },
+  machines: {
+    getProvisioningProvider: vi.fn(),
+    getCloudMachine: vi.fn(),
+    connectToCloudMachine: vi.fn(),
+    encryptPrivateKey: vi.fn(),
+  },
+  db: {
+    create: vi.fn(),
+    update: vi.fn(),
+    findUnique: vi.fn(),
+    deleteMany: vi.fn(),
+  },
+  audit: vi.fn(),
+  authorize: vi.fn(),
+  savePanel: vi.fn(),
+  ssh: vi.fn(),
+  keys: vi.fn(),
+  dediTemplate: vi.fn(),
+  tmServerTemplate: vi.fn(),
+}));
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/actions", () => ({
+  doServerActionWithAuth: async (
+    _r: string[],
+    cb: (s: typeof m.session) => Promise<unknown>,
+  ) => {
+    try {
+      return { data: await cb(m.session) };
+    } catch (e) {
+      return { error: (e as Error).message, code: (e as Error).name };
+    }
+  },
+}));
+vi.mock("@/lib/dbclient", () => ({
+  getClient: () => ({ cloudServers: m.db }),
+}));
+vi.mock("@/actions/cloud/server-only/machines", () => m.machines);
+vi.mock("@/actions/cloud/server-only/panel-target", () => ({
+  authorizePanelTarget: m.authorize,
+  savePanelServer: m.savePanel,
+}));
+vi.mock("@/actions/database/server-only/audit-logs", () => ({
+  logAudit: m.audit,
+}));
+vi.mock("@/lib/ssh", () => ({
+  executeSSHScript: m.ssh,
+  generateSSHKeyPair: m.keys,
+}));
+vi.mock("@/lib/server-credentials", () => ({
+  requireServerCredentialsKey: vi.fn(),
+}));
+vi.mock("@/lib/provisioning-templates", () => ({
+  dediTemplate: m.dediTemplate,
+  tmServerTemplate: m.tmServerTemplate,
+}));
+
+import {
+  addCloudStack,
+  cloudStackAction,
+  createCloudServerSetup,
+  deleteCloudStack,
+} from "@/actions/cloud/setup";
+import { TRACKMANIA_PORTS } from "@/lib/cloud/types";
+
+const createInput = {
+  name: "valid-name",
+  serverType: "small",
+  location: "fsn1",
+  dediLogin: "player",
+  dediPassword: "secret-pass",
+  createServer: false,
+  updateServer: false,
+  groupId: "",
+  serverId: "",
+} satisfies CloudServerSetupSchemaType;
+const stackInput = {
+  dediLogin: "player",
+  dediPassword: "pass",
+  createServer: false,
+  groupId: "",
+  updateServer: false,
+  serverId: "",
+} as never;
+
+function setMachine(tags: Record<string, string>) {
+  m.machines.getCloudMachine.mockResolvedValue({
+    id: "machine-id",
+    name: "machine",
+    ipv4: "1.2.3.4",
+    tags,
+  });
+}
+function tags(...numbers: number[]) {
+  return Object.fromEntries(numbers.map((n) => [`${n}.version`, "1"]));
+}
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  m.provider = {
+    kind: "lightsail",
+    createServer: vi.fn().mockResolvedValue({
+      server: { id: "machine-id", name: "machine", ipv4: "1.2.3.4" },
+      keyPairName: "key-pair",
+      staticIpName: "static-ip",
+    }),
+    deleteServer: vi.fn().mockResolvedValue(undefined),
+    setTags: vi.fn(),
+  };
+  m.machines.getProvisioningProvider.mockResolvedValue(m.provider);
+  m.machines.getCloudMachine.mockImplementation(async () => ({
+    id: "machine-id",
+    name: "machine",
+    tags: tags(0),
+    ipv4: "1.2.3.4",
+  }));
+  m.machines.connectToCloudMachine.mockResolvedValue({ end: vi.fn() });
+  m.machines.encryptPrivateKey.mockReturnValue("encrypted-private-key");
+  m.db.create.mockResolvedValue({ id: "row-1" });
+  m.db.update.mockResolvedValue({});
+  m.db.findUnique.mockResolvedValue(null);
+  m.db.deleteMany.mockResolvedValue({ count: 1 });
+  m.audit.mockResolvedValue(undefined);
+  m.authorize.mockResolvedValue(undefined);
+  m.savePanel.mockResolvedValue({});
+  m.ssh.mockResolvedValue({ stdout: "", stderr: "" });
+  m.keys.mockReturnValue({
+    publicKey: "public-key",
+    privateKey: "private-key",
+  });
+  m.dediTemplate.mockImplementation((input: Record<string, unknown>) =>
+    JSON.stringify(input),
+  );
+  m.tmServerTemplate.mockReturnValue("install-stack");
+});
+
+describe("cloud server provisioning actions", () => {
+  it("creates a server with stack tags and ports, interpolates public IP, persists credentials, and redacts audit data", async () => {
+    await createCloudServerSetup("project1", createInput);
+    const request = (m.provider.createServer as ReturnType<typeof vi.fn>).mock
+      .calls[0][0];
+    expect(request.ports).toEqual(TRACKMANIA_PORTS);
+    expect(request.tags).toMatchObject({ type: "dedi", "0.version": "1" });
+    expect(request.userData("5.6.7.8")).toContain('"public_ip":"5.6.7.8"');
+    // The key is stored under the requested name before the machine exists
+    expect(m.db.create).toHaveBeenCalledWith({
+      data: expect.objectContaining({
+        provider: "lightsail",
+        externalId: "valid-name",
+        privateKey: "encrypted-private-key",
+      }),
+    });
+    expect(m.db.create.mock.invocationCallOrder[0]).toBeLessThan(
+      (m.provider.createServer as ReturnType<typeof vi.fn>).mock
+        .invocationCallOrder[0],
+    );
+    expect(m.db.update).toHaveBeenCalledWith({
+      where: { id: "row-1" },
+      data: {
+        externalId: "machine-id",
+        keyPairName: "key-pair",
+        staticIpName: "static-ip",
+      },
+    });
+    expect(JSON.stringify(m.audit.mock.calls)).not.toContain("secret-pass");
+    expect(JSON.stringify(m.audit.mock.calls)).toContain("*****");
+  });
+
+  it("rejects a name already used in the project before creating anything", async () => {
+    m.db.findUnique.mockResolvedValueOnce({ id: "old" });
+    const result = await createCloudServerSetup("project1", createInput);
+    expect(result.error).toMatch("already exists");
+    expect(m.db.create).not.toHaveBeenCalled();
+    expect(m.provider.createServer).not.toHaveBeenCalled();
+  });
+
+  it("removes the stored key when the provider fails to create the machine", async () => {
+    (m.provider.createServer as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+      new Error("quota"),
+    );
+    const result = await createCloudServerSetup("project1", createInput);
+    expect(result.error).toMatch("quota");
+    expect(m.db.deleteMany).toHaveBeenCalledWith({ where: { id: "row-1" } });
+  });
+
+  it("cleans up provider resources if persistence fails", async () => {
+    m.db.update.mockRejectedValueOnce(new Error("db failed"));
+    const result = await createCloudServerSetup("project1", createInput);
+    expect(result.error).toMatch("db failed");
+    expect(m.provider.deleteServer).toHaveBeenCalledWith("machine-id", {
+      keyPairName: "key-pair",
+      staticIpName: "static-ip",
+    });
+    expect(m.db.deleteMany).toHaveBeenCalledWith({ where: { id: "row-1" } });
+  });
+
+  it("rejects invalid names before calling the provider", async () => {
+    const result = await createCloudServerSetup("project1", {
+      ...createInput,
+      name: "Uppercase",
+    });
+    expect(result.error).toBeTruthy();
+    expect(m.provider.createServer).not.toHaveBeenCalled();
+  });
+});
+
+describe("cloud stack actions", () => {
+  it("adds the next stack and updates tags", async () => {
+    setMachine(tags(0, 1));
+    const result = await addCloudStack("project1", "machine-id", stackInput);
+    expect(result.data).toMatchObject({ serverNumber: 2, name: "machine 3" });
+    expect(m.ssh).toHaveBeenCalledOnce();
+    expect(m.provider.setTags).toHaveBeenCalledWith(
+      "machine-id",
+      expect.objectContaining({
+        "0.version": "1",
+        "1.version": "1",
+        "2.version": "1",
+      }),
+    );
+  });
+
+  it("rejects stack numbers over nine without SSH", async () => {
+    setMachine(tags(0, 1, 2, 3, 4, 5, 6, 7, 8, 9));
+    expect(
+      (await addCloudStack("project1", "machine-id", stackInput)).error,
+    ).toMatch(/at most/);
+    expect(m.ssh).not.toHaveBeenCalled();
+  });
+
+  it("rejects Lightsail tag overflow without SSH", async () => {
+    setMachine(
+      Object.fromEntries(
+        Array.from({ length: 46 }, (_, i) => [`other${i}`, "x"]),
+      ),
+    );
+    expect(
+      (await addCloudStack("project1", "machine-id", stackInput)).error,
+    ).toMatch(/tag limit/);
+    expect(m.ssh).not.toHaveBeenCalled();
+  });
+
+  it("rejects unknown stacks without SSH and deletes a known stack's containers and tags", async () => {
+    setMachine(tags(0));
+    expect((await deleteCloudStack("project1", "machine-id", 1)).error).toMatch(
+      /not found/,
+    );
+    expect(m.ssh).not.toHaveBeenCalled();
+    await deleteCloudStack("project1", "machine-id", 0);
+    expect(m.ssh.mock.calls[0][1]).toContain("docker compose -p stack-0");
+    expect(m.ssh.mock.calls[0][1]).toContain("down -v");
+    expect(m.provider.setTags).toHaveBeenCalledWith("machine-id", {});
+  });
+
+  it("dispatches restart and stop scripts, rejecting invalid actions and stack numbers", async () => {
+    setMachine(tags(0, 1));
+    await cloudStackAction("project1", "machine-id", 1, "restart");
+    expect(m.ssh.mock.calls.at(-1)?.[1]).toMatch(/stack-1\/restart\.sh$/);
+    await cloudStackAction("project1", "machine-id", 1, "stop");
+    expect(m.ssh.mock.calls.at(-1)?.[1]).toMatch(/stack-1\/down\.sh$/);
+    expect(
+      (await cloudStackAction("project1", "machine-id", 1, "bad" as never))
+        .error,
+    ).toBeTruthy();
+    expect(
+      (await cloudStackAction("project1", "machine-id", -1, "restart")).error,
+    ).toBeTruthy();
+    expect(
+      (await cloudStackAction("project1", "machine-id", 1.5, "restart")).error,
+    ).toBeTruthy();
+  });
+});

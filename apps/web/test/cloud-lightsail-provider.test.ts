@@ -207,6 +207,28 @@ describe("Lightsail cloud provider", () => {
     expect(mocks.warn).toHaveBeenCalledTimes(2);
   });
 
+  it("tears down the instance when setup fails after it exists", async () => {
+    const failure = new Error("attach failed");
+    const { client, calls } = makeClient((name) => {
+      if (name === "GetStaticIpCommand")
+        return { staticIp: { ipAddress: "203.0.113.8" } };
+      if (name === "GetInstanceCommand")
+        return { instance: instance("running") };
+      if (name === "AttachStaticIpCommand") throw failure;
+      return {};
+    });
+    await expect(
+      createLightsailProvider(credentials, region, client).createServer(
+        createInput,
+      ),
+    ).rejects.toBe(failure);
+    expect(calls.map((call) => call.name).slice(-3)).toEqual([
+      "DeleteInstanceCommand",
+      "ReleaseStaticIpCommand",
+      "DeleteKeyPairCommand",
+    ]);
+  });
+
   it("returns null for missing servers and propagates other get errors", async () => {
     const missing = Object.assign(new Error("missing"), {
       name: "NotFoundException",
@@ -331,7 +353,7 @@ describe("Lightsail cloud provider", () => {
   });
 
   it("uses average CPU and summed network metrics sorted by timestamp", async () => {
-    const { client, calls } = makeClient((name, input) =>
+    const { client, calls } = makeClient((name) =>
       name === "GetInstanceMetricDataCommand"
         ? {
             metricData: [

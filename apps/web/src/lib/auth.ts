@@ -222,6 +222,7 @@ export const authOptions: NextAuthOptions = {
       token.projects = dbUser.cloudProjectUsers.map((p) => ({
         id: p.project.id,
         name: p.project.name,
+        provider: p.project.provider,
         role: p.role,
       }));
       token.servers = dbUser.userServers.map((s) => ({

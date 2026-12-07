@@ -36,9 +36,13 @@ function ConnectStepInner({
   ) => void;
 }) {
   const { data: session } = useSession();
+  // Quick setup provisions Hetzner machines only; other providers use their project page
   const projects =
-    session?.user.projects.filter((p) => p.role === CloudProjectRole.Admin) ??
-    [];
+    session?.user.projects.filter(
+      (p) =>
+        p.role === CloudProjectRole.Admin &&
+        (p.provider ?? "hetzner") === "hetzner",
+    ) ?? [];
   const canCreate = hasPermissionSync(
     session,
     routePermissions.admin.cloud.create,

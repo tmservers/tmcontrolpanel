@@ -25,11 +25,27 @@ export function hostKeyFingerprint(key: Buffer): string {
   return `SHA256:${createHash("sha256").update(key).digest("base64").replace(/=+$/, "")}`;
 }
 
-// The host key a provisioned server must present. Hetzner doesn't publish host keys, so the
+// The host key a provisioned server must present. Providers don't publish host keys, so the
 // first connection pins it (trust on first use) and every later one must match.
-export interface HostKeyPin {
-  hetznerId: number;
-  hostKeyFingerprint: string | null;
+// Hetzner machines pin on hetzner_servers, every other provider on cloud_servers.
+export type HostKeyPin = { hostKeyFingerprint: string | null } & (
+  | { hetznerId: number }
+  | { cloudServerId: string }
+);
+
+async function savePin(pin: HostKeyPin, fingerprint: string): Promise<void> {
+  const db = getClient();
+  if ("cloudServerId" in pin) {
+    await db.cloudServers.updateMany({
+      where: { id: pin.cloudServerId, hostKeyFingerprint: null },
+      data: { hostKeyFingerprint: fingerprint },
+    });
+  } else {
+    await db.hetznerServers.updateMany({
+      where: { hetznerId: pin.hetznerId, hostKeyFingerprint: null },
+      data: { hostKeyFingerprint: fingerprint },
+    });
+  }
 }
 
 export function connectToSSHServer(
@@ -69,10 +85,7 @@ export function connectToSSHServer(
       });
   }).then(async (conn) => {
     if (!pin.hostKeyFingerprint && presented) {
-      await getClient().hetznerServers.updateMany({
-        where: { hetznerId: pin.hetznerId, hostKeyFingerprint: null },
-        data: { hostKeyFingerprint: presented },
-      });
+      await savePin(pin, presented);
     }
     return conn;
   });

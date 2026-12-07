@@ -1,15 +1,27 @@
 "use client";
 
+import Modal from "@/components/modals/modal";
 import { PageHeader } from "@/components/shell/page-header";
+import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCloudProject } from "@/hooks/use-cloud-queries";
 import { LIGHTSAIL_REGIONS, PROVIDER_LABELS } from "@/lib/cloud/types";
-import { getErrorMessage } from "@/lib/utils";
+import { getErrorMessage, hasPermissionSync } from "@/lib/utils";
+import { routePermissions } from "@/routes";
+import { IconPlus } from "@tabler/icons-react";
+import { useSession } from "next-auth/react";
 import CloudPricing from "./cloud-pricing";
 import CloudServers from "./cloud-servers";
+import CreateCloudServerModal from "./create-cloud-server";
 
 export default function CloudProjectView({ projectId }: { projectId: string }) {
   const { data: project, error } = useCloudProject(projectId);
+  const { data: session } = useSession();
+  const canCreate = hasPermissionSync(
+    session,
+    routePermissions.admin.cloud.servers.create,
+    projectId,
+  );
 
   const region = project?.region;
   const regionLabel = LIGHTSAIL_REGIONS.find((r) => r.id === region)?.label;
@@ -26,6 +38,17 @@ export default function CloudProjectView({ projectId }: { projectId: string }) {
           ]
             .filter(Boolean)
             .join(" · ")
+        }
+        actions={
+          canCreate && (
+            <Modal closeOnBackdropClick={false}>
+              <CreateCloudServerModal data={{ projectId }} />
+              <Button>
+                <IconPlus />
+                Create server
+              </Button>
+            </Modal>
+          )
         }
       />
       {error && (

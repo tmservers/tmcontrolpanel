@@ -264,25 +264,38 @@ export function createLightsailProvider(
         throw error;
       }
 
-      // The instance exists from here on; a failure below leaves it for the user to delete
-      await waitUntilCreated(input.name);
-      await client.send(
-        new AttachStaticIpCommand({ staticIpName, instanceName: input.name }),
-      );
-      await client.send(
-        new PutInstancePublicPortsCommand({
-          instanceName: input.name,
-          portInfos: input.ports.map((port) => ({
-            protocol: port.protocol,
-            fromPort: port.from,
-            toPort: port.to,
-          })),
-        }),
-      );
-
-      const instance = await getInstance(input.name);
-      if (!instance) {
-        throw new Error(`Lightsail instance ${input.name} disappeared`);
+      // The instance exists from here on; a half-set-up machine is torn down rather than left billing
+      let instance: Instance | null = null;
+      try {
+        await waitUntilCreated(input.name);
+        await client.send(
+          new AttachStaticIpCommand({ staticIpName, instanceName: input.name }),
+        );
+        await client.send(
+          new PutInstancePublicPortsCommand({
+            instanceName: input.name,
+            portInfos: input.ports.map((port) => ({
+              protocol: port.protocol,
+              fromPort: port.from,
+              toPort: port.to,
+            })),
+          }),
+        );
+        instance = await getInstance(input.name);
+        if (!instance) {
+          throw new Error(`Lightsail instance ${input.name} disappeared`);
+        }
+      } catch (error) {
+        await bestEffort("deleteInstance", () =>
+          client.send(new DeleteInstanceCommand({ instanceName: input.name })),
+        );
+        await bestEffort("releaseStaticIp", () =>
+          client.send(new ReleaseStaticIpCommand({ staticIpName })),
+        );
+        await bestEffort("deleteKeyPair", () =>
+          client.send(new DeleteKeyPairCommand({ keyPairName })),
+        );
+        throw error;
       }
       return {
         server: {

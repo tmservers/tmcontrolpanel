@@ -14,20 +14,19 @@ import { getClient } from "@/lib/dbclient";
 import { publishServerEvent } from "@/lib/gbx-service";
 import { assertProvisioningChoices } from "@/lib/handlebars";
 import { controllerForProvisioning } from "@/lib/hetzner-controller";
+import { dediTemplate, tmServerTemplate } from "@/lib/provisioning-templates";
 import {
   getKeyHetznerRecentlyCreatedServers,
   getRedisClient,
 } from "@/lib/redis";
 import { connectToSSHServer, executeSSHScript } from "@/lib/ssh";
-import {
-  generateRandomString,
-  getErrorMessage,
-  hasPermissionSync,
-  sleep,
-} from "@/lib/utils";
+import { generateRandomString, getErrorMessage, sleep } from "@/lib/utils";
 import { HetznerServer, HetznerServerCache } from "@/types/api/hetzner/servers";
 import { ServerError, ServerResponse } from "@/types/responses";
-import { Session } from "next-auth";
+import {
+  addPanelServerToGroup,
+  authorizePanelTarget,
+} from "../cloud/server-only/panel-target";
 import { logAudit } from "../database/server-only/audit-logs";
 import {
   createDBHetznerServer,
@@ -37,8 +36,6 @@ import { createHetznerNetwork } from "./networks";
 import {
   attachHetznerServerToNetwork,
   createHetznerDatabase,
-  dediTemplate,
-  tmServerTemplate,
   updateHetznerServer,
 } from "./servers";
 import {
@@ -1099,92 +1096,4 @@ export async function deleteTrackmaniaServer(
       la(undefined, result.stdout);
     },
   );
-}
-
-// Files a new panel server under the chosen group; quick setup (newGroup) falls back
-// to a fresh group named after the server so it always shows in the sidebar
-async function addPanelServerToGroup(
-  session: Session,
-  server: { id: string; name: string },
-  target: { groupId?: string; newGroup?: boolean },
-) {
-  const db = getClient();
-
-  if (target.groupId) {
-    await db.groups.update({
-      where: { id: target.groupId },
-      data: { groupServers: { create: [{ serverId: server.id }] } },
-    });
-    return;
-  }
-
-  if (target.newGroup !== true) return;
-
-  const group = await db.groups.create({
-    data: {
-      name: server.name,
-      description: "",
-      groupServers: { create: [{ serverId: server.id }] },
-      groupMembers: { create: [{ userId: session.user.id, role: "Admin" }] },
-    },
-  });
-  await logAudit(session.user.id, group.id, "group.create", {
-    name: group.name,
-    groupServers: [server.id],
-    source: "hetzner.quickSetup",
-  });
-}
-
-// Checked before any paid cloud call: provisioning may only touch panel servers and groups
-// the caller already administers
-async function authorizePanelTarget(
-  session: Session,
-  target: {
-    createServer?: boolean;
-    updateServer?: boolean;
-    serverId?: string;
-    groupId?: string;
-  },
-) {
-  const db = getClient();
-
-  if (target.createServer && target.groupId) {
-    const group = await db.groups.findFirst({
-      where: { id: target.groupId, deletedAt: null },
-      select: { id: true },
-    });
-    if (
-      !group ||
-      !hasPermissionSync(
-        session,
-        ["groups:edit", "groups:id:admin"],
-        target.groupId,
-      )
-    ) {
-      throw new ServerError(
-        "You can only add servers to groups you administer",
-        "Unauthorized",
-      );
-    }
-  }
-
-  if (!target.createServer && target.updateServer && target.serverId) {
-    const server = await db.servers.findFirst({
-      where: { id: target.serverId, deletedAt: null },
-      select: { id: true },
-    });
-    if (
-      !server ||
-      !hasPermissionSync(
-        session,
-        ["servers:edit", "servers:id:admin"],
-        target.serverId,
-      )
-    ) {
-      throw new ServerError(
-        "You can only update servers you administer",
-        "Unauthorized",
-      );
-    }
-  }
 }

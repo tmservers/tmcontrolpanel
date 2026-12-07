@@ -22,6 +22,8 @@ export interface UserProject {
   id: string;
   name: string;
   role: CloudProjectRole;
+  // Missing on sessions issued before providers existed; treat as Hetzner
+  provider?: string;
 }
 
 export interface UserServer {

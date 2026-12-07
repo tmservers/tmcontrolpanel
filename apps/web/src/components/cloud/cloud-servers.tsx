@@ -30,10 +30,7 @@ export default function CloudServers({ projectId }: { projectId: string }) {
 
   if (data?.length === 0) {
     return (
-      <Card className="p-4 text-sm text-muted-foreground">
-        No servers yet. Creating servers for this provider is coming in a later
-        update.
-      </Card>
+      <Card className="p-4 text-sm text-muted-foreground">No servers yet.</Card>
     );
   }
 

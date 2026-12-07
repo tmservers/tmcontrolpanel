@@ -7,6 +7,7 @@ import { getErrorMessage } from "@/lib/utils";
 import { assertCloudServerId } from "@/services/cloud/servers";
 import { ServerError, type ServerResponse } from "@/types/responses";
 import { logAudit } from "../database/server-only/audit-logs";
+import { forgetRecentlyCreated } from "./server-only/panel-target";
 
 export type CloudPowerAction = "on" | "off" | "reboot";
 const POWER_ACTIONS: CloudPowerAction[] = ["on", "off", "reboot"];
@@ -78,6 +79,7 @@ export async function deleteCloudServer(
       await db.cloudServers.deleteMany({
         where: { projectId, externalId: serverId },
       });
+      await forgetRecentlyCreated(projectId, serverId).catch(() => undefined);
 
       await logAudit(session.user.id, projectId, "cloud.server.delete", {
         id: serverId,

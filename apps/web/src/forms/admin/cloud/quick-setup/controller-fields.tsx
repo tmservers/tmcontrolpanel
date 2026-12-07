@@ -22,12 +22,13 @@ type ControllerValues = { serverController?: ServerController };
 
 const NONE = "none";
 
-const CONTROLLERS: { value: ServerController["type"]; label: string }[] = [
-  { value: "evosc", label: "EvoSC" },
-  { value: "maniacontrol", label: "ManiaControl" },
-  { value: "minicontrol", label: "MiniControl" },
-  { value: "pyplanet", label: "PyPlanet" },
-];
+export const CONTROLLERS: { value: ServerController["type"]; label: string }[] =
+  [
+    { value: "evosc", label: "EvoSC" },
+    { value: "maniacontrol", label: "ManiaControl" },
+    { value: "minicontrol", label: "MiniControl" },
+    { value: "pyplanet", label: "PyPlanet" },
+  ];
 
 function newController(
   type: ServerController["type"],

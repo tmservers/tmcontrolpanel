@@ -1,3 +1,4 @@
+import type { CloudStack } from "@/lib/cloud/stacks";
 import type {
   CloudLocation,
   CloudMetrics,
@@ -5,6 +6,10 @@ import type {
   CloudServerType,
 } from "@/lib/cloud/types";
 import type { CloudProjectInfo } from "@/services/cloud/servers";
+import type {
+  CloudLogTarget,
+  CloudProvisioningStatus,
+} from "@/services/cloud/stacks";
 import type { ServerResponse } from "@/types/responses";
 import { apiGet } from "./http";
 
@@ -33,3 +38,39 @@ export const getCloudLocations = (
   id: string,
 ): Promise<ServerResponse<CloudLocation[]>> =>
   apiGet(`${project(id)}/locations`);
+
+export const getCloudStacks = (
+  projectId: string,
+  serverId: string,
+  signal?: AbortSignal,
+): Promise<ServerResponse<CloudStack[]>> =>
+  apiGet(
+    `${project(projectId)}/servers/${encodeURIComponent(serverId)}/stacks`,
+    undefined,
+    { signal },
+  );
+
+export const getCloudProvisioning = (
+  projectId: string,
+  serverId: string,
+  panelServerId?: string,
+  signal?: AbortSignal,
+): Promise<ServerResponse<CloudProvisioningStatus>> =>
+  apiGet(
+    `${project(projectId)}/servers/${encodeURIComponent(serverId)}/provisioning`,
+    panelServerId ? { panelServerId } : undefined,
+    { signal },
+  );
+
+export const getCloudStackLogs = (
+  projectId: string,
+  serverId: string,
+  serverNumber: number,
+  target: CloudLogTarget,
+  signal?: AbortSignal,
+): Promise<ServerResponse<string>> =>
+  apiGet(
+    `${project(projectId)}/servers/${encodeURIComponent(serverId)}/stacks/${encodeURIComponent(String(serverNumber))}/logs`,
+    { target },
+    { signal },
+  );

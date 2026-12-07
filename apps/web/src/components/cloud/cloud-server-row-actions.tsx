@@ -26,6 +26,7 @@ import { useSession } from "next-auth/react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import CloudServerMetricsModal from "./cloud-server-metrics";
+import CloudStacksModal from "./cloud-stacks";
 
 type ConfirmAction = "off" | "reboot" | "delete";
 
@@ -47,6 +48,7 @@ export default function CloudServerRowActions({
   const [isPending, startTransition] = useTransition();
   const [confirm, setConfirm] = useState<ConfirmAction | null>(null);
   const [isMetricsOpen, setIsMetricsOpen] = useState(false);
+  const [isStacksOpen, setIsStacksOpen] = useState(false);
 
   const canManage = hasPermissionSync(
     session,
@@ -145,6 +147,18 @@ export default function CloudServerRowActions({
               </DropdownMenuItem>
             </>
           )}
+          <DropdownMenuItem
+            className="flex-col items-start gap-0"
+            disabled={server.status !== "running"}
+            onClick={() => setIsStacksOpen(true)}
+          >
+            Trackmania servers
+            {server.status !== "running" && (
+              <span className="text-xs text-muted-foreground">
+                The machine must be running
+              </span>
+            )}
+          </DropdownMenuItem>
           <DropdownMenuItem onClick={() => setIsMetricsOpen(true)}>
             Metrics
           </DropdownMenuItem>
@@ -171,6 +185,10 @@ export default function CloudServerRowActions({
           {...confirmations[confirm]}
         />
       )}
+
+      <Modal isOpen={isStacksOpen} setIsOpen={setIsStacksOpen}>
+        <CloudStacksModal data={{ projectId, server }} />
+      </Modal>
 
       <Modal isOpen={isMetricsOpen} setIsOpen={setIsMetricsOpen}>
         <CloudServerMetricsModal

@@ -52,6 +52,7 @@ const includeGroupsWithServers = Prisma.validator<Prisma.UsersInclude>()({
         select: {
           id: true,
           name: true,
+          provider: true,
         },
       },
     },

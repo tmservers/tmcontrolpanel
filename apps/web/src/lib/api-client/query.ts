@@ -113,6 +113,37 @@ export const queryKeys = {
         start.toISOString(),
         end?.toISOString(),
       ] as const,
+    stacks: (projectId: string, serverId: string) =>
+      ["cloud", projectId, "servers", serverId, "stacks"] as const,
+    provisioning: (
+      projectId: string,
+      serverId: string,
+      panelServerId?: string,
+    ) =>
+      [
+        "cloud",
+        projectId,
+        "servers",
+        serverId,
+        "provisioning",
+        panelServerId,
+      ] as const,
+    stackLogs: (
+      projectId: string,
+      serverId: string,
+      serverNumber: number,
+      target: string,
+    ) =>
+      [
+        "cloud",
+        projectId,
+        "servers",
+        serverId,
+        "stacks",
+        serverNumber,
+        "logs",
+        target,
+      ] as const,
     serverTypes: (projectId: string) =>
       ["cloud", projectId, "server-types"] as const,
     locations: (projectId: string) =>

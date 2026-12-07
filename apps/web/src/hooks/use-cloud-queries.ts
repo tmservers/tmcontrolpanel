@@ -1,11 +1,15 @@
 import {
   getCloudLocations,
   getCloudProject,
+  getCloudProvisioning,
   getCloudServerMetrics,
   getCloudServers,
   getCloudServerTypes,
+  getCloudStackLogs,
+  getCloudStacks,
 } from "@/lib/api-client/cloud";
 import { queryKeys, unwrap } from "@/lib/api-client/query";
+import type { CloudLogTarget } from "@/services/cloud/stacks";
 import { useQuery } from "@tanstack/react-query";
 
 export const useCloudProject = (projectId: string) =>
@@ -59,4 +63,66 @@ export const useCloudLocations = (projectId: string) =>
       unwrap(getCloudLocations(projectId), "GetCloudLocationsError"),
     staleTime: 60 * 60 * 1000,
     enabled: !!projectId,
+  });
+
+export const useCloudStacks = (
+  projectId: string,
+  serverId: string,
+  enabled = true,
+) =>
+  useQuery({
+    queryKey: queryKeys.cloud.stacks(projectId, serverId),
+    queryFn: ({ signal }) =>
+      unwrap(
+        getCloudStacks(projectId, serverId, signal),
+        "GetCloudStacksError",
+      ),
+    enabled: enabled && !!projectId && !!serverId,
+  });
+
+export const useCloudProvisioning = (
+  projectId: string,
+  serverId: string | undefined,
+  panelServerId?: string,
+) =>
+  useQuery({
+    queryKey: queryKeys.cloud.provisioning(
+      projectId,
+      serverId ?? "",
+      panelServerId,
+    ),
+    queryFn: ({ signal }) =>
+      unwrap(
+        getCloudProvisioning(projectId, serverId!, panelServerId, signal),
+        "GetCloudProvisioningError",
+      ),
+    enabled: !!projectId && !!serverId,
+    refetchInterval: (query) =>
+      query.state.data?.stage !== "connected" &&
+      query.state.data?.stage !== "failed"
+        ? 5000
+        : false,
+  });
+
+export const useCloudStackLogs = (
+  projectId: string,
+  serverId: string,
+  serverNumber: number,
+  target: CloudLogTarget,
+  enabled = true,
+) =>
+  useQuery({
+    queryKey: queryKeys.cloud.stackLogs(
+      projectId,
+      serverId,
+      serverNumber,
+      target,
+    ),
+    queryFn: ({ signal }) =>
+      unwrap(
+        getCloudStackLogs(projectId, serverId, serverNumber, target, signal),
+        "GetCloudStackLogsError",
+      ),
+    enabled: enabled && !!projectId && !!serverId,
+    staleTime: 0,
   });

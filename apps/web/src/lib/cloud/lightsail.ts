@@ -115,6 +115,12 @@ function isNotFound(error: unknown): boolean {
   return (error as { name?: string })?.name === "NotFoundException";
 }
 
+// CloudWatch caps a query at 1440 points; widen the period (whole minutes, at least 5) to fit
+export function metricPeriod(start: Date, end: Date): number {
+  const seconds = Math.max(0, (end.getTime() - start.getTime()) / 1000);
+  return Math.max(300, Math.ceil(seconds / 1440 / 60) * 60);
+}
+
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 export function createLightsailProvider(
@@ -171,7 +177,7 @@ export function createLightsailProvider(
       new GetInstanceMetricDataCommand({
         instanceName: name,
         metricName,
-        period: 300,
+        period: metricPeriod(start, end),
         startTime: start,
         endTime: end,
         unit,

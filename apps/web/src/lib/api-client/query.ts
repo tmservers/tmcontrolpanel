@@ -95,6 +95,29 @@ export const queryKeys = {
   displayNames: (logins: string[]) => ["displayNames", ...logins] as const,
   hetzner: (projectId: string, what: string) =>
     ["hetzner", projectId, what] as const,
+  cloud: {
+    project: (projectId: string) => ["cloud", projectId, "project"] as const,
+    servers: (projectId: string) => ["cloud", projectId, "servers"] as const,
+    metrics: (
+      projectId: string,
+      serverId: string,
+      start: Date,
+      end: Date | undefined,
+    ) =>
+      [
+        "cloud",
+        projectId,
+        "servers",
+        serverId,
+        "metrics",
+        start.toISOString(),
+        end?.toISOString(),
+      ] as const,
+    serverTypes: (projectId: string) =>
+      ["cloud", projectId, "server-types"] as const,
+    locations: (projectId: string) =>
+      ["cloud", projectId, "locations"] as const,
+  },
   tmeventsStatus: () => ["tmevents", "status"] as const,
   tmeventsEvents: () => ["tmevents", "events"] as const,
   tmeventsEvent: (eventId: string) => ["tmevents", "events", eventId] as const,

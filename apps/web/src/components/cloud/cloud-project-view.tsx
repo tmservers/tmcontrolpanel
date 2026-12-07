@@ -1,0 +1,62 @@
+"use client";
+
+import { PageHeader } from "@/components/shell/page-header";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { useCloudProject } from "@/hooks/use-cloud-queries";
+import { LIGHTSAIL_REGIONS, PROVIDER_LABELS } from "@/lib/cloud/types";
+import { getErrorMessage } from "@/lib/utils";
+import CloudPricing from "./cloud-pricing";
+import CloudServers from "./cloud-servers";
+
+export default function CloudProjectView({ projectId }: { projectId: string }) {
+  const { data: project, error } = useCloudProject(projectId);
+
+  const region = project?.region;
+  const regionLabel = LIGHTSAIL_REGIONS.find((r) => r.id === region)?.label;
+
+  return (
+    <div className="flex flex-col gap-6">
+      <PageHeader
+        title={project?.name ?? "Cloud Project"}
+        description={
+          project &&
+          [
+            PROVIDER_LABELS[project.provider],
+            regionLabel ? `${regionLabel}, ${region}` : region,
+          ]
+            .filter(Boolean)
+            .join(" · ")
+        }
+      />
+      {error && (
+        <p role="alert" className="text-sm text-destructive">
+          Failed to load project: {getErrorMessage(error)}
+        </p>
+      )}
+
+      <Tabs defaultValue="servers" className="w-full">
+        <TabsList className="w-full">
+          <TabsTrigger value="servers">Servers</TabsTrigger>
+          <TabsTrigger value="pricing">Pricing</TabsTrigger>
+        </TabsList>
+
+        <TabsContent value="servers" className="flex flex-col gap-2">
+          <CloudServers projectId={projectId} />
+        </TabsContent>
+
+        <TabsContent value="pricing" className="flex flex-col gap-2">
+          <CloudPricing projectId={projectId} />
+        </TabsContent>
+      </Tabs>
+
+      <p className="text-sm text-muted-foreground">
+        Important Notice: TMControlPanel is not the actual provider or host of
+        your servers. It serves only as a convenience tool for managing
+        deployments. You are fully responsible for any servers created through
+        the panel. Please regularly check your provider&apos;s console to
+        monitor server status, usage, and billing. TMControlPanel assumes no
+        responsibility for active resources or charges incurred.
+      </p>
+    </div>
+  );
+}

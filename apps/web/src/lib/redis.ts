@@ -62,6 +62,11 @@ export const getKeyHetznerImages = () => "hetzner:images";
 export const getKeyHetznerLocations = () => "hetzner:locations";
 export const getKeyHetznerRecentlyCreatedServers = (projectId: string) =>
   `hetzner:recently-created-servers:${projectId}`;
+// Per project: Lightsail prices and regions depend on the account and region
+export const getKeyCloudServerTypes = (projectId: string) =>
+  `cloud:server-types:${projectId}`;
+export const getKeyCloudLocations = (projectId: string) =>
+  `cloud:locations:${projectId}`;
 export const getKeyTotdMonth = (offset: number) => `totd:month:${offset}`;
 export const getKeySeasonalCampaigns = () => `nadeo:seasonal-campaigns`;
 export const getKeyCampaign = (campaignId: number) =>

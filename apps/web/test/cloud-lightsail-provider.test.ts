@@ -9,6 +9,7 @@ import {
   assertInstanceName,
   createLightsailProvider,
   lightsailStatus,
+  metricPeriod,
   toCloudServer,
   withRootKey,
 } from "@/lib/cloud/lightsail";
@@ -374,5 +375,17 @@ describe("Lightsail cloud provider", () => {
     expect(result.networkOutBytes.map((point) => point.value)).toEqual([
       100, 200,
     ]);
+  });
+});
+
+describe("metricPeriod", () => {
+  it("keeps 5 minutes for short ranges and stays under 1440 points", () => {
+    const end = new Date("2026-01-08T00:00:00Z");
+    const day = new Date(end.getTime() - 86_400_000);
+    const week = new Date(end.getTime() - 7 * 86_400_000);
+    expect(metricPeriod(day, end)).toBe(300);
+    const period = metricPeriod(week, end);
+    expect(period % 60).toBe(0);
+    expect((7 * 86_400) / period).toBeLessThanOrEqual(1440);
   });
 });

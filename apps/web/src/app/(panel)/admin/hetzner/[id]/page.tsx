@@ -1,16 +1,10 @@
+import CloudProjectView from "@/components/cloud/cloud-project-view";
 import ServerTypesPricing from "@/components/hetzner/pricing/server-types";
 import { PageHeader } from "@/components/shell/page-header";
 import { PaginationTable } from "@/components/table/pagination-table";
-import {
-  Card,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { hasPermission } from "@/lib/auth";
-import { isCloudProviderKind, PROVIDER_LABELS } from "@/lib/cloud/types";
 import { getClient } from "@/lib/dbclient";
 import { routePermissions, routes } from "@/routes";
 import { getHetznerLocations } from "@/services/hetzner/locations";
@@ -46,22 +40,7 @@ export default async function ProjectPage({
     select: { provider: true },
   });
   if (project && project.provider !== "hetzner") {
-    const label = isCloudProviderKind(project.provider)
-      ? PROVIDER_LABELS[project.provider]
-      : project.provider;
-    return (
-      <div className="flex flex-col gap-6">
-        <PageHeader title={`${label} Project`} />
-        <Card>
-          <CardHeader>
-            <CardTitle>Server management is not available yet</CardTitle>
-            <CardDescription>
-              Managing servers for {label} is coming in a later update.
-            </CardDescription>
-          </CardHeader>
-        </Card>
-      </div>
-    );
+    return <CloudProjectView projectId={id} />;
   }
 
   const [

@@ -29,7 +29,7 @@ async function requireHetznerTarget(
   const projectId = next.hetznerProjectId;
   assertResourceId(projectId);
   const db = getClient();
-  const project = await db.hetznerProjects.findFirst({
+  const project = await db.cloudProjects.findFirst({
     where: { id: projectId, deletedAt: null },
     select: { id: true },
   });

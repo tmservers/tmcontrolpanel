@@ -73,7 +73,7 @@ export async function getCloudProjectInfo(
 ): Promise<ServerResponse<CloudProjectInfo>> {
   assertResourceId(projectId);
   return doServerActionWithAuth(viewPermissions(projectId), async () => {
-    const project = await getClient().hetznerProjects.findUnique({
+    const project = await getClient().cloudProjects.findUnique({
       where: { id: projectId, deletedAt: null },
       select: { id: true, name: true, region: true },
     });

@@ -42,7 +42,7 @@ export default function WatchdogForm({
 
   // A server admin may see a target in a project they have no rights on
   const storedProject = watchdog.settings.hetznerProjectId;
-  const projectOptions = watchdog.hetznerProjects.map((project) => ({
+  const projectOptions = watchdog.cloudProjects.map((project) => ({
     label: project.name,
     value: project.id,
   }));

@@ -1,7 +1,7 @@
 import {
   getDashboardActivity,
   getDashboardAdminStats,
-  getDashboardHetznerProjects,
+  getDashboardCloudProjects,
 } from "@/services/dashboard";
 import { beforeEach, expect, it, vi } from "vitest";
 
@@ -79,7 +79,7 @@ it("drops credential labels and isolates failing projects", async () => {
     };
   });
 
-  const { data } = await getDashboardHetznerProjects();
+  const { data } = await getDashboardCloudProjects();
 
   expect(data[0].servers[0]).not.toHaveProperty("labels");
   expect(JSON.stringify(data)).not.toContain("secret");

@@ -21,7 +21,7 @@ Choose one action for an unhealthy server:
 - **Restart:** restart the Trackmania container using the stack's `restart.sh` over SSH.
 - **Power-cycle:** request a Hetzner hard reset of the machine.
 
-Restart and power-cycle require a linked Hetzner project and machine. Restart also requires the Trackmania server number on that machine. Only users with Hetzner admin rights on the project can link it.
+Restart and power-cycle currently work only with Hetzner machines and require a linked cloud project and machine. Restart also requires the Trackmania server number on that machine. Only admins of that project can link it.
 
 The GBX service needs `PANEL_INTERNAL_URL` and `PANEL_INTERNAL_TOKEN` to request restart or power-cycle actions. The token must meet the minimum secret length. If either setting is missing, recovery attempts are reported as failed.
 

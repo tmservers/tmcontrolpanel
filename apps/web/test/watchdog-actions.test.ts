@@ -24,7 +24,7 @@ vi.mock("@/lib/dbclient", () => {
   return {
     getClient: () => ({
       servers: { findFirst: mocks.findServer },
-      hetznerProjects: { findFirst: mocks.findProject },
+      cloudProjects: { findFirst: mocks.findProject },
       serverWatchdogs: { findUnique: mocks.findWatchdog },
       $transaction: (fn: (t: typeof tx) => unknown) => fn(tx),
     }),

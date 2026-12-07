@@ -66,6 +66,12 @@ const nextConfig: NextConfig = {
         destination: "/api/v1/docs",
         permanent: false,
       },
+      // Projects moved from the Hetzner-only page when more providers arrived
+      {
+        source: "/admin/hetzner/:path*",
+        destination: "/admin/cloud/:path*",
+        permanent: true,
+      },
     ];
   },
   async headers() {

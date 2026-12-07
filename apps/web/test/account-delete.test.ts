@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => {
     [
       "notifications.deleteMany",
       "groupMember.deleteMany",
-      "hetznerProjectUser.deleteMany",
+      "cloudProjectUser.deleteMany",
       "userServers.deleteMany",
       "apiKeys.deleteMany",
       "codriverRequests.deleteMany",
@@ -110,7 +110,7 @@ describe("deleteOwnAccount", () => {
     expect(mocks.tx.groupMember.deleteMany).toHaveBeenCalledWith({
       where: { userId: "user-1" },
     });
-    expect(mocks.tx.hetznerProjectUser.deleteMany).toHaveBeenCalledWith({
+    expect(mocks.tx.cloudProjectUser.deleteMany).toHaveBeenCalledWith({
       where: { userId: "user-1" },
     });
     expect(mocks.tx.userServers.deleteMany).toHaveBeenCalledWith({

@@ -5,12 +5,12 @@ import { accessibleServerIds } from "@/lib/server-access";
 import { getErrorMessage } from "@/lib/utils";
 import { HetznerServer } from "@/types/api/hetzner/servers";
 import { ServerError, ServerResponse } from "@/types/responses";
-import { HetznerProjectRole } from "@tmcontrolpanel/db";
+import { CloudProjectRole } from "@tmcontrolpanel/db";
 import "server-only";
 
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
-export interface DashboardHetznerServer {
+export interface DashboardCloudServer {
   id: number;
   name: string;
   status: HetznerServer["status"];
@@ -20,11 +20,11 @@ export interface DashboardHetznerServer {
   created: string;
 }
 
-export interface DashboardHetznerProject {
+export interface DashboardCloudProject {
   id: string;
   name: string;
-  role: HetznerProjectRole;
-  servers: DashboardHetznerServer[];
+  role: CloudProjectRole;
+  servers: DashboardCloudServer[];
   totalServers: number;
   error?: string;
 }
@@ -38,7 +38,7 @@ export interface DashboardAdminStats {
   users: number;
   servers: number;
   groups: number;
-  hetznerProjects: number;
+  cloudProjects: number;
   plugins: number;
   activeApiKeys: number;
   recentAuditLogs: {
@@ -53,7 +53,7 @@ export interface DashboardAdminStats {
 }
 
 // Only the fields the dashboard shows; labels carry credentials and stay behind
-function toDashboardServer(server: HetznerServer): DashboardHetznerServer {
+function toDashboardServer(server: HetznerServer): DashboardCloudServer {
   return {
     id: server.id,
     name: server.name,
@@ -66,8 +66,8 @@ function toDashboardServer(server: HetznerServer): DashboardHetznerServer {
 }
 
 // Cloud servers of every Hetzner project the user is a member of
-export async function getDashboardHetznerProjects(): Promise<
-  ServerResponse<DashboardHetznerProject[]>
+export async function getDashboardCloudProjects(): Promise<
+  ServerResponse<DashboardCloudProject[]>
 > {
   return doServerActionWithAuth([], async (session) => {
     // One failing project (bad token, rate limit) must not hide the others
@@ -147,7 +147,7 @@ export async function getDashboardAdminStats(): Promise<
       users,
       servers,
       groups,
-      hetznerProjects,
+      cloudProjects,
       plugins,
       activeApiKeys,
       recentAuditLogs,
@@ -155,7 +155,7 @@ export async function getDashboardAdminStats(): Promise<
       db.users.count({ where: { deletedAt: null } }),
       db.servers.count({ where: { deletedAt: null } }),
       db.groups.count({ where: { deletedAt: null } }),
-      db.hetznerProjects.count({ where: { deletedAt: null } }),
+      db.cloudProjects.count({ where: { deletedAt: null } }),
       db.plugins.count({ where: { deletedAt: null } }),
       db.apiKeys.count({
         where: {
@@ -184,7 +184,7 @@ export async function getDashboardAdminStats(): Promise<
       users,
       servers,
       groups,
-      hetznerProjects,
+      cloudProjects,
       plugins,
       activeApiKeys,
       recentAuditLogs,

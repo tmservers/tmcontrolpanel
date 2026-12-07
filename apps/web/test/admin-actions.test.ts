@@ -10,7 +10,7 @@ const mocks = vi.hoisted(() => ({
   groups: { update: vi.fn() },
   groupServers: { findMany: vi.fn() },
   users: { findUnique: vi.fn(), update: vi.fn() },
-  hetznerProjects: { update: vi.fn(), findUnique: vi.fn() },
+  cloudProjects: { update: vi.fn(), findUnique: vi.fn() },
   matches: { updateMany: vi.fn() },
   records: { updateMany: vi.fn() },
   auditLogs: { create: vi.fn() },
@@ -41,7 +41,7 @@ vi.mock("@/lib/dbclient", () => ({
       groups: mocks.groups,
       groupServers: mocks.groupServers,
       users: mocks.users,
-      hetznerProjects: mocks.hetznerProjects,
+      cloudProjects: mocks.cloudProjects,
       matches: mocks.matches,
       records: mocks.records,
       auditLogs: mocks.auditLogs,
@@ -81,8 +81,8 @@ vi.mock("@/lib/hetzner", () => ({
   decryptHetznerToken: (token: string) => token,
 }));
 
+import { updateCloudProject } from "@/actions/database/cloud-projects";
 import { updateGroup } from "@/actions/database/groups";
-import { updateHetznerProject } from "@/actions/database/hetzner-projects";
 import { deleteMatch } from "@/actions/database/matches";
 import { adminAuditScope } from "@/actions/database/server-only/audit-scope";
 import {
@@ -112,8 +112,8 @@ beforeEach(() => {
   });
   mocks.servers.update.mockResolvedValue({ id: "s1" });
   mocks.groups.update.mockResolvedValue({ theme: null, groupServers: [] });
-  mocks.hetznerProjects.update.mockResolvedValue({ apiTokens: [] });
-  mocks.hetznerProjects.findUnique.mockResolvedValue({
+  mocks.cloudProjects.update.mockResolvedValue({ apiTokens: [] });
+  mocks.cloudProjects.findUnique.mockResolvedValue({
     provider: "hetzner",
     region: null,
   });
@@ -227,12 +227,12 @@ describe("user actions", () => {
 
 describe("hetzner projects", () => {
   it("keeps tokens when omitted and keeps them out of the audit log", async () => {
-    await updateHetznerProject("p1", { name: "Renamed" } as never);
-    expect(mocks.hetznerProjects.update.mock.calls[0][0].data).toEqual({
+    await updateCloudProject("p1", { name: "Renamed" } as never);
+    expect(mocks.cloudProjects.update.mock.calls[0][0].data).toEqual({
       name: "Renamed",
     });
 
-    await updateHetznerProject("p1", { apiTokens: ["tok-123"] } as never);
+    await updateCloudProject("p1", { apiTokens: ["tok-123"] } as never);
     const details = mocks.audit.mock.calls.at(-1)![3];
     expect(JSON.stringify(details)).not.toContain("tok-123");
   });

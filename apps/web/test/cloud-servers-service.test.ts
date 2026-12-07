@@ -32,7 +32,7 @@ vi.mock("@/lib/cloud/registry", () => ({
 vi.mock("@/lib/dbclient", () => ({
   getClient: () => ({
     cloudServers: m.rows,
-    hetznerProjects: { findUnique: vi.fn() },
+    cloudProjects: { findUnique: vi.fn() },
   }),
 }));
 vi.mock("@/lib/redis", () => ({

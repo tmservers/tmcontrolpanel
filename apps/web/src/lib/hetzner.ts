@@ -9,13 +9,13 @@ import { logger } from "./logger";
 import { reportException } from "./sentry/report";
 import { getList } from "./utils";
 
-const hetznerProjectUsersSchema =
-  Prisma.validator<Prisma.HetznerProjectsInclude>()({
-    hetznerProjectUsers: true,
+const cloudProjectUsersInclude =
+  Prisma.validator<Prisma.CloudProjectsInclude>()({
+    cloudProjectUsers: true,
   });
 
-type HetznerProjectsWithUsers = Prisma.HetznerProjectsGetPayload<{
-  include: typeof hetznerProjectUsersSchema;
+type CloudProjectWithUsers = Prisma.CloudProjectsGetPayload<{
+  include: typeof cloudProjectUsersInclude;
 }>;
 
 const algorithm = "aes-256-gcm";
@@ -96,24 +96,24 @@ export function decryptHetznerToken(encryptedBase64: string): string {
   throw error;
 }
 
-export async function getHetznerProject(
+export async function getCloudProject(
   hetznerProjectId: string,
-): Promise<HetznerProjectsWithUsers | null> {
+): Promise<CloudProjectWithUsers | null> {
   const db = getClient();
-  const hetznerProject = await db.hetznerProjects.findUnique({
+  const cloudProject = await db.cloudProjects.findUnique({
     where: {
       id: hetznerProjectId,
     },
-    include: hetznerProjectUsersSchema,
+    include: cloudProjectUsersInclude,
   });
 
-  if (!hetznerProject) {
+  if (!cloudProject) {
     return null;
   }
 
   return {
-    ...hetznerProject,
-    apiTokens: getList<string>(hetznerProject.apiTokens).map((token) =>
+    ...cloudProject,
+    apiTokens: getList<string>(cloudProject.apiTokens).map((token) =>
       decryptHetznerToken(token),
     ),
   };

@@ -5,9 +5,9 @@ import {
   requireServerCredentialsKey,
 } from "@/lib/server-credentials";
 
-import { AdvancedServerSetupSchemaType } from "@/forms/admin/hetzner/setup-steps/advanced/server-setup-schema";
-import { SimpleServerSetupSchemaType } from "@/forms/admin/hetzner/setup-steps/simple/server-setup-schema";
-import { TMServerSchemaType } from "@/forms/admin/hetzner/setup-steps/tm-server/tm-server-schema";
+import { AdvancedServerSetupSchemaType } from "@/forms/admin/cloud/setup-steps/advanced/server-setup-schema";
+import { SimpleServerSetupSchemaType } from "@/forms/admin/cloud/setup-steps/simple/server-setup-schema";
+import { TMServerSchemaType } from "@/forms/admin/cloud/setup-steps/tm-server/tm-server-schema";
 import { doServerActionWithAuth } from "@/lib/actions";
 import { axiosHetzner } from "@/lib/axios/hetzner";
 import { getClient } from "@/lib/dbclient";

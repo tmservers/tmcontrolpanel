@@ -49,7 +49,7 @@ function dbUser(overrides: Record<string, unknown> = {}) {
     permissions: [],
     userServers: [],
     groupMembers: [],
-    hetznerProjectUsers: [],
+    cloudProjectUsers: [],
     ...overrides,
   };
 }

@@ -40,7 +40,7 @@ const includeGroupsWithServers = Prisma.validator<Prisma.UsersInclude>()({
       },
     },
   },
-  hetznerProjectUsers: {
+  cloudProjectUsers: {
     where: {
       project: {
         deletedAt: null,

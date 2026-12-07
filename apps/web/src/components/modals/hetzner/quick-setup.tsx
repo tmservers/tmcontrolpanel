@@ -3,13 +3,13 @@
 import { ModalContent } from "@/components/modals/modal";
 import Stepper from "@/components/steps/stepper";
 import { DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import AddServerForm from "@/forms/admin/hetzner/quick-setup/add-server-form";
-import ConnectStep from "@/forms/admin/hetzner/quick-setup/connect-step";
+import AddServerForm from "@/forms/admin/cloud/quick-setup/add-server-form";
+import ConnectStep from "@/forms/admin/cloud/quick-setup/connect-step";
 import LaunchStep, {
   LaunchedServer,
-} from "@/forms/admin/hetzner/quick-setup/launch-step";
-import { ServerTarget } from "@/forms/admin/hetzner/quick-setup/machine-choice";
-import ServerStep from "@/forms/admin/hetzner/quick-setup/server-step";
+} from "@/forms/admin/cloud/quick-setup/launch-step";
+import { ServerTarget } from "@/forms/admin/cloud/quick-setup/machine-choice";
+import ServerStep from "@/forms/admin/cloud/quick-setup/server-step";
 import { useSession } from "next-auth/react";
 import { useEffect, useRef, useState } from "react";
 import { DefaultModalProps } from "../default-props";

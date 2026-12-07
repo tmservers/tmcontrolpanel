@@ -2,7 +2,7 @@
 
 import { ModalContent } from "@/components/modals/modal";
 import { DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import TMServerForm from "@/forms/admin/hetzner/setup-steps/tm-server/tm-server-form";
+import TMServerForm from "@/forms/admin/cloud/setup-steps/tm-server/tm-server-form";
 import { DefaultModalProps } from "../default-props";
 
 export default function AddTrackmaniaServerModal({

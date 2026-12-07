@@ -121,7 +121,7 @@ export const queryKeys = {
   tmeventsStatus: () => ["tmevents", "status"] as const,
   tmeventsEvents: () => ["tmevents", "events"] as const,
   tmeventsEvent: (eventId: string) => ["tmevents", "events", eventId] as const,
-  dashboard: (what: "hetzner" | "activity" | "admin") =>
+  dashboard: (what: "cloud" | "activity" | "admin") =>
     ["dashboard", what] as const,
   club: (clubId: number, what: string, ...rest: (string | number)[]) =>
     ["nadeo", "clubs", clubId, what, ...rest] as const,

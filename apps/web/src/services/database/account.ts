@@ -61,7 +61,7 @@ export async function getAccountDeletionImpact(): Promise<
             },
           },
         }),
-        db.hetznerProjectUser.findMany({
+        db.cloudProjectUser.findMany({
           where: { userId, role: "Admin", project: { deletedAt: null } },
           select: { project: { select: { id: true, name: true } } },
         }),
@@ -115,7 +115,7 @@ export async function getAccountDeletionImpact(): Promise<
     const projects = await Promise.all(
       projectUsers.map(async ({ project }) => ({
         ...project,
-        otherAdmins: await db.hetznerProjectUser.count({
+        otherAdmins: await db.cloudProjectUser.count({
           where: {
             projectId: project.id,
             role: "Admin",

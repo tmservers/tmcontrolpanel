@@ -68,7 +68,7 @@ export async function POST(request: Request) {
   if (action === "restart" && !tmServerNumber) {
     return reply({ ok: false, error: "No Trackmania server number set" }, 409);
   }
-  const project = await getClient().hetznerProjects.findFirst({
+  const project = await getClient().cloudProjects.findFirst({
     where: { id: projectId, deletedAt: null },
     select: { id: true },
   });

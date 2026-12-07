@@ -15,7 +15,7 @@ This guide moves a Docker Compose deployment that runs the last beta (`marijnreg
 | Browser live updates       | Same origin as the panel                                                                         | Straight to the GBX service on port 3100                                                                                                           |
 | Database                   |                                                                                                  | New tables and columns, applied by migrations when the new web container starts                                                                    |
 
-You keep `NEXTAUTH_SECRET` (nobody has to log in again) and `HETZNER_KEY` (Hetzner projects keep working). The new stack gets a fresh database and Redis with new passwords, so the old database names and passwords don't matter.
+You keep `NEXTAUTH_SECRET` (nobody has to log in again) and `HETZNER_KEY` (cloud project credentials stay readable). The new stack gets a fresh database and Redis with new passwords, so the old database names and passwords don't matter.
 
 The compose file uses the `:latest` tag. To stay on one version, pin a version tag instead, for example `:v1.0.0`.
 
@@ -138,7 +138,7 @@ docker compose up -d tmcontrolpanel
 
 - Open `http://<host>:3001`. Log in with Nadeo; this needs the redirect URI of the new address to be registered with Nadeo, so skip it if you test under a different address than your real one.
 - Your servers, maps, results and users should all be there.
-- Don't use the live pages yet, because the GBX service is off. Don't change Hetzner projects or edit files on a dedicated server while testing: the stored credentials work, so those actions are real.
+- Don't use the live pages yet, because the GBX service is off. Don't change cloud projects or edit files on a dedicated server while testing: the stored credentials work, so those actions are real.
 
 Stop it again when you're done: `docker compose stop tmcontrolpanel`.
 
@@ -174,7 +174,7 @@ curl http://localhost:3100/health    # {"status":"ok","servers":N,"connected":N,
 - You stay logged in, because `NEXTAUTH_SECRET` didn't change.
 - Open a server's live page: rankings and the map card update, and `/help` works in game.
 - Open a server's file manager. This proves the encrypted passwords decrypt.
-- Open a Hetzner project if you use them.
+- Open a cloud project if you use them.
 - Check that your plugins still react, for example a map change with the Match plugin.
 
 A container that won't stay up almost always means a missing or too short secret: read its log first.

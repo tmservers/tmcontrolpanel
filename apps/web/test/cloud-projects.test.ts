@@ -21,14 +21,14 @@ vi.mock("@/lib/actions", () => ({
   },
 }));
 vi.mock("@/lib/dbclient", () => ({
-  getClient: () => ({ hetznerProjects: mocks.project }),
+  getClient: () => ({ cloudProjects: mocks.project }),
 }));
 vi.mock("@/actions/database/server-only/audit-logs", () => ({
   withAudit: async (
     write: (tx: unknown) => Promise<unknown>,
     audit: (result: unknown) => unknown[],
   ) => {
-    const result = await write({ hetznerProjects: mocks.project });
+    const result = await write({ cloudProjects: mocks.project });
     mocks.audit(...audit(result));
     return result;
   },
@@ -47,9 +47,9 @@ vi.mock("@/lib/cloud/lightsail", () => ({
 }));
 
 import {
-  createHetznerProject,
-  updateHetznerProject,
-} from "@/actions/database/hetzner-projects";
+  createCloudProject,
+  updateCloudProject,
+} from "@/actions/database/cloud-projects";
 import {
   awsCredentialsInput,
   createProjectInput,
@@ -72,7 +72,7 @@ function returnedProject(overrides: Record<string, unknown> = {}) {
     provider: "lightsail",
     region,
     apiTokens: [`enc:${JSON.stringify(credentials)}`],
-    hetznerProjectUsers: [],
+    cloudProjectUsers: [],
     ...overrides,
   };
 }
@@ -180,7 +180,7 @@ describe("provider-aware project inputs", () => {
 
 describe("Lightsail project actions", () => {
   it("verifies credentials before creation, stores one encrypted entry, masks secrets, and audits safely", async () => {
-    const result = await createHetznerProject({
+    const result = await createCloudProject({
       name: "Project",
       provider: "lightsail",
       region,
@@ -202,7 +202,7 @@ describe("Lightsail project actions", () => {
     mocks.verifyCredentials.mockRejectedValue({
       name: "UnrecognizedClientException",
     });
-    const result = await createHetznerProject({
+    const result = await createCloudProject({
       name: "Project",
       provider: "lightsail",
       region,
@@ -217,7 +217,7 @@ describe("Lightsail project actions", () => {
       accessKeyId: "AKIABCDEFGHIJKLMNOPQ",
       secretAccessKey: "b".repeat(40),
     };
-    await updateHetznerProject("p1", { awsCredentials: replacement });
+    await updateCloudProject("p1", { awsCredentials: replacement });
     expect(mocks.verifyCredentials).toHaveBeenCalledWith();
     expect(mocks.project.update.mock.calls[0][0].data.apiTokens).toEqual([
       `enc:${JSON.stringify(replacement)}`,
@@ -229,20 +229,20 @@ describe("Lightsail project actions", () => {
 
   it("rejects API tokens for Lightsail and AWS credentials for Hetzner", async () => {
     expect(
-      (await updateHetznerProject("p1", { apiTokens: ["token"] })).error,
+      (await updateCloudProject("p1", { apiTokens: ["token"] })).error,
     ).toMatch(/AWS credentials/);
     mocks.project.findUnique.mockResolvedValue({
       provider: "hetzner",
       region: null,
     });
     expect(
-      (await updateHetznerProject("p1", { awsCredentials: credentials })).error,
+      (await updateCloudProject("p1", { awsCredentials: credentials })).error,
     ).toMatch(/Lightsail/);
     expect(mocks.project.update).not.toHaveBeenCalled();
   });
 
   it("leaves tokens untouched when credentials are omitted", async () => {
-    await updateHetznerProject("p1", { name: "Renamed" });
+    await updateCloudProject("p1", { name: "Renamed" });
     expect(mocks.project.update.mock.calls[0][0].data).not.toHaveProperty(
       "apiTokens",
     );

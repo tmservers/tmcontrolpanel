@@ -50,12 +50,12 @@ export default function CloudServerRowActions({
 
   const canManage = hasPermissionSync(
     session,
-    routePermissions.admin.hetzner.servers.manage,
+    routePermissions.admin.cloud.servers.manage,
     projectId,
   );
   const canDelete = hasPermissionSync(
     session,
-    routePermissions.admin.hetzner.servers.delete,
+    routePermissions.admin.cloud.servers.delete,
     projectId,
   );
 

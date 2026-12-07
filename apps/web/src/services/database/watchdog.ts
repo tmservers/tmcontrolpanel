@@ -48,7 +48,7 @@ export function toWatchdogSettings(row: WatchdogRecord): WatchdogSettings {
 export interface ServerWatchdog {
   settings: WatchdogSettings;
   // Projects the current user may point a recovery action at
-  hetznerProjects: { id: string; name: string }[];
+  cloudProjects: { id: string; name: string }[];
 }
 
 export async function getServerWatchdog(
@@ -70,7 +70,7 @@ export async function getServerWatchdog(
           where: { serverId },
           select: watchdogSelect,
         }),
-        db.hetznerProjects.findMany({
+        db.cloudProjects.findMany({
           // Recovery only drives Hetzner machines until the watchdog uses the provider layer
           where: { deletedAt: null, provider: "hetzner" },
           select: { id: true, name: true },
@@ -79,7 +79,7 @@ export async function getServerWatchdog(
       ]);
       return {
         settings: row ? toWatchdogSettings(row) : DEFAULT_WATCHDOG_SETTINGS,
-        hetznerProjects: projects.filter((project) =>
+        cloudProjects: projects.filter((project) =>
           hasPermissionSync(session, watchdogHetznerPermissions(project.id)),
         ),
       };

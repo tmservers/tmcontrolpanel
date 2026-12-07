@@ -35,7 +35,7 @@ export default async function NavAdmin({
   canViewGroups,
   canViewServers,
   canViewRoles,
-  canViewHetzner,
+  canViewCloud,
   canViewAuditLogs,
   canViewCodriver,
   canViewApiKeys,
@@ -45,7 +45,7 @@ export default async function NavAdmin({
   canViewGroups: boolean;
   canViewServers: boolean;
   canViewRoles: boolean;
-  canViewHetzner: boolean;
+  canViewCloud: boolean;
   canViewAuditLogs: boolean;
   canViewCodriver: boolean;
   canViewApiKeys: boolean;
@@ -83,11 +83,11 @@ export default async function NavAdmin({
         auth: canViewServers,
       },
       {
-        name: "Hetzner",
+        name: "Cloud",
         tour: "nav-admin-hetzner",
-        url: routes.admin.hetzner,
+        url: routes.admin.cloud,
         icon: IconCloud,
-        auth: canViewHetzner,
+        auth: canViewCloud,
       },
       {
         name: "Audit Logs",

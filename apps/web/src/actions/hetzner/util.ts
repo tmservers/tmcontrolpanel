@@ -1,5 +1,5 @@
 import { axiosHetzner } from "@/lib/axios/hetzner";
-import { getHetznerProject } from "@/lib/hetzner";
+import { getCloudProject } from "@/lib/hetzner";
 import { logger } from "@/lib/logger";
 import { getKeyHetznerRateLimit, getRedisClient } from "@/lib/redis";
 import { assertNumericId } from "@/lib/resource-id";
@@ -23,7 +23,7 @@ export const HETZNER_DIR_SHELL =
   "$([ -d /root/tmcontrolpanel-master ] && echo /root/tmcontrolpanel-master || echo /root/gocontrolpanel-master)/hetzner";
 
 export async function getApiToken(projectId: string): Promise<string> {
-  const project = await getHetznerProject(projectId);
+  const project = await getCloudProject(projectId);
   // Other providers store different credentials; never send them to Hetzner
   if (project && project.provider !== "hetzner") {
     throw new ServerError(

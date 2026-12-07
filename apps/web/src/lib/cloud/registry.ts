@@ -1,4 +1,4 @@
-import { getHetznerProject } from "@/lib/hetzner";
+import { getCloudProject } from "@/lib/hetzner";
 import { ServerError } from "@/types/responses";
 import "server-only";
 import { createHetznerProvider } from "./hetzner";
@@ -47,7 +47,7 @@ export function parseLightsailCredentials(value: string): LightsailCredentials {
 export async function getCloudProvider(
   projectId: string,
 ): Promise<CloudProvider> {
-  const project = await getHetznerProject(projectId);
+  const project = await getCloudProject(projectId);
   if (!project || project.deletedAt) {
     throw new ServerError("Project not found", "CloudProjectNotFound");
   }

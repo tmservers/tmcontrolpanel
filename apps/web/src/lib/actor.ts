@@ -82,7 +82,7 @@ export async function actorForLogin(login: string): Promise<Actor> {
           },
         },
       },
-      hetznerProjectUsers: {
+      cloudProjectUsers: {
         where: { project: { deletedAt: null } },
         select: { role: true, project: { select: { id: true, name: true } } },
       },
@@ -127,7 +127,7 @@ export async function actorForLogin(login: string): Promise<Actor> {
     permissions: getList<string>(user.permissions),
     servers: user.userServers.map((us) => ({ ...us.server, role: us.role })),
     groups,
-    projects: user.hetznerProjectUsers.map((hp) => ({
+    projects: user.cloudProjectUsers.map((hp) => ({
       ...hp.project,
       role: hp.role,
     })),

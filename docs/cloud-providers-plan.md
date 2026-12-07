@@ -17,13 +17,13 @@ Lightsail is the closest match to the Hetzner model: fixed monthly bundles with 
 
 - Provisioning scripts in `apps/web/hetzner/` (cloud-init bash, Docker Compose stacks, `restart.sh`/`down.sh`). The folder keeps its name: `server-init.sh.hbs` downloads `master` and existing machines rely on the path (`HETZNER_DIR_SHELL`).
 - SSH key generation, encrypted key storage (`HETZNER_KEY`), host-key pinning, stack add/delete/logs/restart over SSH.
-- Project membership and roles (`HetznerProjects`, `HetznerProjectUser`, `hetzner:*` permission strings). A project gains a `provider` and an optional `region`; one Lightsail project is one AWS account + region.
+- Project membership and roles (`CloudProjects`, `CloudProjectUser`, `hetzner:*` permission strings). The admin pages live at `/admin/cloud`; `/admin/hetzner` redirects there. A project gains a `provider` and an optional `region`; one Lightsail project is one AWS account + region.
 
 ## Design
 
 ### Data model
 
-- `HetznerProjects` gets `provider` (`"hetzner"` default, or `"lightsail"`) and `region` (null for Hetzner). The model and table keep their names for now; renaming them touches every caller and is a later cleanup.
+- The project model is `CloudProjects` (members: `CloudProjectUser`, role enum `CloudProjectRole`), mapped onto the existing `hetzner_projects` tables so the rename needed no migration. It has `provider` (`"hetzner"` default, or `"lightsail"`) and `region` (null for Hetzner). Permission strings stay `hetzner:*` because they are stored on users and roles.
 - Credentials stay in `apiTokens` as encrypted strings. Hetzner: API tokens. Lightsail: one encrypted JSON `{ accessKeyId, secretAccessKey }` of an IAM user restricted to Lightsail.
 - New `CloudServers` model: `projectId`, `provider`, `externalId` (string: Hetzner numeric id as text, Lightsail instance name), SSH key pair, `hostKeyFingerprint`, plus provider resources to clean up (`keyPairName`, `staticIpName`). Unique on `(projectId, externalId)`.
 - `ServerWatchdogs` gets `cloudServerId` (string) next to `hetznerServerId` until Hetzner moves over.
@@ -73,7 +73,7 @@ Lightsail is the closest match to the Hetzner model: fixed monthly bundles with 
 4. **Provisioning:** simple setup and quick setup create machines through the layer; add/delete Trackmania stacks via `CloudServers`. Advanced setup (networks, separate database) stays Hetzner-only.
 5. **Own VPS:** `custom` provider, manual machine registration, preflight check, SSH provisioning, unlink.
 6. **Watchdog and dashboard:** recovery through the layer, dashboard lists all providers.
-7. **Hetzner migration:** copy `HetznerServers` into `CloudServers`, switch Hetzner callers, then drop the old table and columns. Optionally rename the project model.
+7. **Hetzner migration:** copy `HetznerServers` into `CloudServers`, switch Hetzner callers, then drop the old table and columns. Optionally rename the `hetzner_projects` tables and `hetzner:*` permissions.
 8. **Docs:** README/user docs for Lightsail setup, the IAM policy, cost notes (transfer allowance, static IP) and own-VPS requirements.
 
 ## Risks and open points

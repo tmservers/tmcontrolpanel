@@ -130,7 +130,7 @@ const projectFields = {
   name,
   apiTokens: z.array(z.string().trim().min(1).max(500)).max(50).optional(),
   awsCredentials: awsCredentialsInput.optional(),
-  hetznerProjectUsers: z.array(projectUser).max(500).optional(),
+  cloudProjectUsers: z.array(projectUser).max(500).optional(),
 };
 
 export const createProjectInput = z

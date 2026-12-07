@@ -18,9 +18,10 @@ import { ServerResponse } from "@/types/responses";
 import { withAudit } from "./server-only/audit-logs";
 
 export async function createHetznerProject(
+  // Provider and region default to Hetzner until the form offers a choice
   hetznerProject: Omit<
     EditHetznerProjects,
-    "id" | "createdAt" | "updatedAt" | "deletedAt"
+    "id" | "createdAt" | "updatedAt" | "deletedAt" | "provider" | "region"
   >,
 ): Promise<ServerResponse<HetznerProjectsWithUsers>> {
   return doServerActionWithAuth(["hetzner:create"], async (session) => {

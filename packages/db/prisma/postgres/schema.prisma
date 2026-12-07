@@ -149,7 +149,10 @@ model HetznerProjects {
   id                  String               @id @default(uuid())
   name                String
   apiTokens           String[]
+  provider            String               @default("hetzner") @db.VarChar(32)
+  region              String?              @db.VarChar(32)
   hetznerProjectUsers HetznerProjectUser[]
+  cloudServers        CloudServers[]
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -157,6 +160,29 @@ model HetznerProjects {
 
   @@index([deletedAt])
   @@map("hetzner_projects")
+}
+
+// Provider-agnostic machine record; Hetzner still uses HetznerServers until migrated.
+model CloudServers {
+  id                  String          @id @default(uuid())
+  projectId           String
+  project             HetznerProjects @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  provider            String          @db.VarChar(32)
+  externalId          String          @db.VarChar(128)
+  publicKey           String? @db.Text
+  privateKey          Bytes?
+  hostKeyFingerprint  String?
+  keyPairName         String?         @db.VarChar(255)
+  staticIpName        String?         @db.VarChar(255)
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@index([deletedAt])
+  @@unique([projectId, externalId])
+  @@index([projectId])
+  @@map("cloud_servers")
 }
 
 model HetznerProjectUser {
@@ -754,6 +780,7 @@ model ServerWatchdogs {
   backoffSec        Int      @default(120)
   hetznerProjectId  String?
   hetznerServerId   Int?
+  cloudServerId     String?  @db.VarChar(128)
   tmServerNumber    Int?
 
   createdAt DateTime @default(now())

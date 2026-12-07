@@ -29,7 +29,12 @@ CONTROLLER_TYPE={{sh server_controller.type}}
 COMPOSE_DIR="$BASE_DIR/hetzner/$CONTROLLER_TYPE"
 COMPOSE_FILES="-f $COMPOSE_DIR/docker-compose.yml"
 
+{{#if public_ip}}
+# The provider reserved this address up front (static IP), so it is known before boot
+TM_SYSTEM_FORCE_IP_ADDRESS={{sh public_ip}}
+{{else}}
 TM_SYSTEM_FORCE_IP_ADDRESS=$(dig +short myip.opendns.com @resolver1.opendns.com)
+{{/if}}
 
 if [ -z "$TM_SYSTEM_FORCE_IP_ADDRESS" ]; then
     echo "Warning: Could not get public IP via DNS, using local interface IP"

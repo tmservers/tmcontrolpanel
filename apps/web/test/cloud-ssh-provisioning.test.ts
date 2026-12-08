@@ -1,6 +1,7 @@
 import {
   isNodeLocalHost,
   isPrivateIpv4,
+  parseCloudInitState,
   parseProvisionState,
   PROVISION_STATE_SCRIPT,
   startProvisioningScript,
@@ -41,6 +42,24 @@ describe("provisioning state", () => {
       log: "first\n---LOG---\nsecond",
     });
   });
+});
+
+describe("cloud-init state", () => {
+  it("marks an error as failed and keeps its log", () => {
+    expect(
+      parseCloudInitState("STATE|error\n---LOG---\nsetup failed\n"),
+    ).toEqual({ failed: true, log: "setup failed" });
+  });
+
+  it.each(["done", "running", ""])(
+    'does not mark state "%s" failed',
+    (state) => {
+      expect(parseCloudInitState(`STATE|${state}\n---LOG---\nready`)).toEqual({
+        failed: false,
+        log: "ready",
+      });
+    },
+  );
 });
 
 describe("isPrivateIpv4", () => {

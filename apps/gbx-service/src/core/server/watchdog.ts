@@ -16,7 +16,7 @@ const recoveries = metrics.counter(
   "Recovery actions started by the health watchdog",
 );
 
-// Asks the panel to restart or power-cycle a server; the panel holds the Hetzner secrets
+// Asks the panel to restart or power-cycle a server; the panel holds the cloud secrets
 export interface WatchdogRecoveryClient {
   recover(request: WatchdogRecoveryRequest): Promise<WatchdogRecoveryResponse>;
 }

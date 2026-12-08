@@ -1,9 +1,14 @@
-import { getHetznerServers } from "@/actions/hetzner/util";
 import { doServerActionWithAuth } from "@/lib/actions";
+import { getCloudProvider } from "@/lib/cloud/registry";
+import {
+  isCloudProviderKind,
+  type CloudProviderKind,
+  type CloudServer,
+  type CloudServerStatus,
+} from "@/lib/cloud/types";
 import { getClient } from "@/lib/dbclient";
 import { accessibleServerIds } from "@/lib/server-access";
 import { getErrorMessage } from "@/lib/utils";
-import { HetznerServer } from "@/types/api/hetzner/servers";
 import { ServerError, ServerResponse } from "@/types/responses";
 import { CloudProjectRole } from "@tmcontrolpanel/db";
 import "server-only";
@@ -11,9 +16,9 @@ import "server-only";
 const WEEK_MS = 7 * 24 * 60 * 60 * 1000;
 
 export interface DashboardCloudServer {
-  id: number;
+  id: string;
   name: string;
-  status: HetznerServer["status"];
+  status: CloudServerStatus;
   type: string;
   location: string;
   ipv4: string | null;
@@ -23,6 +28,7 @@ export interface DashboardCloudServer {
 export interface DashboardCloudProject {
   id: string;
   name: string;
+  provider: CloudProviderKind;
   role: CloudProjectRole;
   servers: DashboardCloudServer[];
   totalServers: number;
@@ -52,38 +58,47 @@ export interface DashboardAdminStats {
   }[];
 }
 
-// Only the fields the dashboard shows; labels carry credentials and stay behind
-function toDashboardServer(server: HetznerServer): DashboardCloudServer {
+// Servers listed per project; the rest is summed up as a count
+const DASHBOARD_SERVER_LIMIT = 25;
+
+// Only the fields the dashboard shows; tags carry credentials and stay behind
+function toDashboardServer(server: CloudServer): DashboardCloudServer {
   return {
     id: server.id,
     name: server.name,
     status: server.status,
-    type: server.server_type.name,
-    location: server.location.city || server.location.name,
-    ipv4: server.public_net.ipv4?.ip ?? null,
-    created: server.created,
+    type: server.serverType,
+    location: server.location,
+    ipv4: server.ipv4,
+    created: server.createdAt,
   };
 }
 
-// Cloud servers of every Hetzner project the user is a member of
+// Cloud servers of every project the user is a member of, for every provider
 export async function getDashboardCloudProjects(): Promise<
   ServerResponse<DashboardCloudProject[]>
 > {
   return doServerActionWithAuth([], async (session) => {
-    // One failing project (bad token, rate limit) must not hide the others
-    const projects = session.user.projects.filter(
-      (p) => (p.provider ?? "hetzner") === "hetzner",
-    );
+    // One failing project (bad credentials, rate limit) must not hide the others
     return Promise.all(
-      projects.map(async (project) => {
-        const base = { id: project.id, name: project.name, role: project.role };
+      session.user.projects.map(async (project) => {
+        const base = {
+          id: project.id,
+          name: project.name,
+          provider: isCloudProviderKind(project.provider)
+            ? project.provider
+            : ("hetzner" as const),
+          role: project.role,
+        };
         try {
-          const res = await getHetznerServers(project.id);
+          const provider = await getCloudProvider(project.id);
+          const servers = await provider.listServers();
           return {
             ...base,
-            servers: res.servers.map(toDashboardServer),
-            totalServers:
-              res.meta.pagination.total_entries ?? res.servers.length,
+            servers: servers
+              .slice(0, DASHBOARD_SERVER_LIMIT)
+              .map(toDashboardServer),
+            totalServers: servers.length,
           };
         } catch (error) {
           return {

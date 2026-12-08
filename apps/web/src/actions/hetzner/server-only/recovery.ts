@@ -17,7 +17,7 @@ export async function restartTrackmaniaStack(
   serverId: number,
   tmServerNumber: number,
 ): Promise<void> {
-  if (!Number.isInteger(tmServerNumber) || tmServerNumber < 1) {
+  if (!Number.isInteger(tmServerNumber) || tmServerNumber < 0) {
     throw new ServerError(
       "Invalid Trackmania server number",
       "InvalidTMServerNumber",

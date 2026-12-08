@@ -1,4 +1,5 @@
 import { doServerActionWithAuth } from "@/lib/actions";
+import { isCloudProviderKind, type CloudProviderKind } from "@/lib/cloud/types";
 import { getClient } from "@/lib/dbclient";
 import { assertResourceId } from "@/lib/resource-id";
 import { hasPermissionSync } from "@/lib/utils";
@@ -10,6 +11,10 @@ import {
   type WatchdogSettings,
 } from "@tmcontrolpanel/shared";
 import "server-only";
+
+// Unknown values count as Hetzner, the default of the column
+const toProviderKind = (provider: string | null): CloudProviderKind =>
+  isCloudProviderKind(provider) ? provider : "hetzner";
 
 export const watchdogPermissions = (serverId: string) => [
   `servers:${serverId}:admin`,
@@ -34,6 +39,7 @@ export const watchdogSelect = Prisma.validator<Prisma.ServerWatchdogsSelect>()({
   backoffSec: true,
   hetznerProjectId: true,
   hetznerServerId: true,
+  cloudServerId: true,
   tmServerNumber: true,
 });
 
@@ -48,7 +54,7 @@ export function toWatchdogSettings(row: WatchdogRecord): WatchdogSettings {
 export interface ServerWatchdog {
   settings: WatchdogSettings;
   // Projects the current user may point a recovery action at
-  cloudProjects: { id: string; name: string }[];
+  cloudProjects: { id: string; name: string; provider: CloudProviderKind }[];
 }
 
 export async function getServerWatchdog(
@@ -71,17 +77,21 @@ export async function getServerWatchdog(
           select: watchdogSelect,
         }),
         db.cloudProjects.findMany({
-          // Recovery only drives Hetzner machines until the watchdog uses the provider layer
-          where: { deletedAt: null, provider: "hetzner" },
-          select: { id: true, name: true },
+          where: { deletedAt: null },
+          select: { id: true, name: true, provider: true },
           orderBy: [{ name: "asc" }, { id: "asc" }],
         }),
       ]);
       return {
         settings: row ? toWatchdogSettings(row) : DEFAULT_WATCHDOG_SETTINGS,
-        cloudProjects: projects.filter((project) =>
-          hasPermissionSync(session, watchdogHetznerPermissions(project.id)),
-        ),
+        cloudProjects: projects
+          .filter((project) =>
+            hasPermissionSync(session, watchdogHetznerPermissions(project.id)),
+          )
+          .map((project) => ({
+            ...project,
+            provider: toProviderKind(project.provider),
+          })),
       };
     },
   );

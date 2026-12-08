@@ -15,6 +15,10 @@ export interface ProvisionProgress {
   log: string;
 }
 
+// Image pull progress lines drown out everything useful
+const LOG_NOISE =
+  "Downloading|Extracting|Waiting|Verifying|Pulling fs layer|Download complete|Pull complete";
+
 export function startProvisioningScript(script: string): string {
   if (script.includes(HEREDOC)) {
     throw new Error("The setup script contains the heredoc delimiter");
@@ -30,7 +34,7 @@ nohup setsid bash -c 'echo $$ > ${PID}; DEBIAN_FRONTEND=noninteractive bash ${SC
 echo started`;
 }
 
-// Image pull progress lines drown out everything useful
+// Progress of the background setup script, with the filtered log tail
 export const PROVISION_STATE_SCRIPT = `if [ -f ${EXIT} ]; then
   echo "STATE|exit|$(cat ${EXIT})"
 elif [ -f ${LOG} ]; then
@@ -39,7 +43,7 @@ else
   echo "STATE|none"
 fi
 echo "---LOG---"
-grep -v -E 'Downloading|Extracting|Waiting|Verifying|Pulling fs layer|Download complete|Pull complete' ${LOG} 2>/dev/null | tail -c 6000
+grep -v -E '${LOG_NOISE}' ${LOG} 2>/dev/null | tail -c 6000
 exit 0`;
 
 export function parseProvisionState(output: string): ProvisionProgress {
@@ -87,4 +91,31 @@ export function isNodeLocalHost(host: string): boolean {
     h.startsWith("127.") ||
     h.startsWith("172.17.")
   );
+}
+
+// Cloud-init state of a machine set up through user data (Lightsail), with the output log tail
+export const CLOUD_INIT_STATE_SCRIPT = `if command -v cloud-init >/dev/null 2>&1; then
+  echo "STATE|$(cloud-init status 2>/dev/null | sed -n 's/^status: *//p' | head -n 1)"
+else
+  echo "STATE|"
+fi
+echo "---LOG---"
+grep -v -E '${LOG_NOISE}' /var/log/cloud-init-output.log 2>/dev/null | tail -c 6000
+exit 0`;
+
+export interface CloudInitProgress {
+  failed: boolean;
+  log: string;
+}
+
+export function parseCloudInitState(output: string): CloudInitProgress {
+  const [head, ...rest] = output.split("---LOG---");
+  const log = rest.join("---LOG---").replace(/^\n/, "").trimEnd();
+  const state = head
+    .split("\n")
+    .map((l) => l.trim())
+    .find((l) => l.startsWith("STATE|"))
+    ?.slice("STATE|".length);
+  // "error" covers a failed user-data script; newer releases may report "degraded" for warnings only
+  return { failed: state === "error", log };
 }

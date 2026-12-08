@@ -113,10 +113,11 @@ export default function CloudLaunchStep({
         <div className="flex flex-col gap-2 rounded-md border border-yellow-500/50 bg-yellow-500/10 p-3 text-sm">
           {warn && (
             <p role="status">
-              {failed
-                ? "The provider reports a problem with this server."
-                : "This is taking longer than expected."}{" "}
-              Check the server in your provider&apos;s console.
+              {failed && data?.log
+                ? "The setup script failed on the machine. The end of its log is below."
+                : failed
+                  ? "The provider reports a problem with this server. Check the server in your provider\u2019s console."
+                  : "This is taking longer than expected. Check the server in your provider\u2019s console."}
             </p>
           )}
           <Button
@@ -130,6 +131,16 @@ export default function CloudLaunchStep({
             Check again
           </Button>
         </div>
+      )}
+
+      {warn && data?.log && (
+        <pre
+          tabIndex={0}
+          aria-label="Setup log"
+          className="max-h-64 overflow-auto rounded-md border bg-muted/40 p-2 text-xs whitespace-pre-wrap break-all"
+        >
+          {data.log}
+        </pre>
       )}
 
       <p className="text-sm text-muted-foreground">

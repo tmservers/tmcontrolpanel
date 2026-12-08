@@ -22,6 +22,7 @@ import {
   useDashboardCloud,
 } from "@/hooks/use-dashboard";
 import { queryKeys } from "@/lib/api-client/query";
+import { PROVIDER_LABELS } from "@/lib/cloud/types";
 import { cn, generatePath, hasPermissionSync } from "@/lib/utils";
 import { useServers } from "@/providers/servers-provider";
 import { routePermissions, routes } from "@/routes";
@@ -346,10 +347,9 @@ const STATUS_VARIANT: Record<
 > = {
   running: "default",
   off: "secondary",
-  initializing: "outline",
+  creating: "outline",
   starting: "outline",
   stopping: "outline",
-  migrating: "outline",
   rebuilding: "outline",
   deleting: "destructive",
   unknown: "destructive",
@@ -410,6 +410,7 @@ function CloudProject({
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
         <span className="font-medium truncate">{project.name}</span>
+        <Badge variant="secondary">{PROVIDER_LABELS[project.provider]}</Badge>
         <Hint label="Your role in this project">
           <Badge variant="outline">{project.role}</Badge>
         </Hint>
@@ -444,8 +445,9 @@ function CloudProject({
               <div className="flex flex-1 flex-col min-w-0">
                 <span className="truncate font-medium">{server.name}</span>
                 <span className="truncate text-xs text-muted-foreground">
-                  {server.type.toUpperCase()} · {server.location}
-                  {server.ipv4 && ` · ${server.ipv4}`}
+                  {[server.type.toUpperCase(), server.location, server.ipv4]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </span>
               </div>
               <Hint label="Server status reported by the provider">

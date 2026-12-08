@@ -6,7 +6,9 @@ import {
 import { logAudit } from "@/actions/database/server-only/audit-logs";
 import { doServerActionWithAuth } from "@/lib/actions";
 import {
+  CLOUD_INIT_STATE_SCRIPT,
   PROVISION_STATE_SCRIPT,
+  parseCloudInitState,
   parseProvisionState,
 } from "@/lib/cloud/ssh-provisioning";
 import {
@@ -106,6 +108,30 @@ async function sshProvisioningStage(
   return { stage, log: progress.log };
 }
 
+// Lightsail: a running machine whose user-data script failed would otherwise show "installing" forever
+async function cloudInitStage(
+  projectId: string,
+  server: CloudServer,
+): Promise<{ stage: CloudProvisioningStage; log: string | null }> {
+  try {
+    const conn = await connectToCloudMachine(projectId, server);
+    try {
+      const progress = parseCloudInitState(
+        (await runSSHScript(conn, CLOUD_INIT_STATE_SCRIPT)).output,
+      );
+      return {
+        stage: progress.failed ? "failed" : "installing",
+        log: progress.log || null,
+      };
+    } finally {
+      conn.end();
+    }
+  } catch {
+    // SSH comes up partway through boot; until then there is nothing to report
+    return { stage: "installing", log: null };
+  }
+}
+
 export async function getCloudStacks(
   projectId: string,
   serverId: string,
@@ -154,8 +180,11 @@ export async function getCloudProvisioning(
         server,
         panelConnected,
       ));
-      if (!canReadCredentials(session, projectId)) log = null;
+    } else if (stage === "installing") {
+      ({ stage, log } = await cloudInitStage(projectId, server));
     }
+    // The setup log traces commands that carry stack passwords
+    if (!canReadCredentials(session, projectId)) log = null;
 
     return {
       stage,

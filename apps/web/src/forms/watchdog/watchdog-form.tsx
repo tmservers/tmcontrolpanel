@@ -5,6 +5,7 @@ import FormElement from "@/components/form/form-element";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import { queryKeys } from "@/lib/api-client/query";
+import { PROVIDER_LABELS } from "@/lib/cloud/types";
 import { getErrorMessage } from "@/lib/utils";
 import type { ServerWatchdog } from "@/services/database/watchdog";
 import { ServerError } from "@/types/responses";
@@ -39,11 +40,15 @@ export default function WatchdogForm({
     defaultValues: toFormValues(watchdog.settings),
   });
   const action = useWatch({ control: form.control, name: "action" });
+  const projectId = useWatch({
+    control: form.control,
+    name: "hetznerProjectId",
+  });
 
   // A server admin may see a target in a project they have no rights on
   const storedProject = watchdog.settings.hetznerProjectId;
   const projectOptions = watchdog.cloudProjects.map((project) => ({
-    label: project.name,
+    label: `${project.name} (${PROVIDER_LABELS[project.provider]})`,
     value: project.id,
   }));
   if (
@@ -55,6 +60,12 @@ export default function WatchdogForm({
       value: storedProject,
     });
   }
+
+  // A project the user can't see keeps whichever target field it was saved with
+  const selected = watchdog.cloudProjects.find((p) => p.id === projectId);
+  const hetznerTarget = selected
+    ? selected.provider === "hetzner"
+    : watchdog.settings.cloudServerId === null;
 
   async function onSubmit(values: WatchdogSettings) {
     try {
@@ -154,11 +165,11 @@ export default function WatchdogForm({
           <>
             <p className="text-sm text-muted-foreground">
               Setting or changing a recovery action or its target requires admin
-              rights on the Hetzner project.
+              rights on the cloud project.
             </p>
             <FormElement
               name="hetznerProjectId"
-              label="Hetzner project"
+              label="Cloud project"
               type="select"
               placeholder={
                 projectOptions.length
@@ -168,20 +179,31 @@ export default function WatchdogForm({
               options={projectOptions}
               isRequired
             />
-            <FormElement
-              name="hetznerServerId"
-              tooltip="The Hetzner Cloud server that runs this Trackmania server."
-              label="Hetzner server ID"
-              type="number"
-              min={1}
-              isRequired
-            />
+            {hetznerTarget ? (
+              <FormElement
+                key="hetznerServerId"
+                name="hetznerServerId"
+                tooltip="The Hetzner Cloud server that runs this Trackmania server."
+                label="Hetzner server ID"
+                type="number"
+                min={1}
+                isRequired
+              />
+            ) : (
+              <FormElement
+                key="cloudServerId"
+                name="cloudServerId"
+                tooltip="The machine that runs this Trackmania server, as named on the cloud project page."
+                label="Machine name"
+                isRequired
+              />
+            )}
             <FormElement
               name="tmServerNumber"
               label="Trackmania server number"
               type="number"
-              description="The stack number on the machine, needed for a container restart."
-              min={1}
+              description="The stack number on the machine (the first server is 0), needed for a container restart."
+              min={0}
               max={64}
               isRequired={action === "restart"}
             />

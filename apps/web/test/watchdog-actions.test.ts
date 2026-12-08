@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   upsert: vi.fn(),
   audit: vi.fn(),
   publish: vi.fn(),
+  getServer: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
@@ -36,6 +37,9 @@ vi.mock("@/lib/logger", () => ({
 }));
 vi.mock("@/lib/sentry/report", () => ({ reportException: vi.fn() }));
 vi.mock("@/lib/gbx-service", () => ({ publishServerEvent: mocks.publish }));
+vi.mock("@/lib/cloud/registry", () => ({
+  getCloudProvider: async () => ({ getServer: mocks.getServer }),
+}));
 
 import { saveServerWatchdog } from "@/actions/database/watchdog";
 
@@ -71,6 +75,7 @@ describe("saveServerWatchdog Hetzner rule", () => {
     signIn();
     mocks.findServer.mockResolvedValue({ id: serverId });
     mocks.findProject.mockResolvedValue({ id: "project-a" });
+    mocks.getServer.mockResolvedValue({ id: "machine-a" });
     mocks.findWatchdog.mockResolvedValue(null);
     mocks.upsert.mockImplementation(({ update }) => update);
   });
@@ -137,5 +142,50 @@ describe("saveServerWatchdog Hetzner rule", () => {
   it("does not trust a target stored with notify", async () => {
     mocks.findWatchdog.mockResolvedValue({ ...restart, action: "notify" });
     await expectRejected(restart);
+  });
+
+  describe("cloud provider targets", () => {
+    const cloudRestart: WatchdogSettings = {
+      ...restart,
+      hetznerServerId: 42,
+      cloudServerId: "machine-a",
+      tmServerNumber: 0,
+    };
+
+    beforeEach(() => {
+      signIn([{ id: "project-a", role: "Admin" }]);
+      mocks.findProject.mockResolvedValue({
+        id: "project-a",
+        provider: "lightsail",
+      });
+    });
+
+    it("clears the Hetzner target and accepts stack zero", async () => {
+      const result = await saveServerWatchdog(serverId, cloudRestart);
+      expect(result.error).toBeUndefined();
+      expect(mocks.upsert).toHaveBeenCalledWith(
+        expect.objectContaining({
+          create: expect.objectContaining({
+            hetznerServerId: null,
+            cloudServerId: "machine-a",
+            tmServerNumber: 0,
+          }),
+          update: expect.objectContaining({
+            hetznerServerId: null,
+            cloudServerId: "machine-a",
+            tmServerNumber: 0,
+          }),
+        }),
+      );
+    });
+
+    it("rejects a missing cloud target", async () => {
+      await expectRejected({ ...cloudRestart, cloudServerId: null });
+    });
+
+    it("rejects a cloud target absent from the project", async () => {
+      mocks.getServer.mockResolvedValue(null);
+      await expectRejected(cloudRestart);
+    });
   });
 });

@@ -1,10 +1,12 @@
 "use server";
 
 import { doServerActionWithAuth } from "@/lib/actions";
+import { getCloudProvider } from "@/lib/cloud/registry";
 import { getClient } from "@/lib/dbclient";
 import { publishServerEvent } from "@/lib/gbx-service";
 import { assertResourceId } from "@/lib/resource-id";
 import { hasPermissionSync } from "@/lib/utils";
+import { assertCloudServerId } from "@/services/cloud/servers";
 import {
   toWatchdogSettings,
   watchdogHetznerPermissions,
@@ -19,22 +21,34 @@ import {
 import type { Session } from "next-auth";
 import { withAudit } from "./server-only/audit-logs";
 
-// A recovery action controls a Hetzner machine, so server admin rights alone don't grant it
-async function requireHetznerTarget(
+// A recovery action controls a cloud machine, so server admin rights alone don't grant it.
+// Returns the settings with only the target field of the project's provider kept.
+async function requireCloudTarget(
   session: Session,
   serverId: string,
   next: WatchdogSettings,
-): Promise<void> {
-  if (next.action === "notify") return;
+): Promise<WatchdogSettings> {
+  if (next.action === "notify") return next;
   const projectId = next.hetznerProjectId;
   assertResourceId(projectId);
   const db = getClient();
   const project = await db.cloudProjects.findFirst({
     where: { id: projectId, deletedAt: null },
-    select: { id: true },
+    select: { id: true, provider: true },
   });
   if (!project) {
-    throw new ServerError("Hetzner project not found", "NotFound");
+    throw new ServerError("Cloud project not found", "NotFound");
+  }
+
+  const hetzner = (project.provider ?? "hetzner") === "hetzner";
+  const target: WatchdogSettings = hetzner
+    ? { ...next, cloudServerId: null }
+    : { ...next, hetznerServerId: null };
+  if (hetzner ? !target.hetznerServerId : !target.cloudServerId) {
+    throw new ServerError(
+      "Enter the machine this server runs on",
+      "ValidationError",
+    );
   }
 
   const current = await db.serverWatchdogs.findUnique({
@@ -43,19 +57,29 @@ async function requireHetznerTarget(
   });
   // Targets stored with "notify" were never checked, and a new action needs approval too
   const approved =
-    current?.action === next.action &&
-    current.hetznerProjectId === next.hetznerProjectId &&
-    current.hetznerServerId === next.hetznerServerId &&
-    current.tmServerNumber === next.tmServerNumber;
-  if (
-    !approved &&
-    !hasPermissionSync(session, watchdogHetznerPermissions(projectId))
-  ) {
+    current?.action === target.action &&
+    current.hetznerProjectId === target.hetznerProjectId &&
+    current.hetznerServerId === target.hetznerServerId &&
+    current.cloudServerId === target.cloudServerId &&
+    current.tmServerNumber === target.tmServerNumber;
+  if (approved) return target;
+  if (!hasPermissionSync(session, watchdogHetznerPermissions(projectId))) {
     throw new ServerError(
-      "You need admin rights on the Hetzner project to set up this recovery action",
+      "You need admin rights on the cloud project to set up this recovery action",
       "Unauthorized",
     );
   }
+  if (!hetzner) {
+    const provider = await getCloudProvider(projectId);
+    assertCloudServerId(target.cloudServerId!);
+    if (!(await provider.getServer(target.cloudServerId!))) {
+      throw new ServerError(
+        "That machine is not in the cloud project",
+        "NotFound",
+      );
+    }
+  }
+  return target;
 }
 
 export async function saveServerWatchdog(
@@ -73,13 +97,13 @@ export async function saveServerWatchdog(
           "ValidationError",
         );
       }
-      const values = parsed.data;
+      let values = parsed.data;
       const server = await getClient().servers.findFirst({
         where: { id: serverId, deletedAt: null },
         select: { id: true },
       });
       if (!server) throw new ServerError("Server not found", "NotFound");
-      await requireHetznerTarget(session, serverId, values);
+      values = await requireCloudTarget(session, serverId, values);
 
       const saved = await withAudit(
         (tx) =>

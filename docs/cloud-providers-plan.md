@@ -4,7 +4,7 @@ Goal: provision and manage Trackmania machines on more than one cloud. Hetzner C
 
 ## Status (2026-12-08)
 
-Phases 1-5 are done on `feat/cloud-providers`; phase 6 (watchdog and dashboard) is next. Not merged yet.
+Phases 1-6 are done on `feat/cloud-providers`; phase 7 (Hetzner migration) is next. Not merged yet.
 
 | Phase                        | State | Commit     |
 | ---------------------------- | ----- | ---------- |
@@ -13,9 +13,9 @@ Phases 1-5 are done on `feat/cloud-providers`; phase 6 (watchdog and dashboard) 
 | 3. Servers through the layer | Done  | `db69700d` |
 | Rename to cloud projects     | Done  | `70ed3ab3` |
 | 4. Provisioning              | Done  | `4d4d3d6c` |
-| 5. Own VPS                   | Done  |            |
-| 6. Watchdog and dashboard    | Next  |            |
-| 7. Hetzner migration         | Open  |            |
+| 5. Own VPS                   | Done  | `899639ef` |
+| 6. Watchdog and dashboard    | Done  |            |
+| 7. Hetzner migration         | Next  |            |
 | 8. EC2 On-Demand             | Open  |            |
 | 9. Docs                      | Open  |            |
 
@@ -40,18 +40,20 @@ Not verified yet:
 Known gaps:
 
 - Quick setup lists Hetzner projects only; Lightsail uses the create dialog on its project page until quick setup moves onto the layer (phase 7).
-- The dashboard cloud card lists Hetzner projects only (Lightsail and own VPS are left out) and the watchdog only recovers Hetzner machines (phase 6).
 - Own VPS: a failed setup keeps stack 0 in the machine's tags until a retry succeeds; deleting every stack from a set-up machine leaves "Set up" offered although the backend refuses it (add a Trackmania server instead).
 - Admins of an own-VPS project can make the panel open SSH and TCP connections to any host and port, and the status probe shows whether a port is open.
 - Deleting a Trackmania server keeps its panel server, and stack numbers aren't reused, so a machine stops accepting new servers once slot 9 was used. Lightsail's 50-tag limit allows about 8 stacks.
-- Existing Hetzner bug: restart and watchdog recovery refuse stack 0 (`tmServerNumber < 1` in `actions/hetzner/server-only/recovery.ts`), although every machine's first server is stack 0.
 
-Next (phase 6, watchdog and dashboard):
+- The watchdog target is typed by hand (Hetzner server ID or machine name); there is no machine picker yet.
+- Lightsail failure detection relies on `cloud-init status` reporting `error`; a script killed without cloud-init noticing still shows "installing".
 
-1. Dashboard cloud card lists every provider through the layer.
-2. Watchdog recovery through `CloudProvider`: restart the stack, then reboot (SSH for own VPS), then reset only where `power` is available.
-3. Fix the stack-0 refusal in `actions/hetzner/server-only/recovery.ts` on the way.
-4. Detect a failed cloud-init on Lightsail (machine running but setup dead) instead of "installing" forever.
+Phase 6 added:
+
+- The dashboard cloud card lists every project through the provider layer, with the provider shown per project.
+- Watchdog recovery for every provider: restart runs the stack's `restart.sh` over SSH; reboot is a Hetzner reset, a Lightsail reboot, or an SSH reboot on an own VPS. The target is `hetznerServerId` for Hetzner projects and `cloudServerId` otherwise; stack 0 is accepted, also by the Hetzner restart.
+- A Lightsail machine whose setup script failed shows "failed" with the end of the cloud-init log instead of "installing" forever. The log is only shown to users who may read stack credentials.
+
+Next: phase 7 (Hetzner migration), see Phases below.
 
 ## Requirements
 
@@ -148,8 +150,8 @@ Why: Lightsail bills a stopped instance at the full bundle price. EC2 bills per 
 3. **Servers through the layer (done):** project page server list, details, power actions, metrics and provisioning status read through `CloudProvider`; Hetzner-only tabs (networks, volumes) hidden by capability.
 4. **Provisioning (done):** non-Hetzner projects create machines through the layer (one machine, stack 0, optional controller with a local database) and add, delete, restart and stop Trackmania stacks via `CloudServers`; logs and provisioning status read through the layer. Host-key pinning works for both `hetzner_servers` and `cloud_servers`. Hetzner keeps its own simple, advanced and quick setup until phase 7, and quick setup lists Hetzner projects only; moving quick setup onto the layer follows with the Hetzner migration. Limits: stacks 0-9 (firewall ports) and, on Lightsail, the 50-tag limit (about 8 stacks).
 5. **Own VPS (done):** `custom` provider, manual machine registration, preflight check, SSH provisioning, unlink. Root login only; a sudo user and the `ufw` rule offer are left out.
-6. **Watchdog and dashboard (next):** recovery through the layer, dashboard lists all providers.
-7. **Hetzner migration:** copy `HetznerServers` into `CloudServers`, switch Hetzner callers, then drop the old table and columns. Optionally rename the `hetzner_projects` tables and `hetzner:*` permissions.
+6. **Watchdog and dashboard (done):** recovery through the layer, dashboard lists all providers, stack 0 accepted by Hetzner restart, failed Lightsail setup detected.
+7. **Hetzner migration (next):** copy `HetznerServers` into `CloudServers`, switch Hetzner callers, then drop the old table and columns. Optionally rename the `hetzner_projects` tables and `hetzner:*` permissions.
 8. **EC2 On-Demand:** `ec2` provider and project type, adapter over `@aws-sdk/client-ec2` (default VPC, per-machine security group, Elastic IP, gp3 disk), Pricing API prices, CloudWatch metrics, then schedules and idle auto-stop with watchdog awareness. Comes after phase 6 so the watchdog already works through the layer.
 9. **Docs:** README/user docs for Lightsail and EC2 setup, both IAM policies, cost notes (Lightsail transfer allowance and static IP; EC2 IPv4, egress, EBS while stopped, CPU credits) and own-VPS requirements.
 

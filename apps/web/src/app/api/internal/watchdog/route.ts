@@ -1,3 +1,7 @@
+import {
+  rebootCloudMachine,
+  restartCloudStack,
+} from "@/actions/cloud/server-only/recovery";
 import { logAudit } from "@/actions/database/server-only/audit-logs";
 import {
   resetHetznerServer,
@@ -26,7 +30,7 @@ const reply = (body: WatchdogRecoveryResponse, status = 200) =>
   NextResponse.json(body, { status });
 
 // Recovery requested by the GBX health watchdog. The action and target come from the stored
-// settings, which only Hetzner admins can point at a machine; the request can't choose either.
+// settings, which only cloud project admins can point at a machine; the request can't choose either.
 export async function POST(request: Request) {
   if (!internalTokenConfigured()) {
     return reply({ ok: false, error: "Not found" }, 404);
@@ -60,20 +64,24 @@ export async function POST(request: Request) {
   const {
     hetznerProjectId: projectId,
     hetznerServerId,
+    cloudServerId,
     tmServerNumber,
   } = settings;
-  if (!projectId || !hetznerServerId) {
-    return reply({ ok: false, error: "No Hetzner machine is linked" }, 409);
-  }
-  if (action === "restart" && !tmServerNumber) {
+  if (action === "restart" && tmServerNumber === null) {
     return reply({ ok: false, error: "No Trackmania server number set" }, 409);
   }
-  const project = await getClient().cloudProjects.findFirst({
-    where: { id: projectId, deletedAt: null },
-    select: { id: true },
-  });
+  const project = projectId
+    ? await getClient().cloudProjects.findFirst({
+        where: { id: projectId, deletedAt: null },
+        select: { id: true, provider: true },
+      })
+    : null;
   if (!project) {
-    return reply({ ok: false, error: "The Hetzner project is gone" }, 409);
+    return reply({ ok: false, error: "The cloud project is gone" }, 409);
+  }
+  const hetzner = (project.provider ?? "hetzner") === "hetzner";
+  if (hetzner ? !hetznerServerId : !cloudServerId) {
+    return reply({ ok: false, error: "No machine is linked" }, 409);
   }
 
   const redis = await getRedisClient();
@@ -88,12 +96,27 @@ export async function POST(request: Request) {
     return reply({ ok: false, error: "A recovery is already running" }, 429);
   }
 
-  const details = { action, reason, attempt, hetznerServerId, tmServerNumber };
+  const details = {
+    action,
+    reason,
+    attempt,
+    provider: project.provider ?? "hetzner",
+    ...(hetzner ? { hetznerServerId } : { cloudServerId }),
+    tmServerNumber,
+  };
   try {
-    if (action === "restart") {
-      await restartTrackmaniaStack(projectId, hetznerServerId, tmServerNumber!);
+    if (hetzner && action === "restart") {
+      await restartTrackmaniaStack(
+        project.id,
+        hetznerServerId!,
+        tmServerNumber!,
+      );
+    } else if (hetzner) {
+      await resetHetznerServer(project.id, hetznerServerId!);
+    } else if (action === "restart") {
+      await restartCloudStack(project.id, cloudServerId!, tmServerNumber!);
     } else {
-      await resetHetznerServer(projectId, hetznerServerId);
+      await rebootCloudMachine(project.id, cloudServerId!);
     }
   } catch (error) {
     const message = getErrorMessage(error).slice(-500);

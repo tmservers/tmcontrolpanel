@@ -98,6 +98,7 @@ export function createCustomProvider(projectId: string): CloudProvider {
       power: false,
       metrics: false,
       provisioning: "ssh",
+      schedules: false,
     },
 
     async listServers() {

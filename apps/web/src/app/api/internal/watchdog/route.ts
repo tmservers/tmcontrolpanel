@@ -89,6 +89,23 @@ export async function POST(request: Request) {
     return reply({ ok: false, error: "No machine is linked" }, 409);
   }
 
+  if (!hetzner) {
+    const machine = await getClient().cloudServers.findFirst({
+      where: {
+        projectId: project.id,
+        externalId: cloudServerId,
+        deletedAt: null,
+      },
+      select: { stoppedOnPurposeAt: true },
+    });
+    if (machine?.stoppedOnPurposeAt) {
+      return reply(
+        { ok: false, error: "The machine was stopped on purpose" },
+        409,
+      );
+    }
+  }
+
   const redis = await getRedisClient();
   const locked = await redis.set(
     `watchdog:recovery:${serverId}`,

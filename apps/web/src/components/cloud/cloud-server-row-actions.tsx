@@ -26,6 +26,7 @@ import { MoreHorizontal } from "lucide-react";
 import { useSession } from "next-auth/react";
 import { useState, useTransition } from "react";
 import { toast } from "sonner";
+import CloudPowerScheduleModal from "./cloud-power-schedule-modal";
 import CloudServerMetricsModal from "./cloud-server-metrics";
 import CloudStacksModal from "./cloud-stacks";
 import CustomMachineModal from "./custom/custom-machine-modal";
@@ -53,6 +54,7 @@ export default function CloudServerRowActions({
   const [isPending, startTransition] = useTransition();
   const [confirm, setConfirm] = useState<ConfirmAction | null>(null);
   const [isMetricsOpen, setIsMetricsOpen] = useState(false);
+  const [isScheduleOpen, setIsScheduleOpen] = useState(false);
   const [isStacksOpen, setIsStacksOpen] = useState(false);
   const [setupStep, setSetupStep] = useState<"preflight" | "progress">();
   const [isUnlinkOpen, setIsUnlinkOpen] = useState(false);
@@ -170,6 +172,11 @@ export default function CloudServerRowActions({
               Metrics
             </DropdownMenuItem>
           )}
+          {canManage && capabilities?.schedules && (
+            <DropdownMenuItem onClick={() => setIsScheduleOpen(true)}>
+              Schedule
+            </DropdownMenuItem>
+          )}
           {canManage && capabilities?.power && server.status === "off" && (
             <>
               <DropdownMenuSeparator />
@@ -244,6 +251,12 @@ export default function CloudServerRowActions({
 
       <Modal isOpen={isStacksOpen} setIsOpen={setIsStacksOpen}>
         <CloudStacksModal data={{ projectId, server }} />
+      </Modal>
+
+      <Modal isOpen={isScheduleOpen} setIsOpen={setIsScheduleOpen}>
+        <CloudPowerScheduleModal
+          data={{ projectId, serverId: server.id, serverName: server.name }}
+        />
       </Modal>
 
       <Modal isOpen={isMetricsOpen} setIsOpen={setIsMetricsOpen}>

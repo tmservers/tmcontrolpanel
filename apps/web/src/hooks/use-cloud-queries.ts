@@ -1,5 +1,6 @@
 import {
   getCloudLocations,
+  getCloudPowerSchedule,
   getCloudProject,
   getCloudProvisioning,
   getCloudServerMetrics,
@@ -79,6 +80,17 @@ export const useCloudStacks = (
         "GetCloudStacksError",
       ),
     enabled: enabled && !!projectId && !!serverId,
+  });
+
+export const useCloudPowerSchedule = (projectId: string, serverId: string) =>
+  useQuery({
+    queryKey: queryKeys.cloud.powerSchedule(projectId, serverId),
+    queryFn: ({ signal }) =>
+      unwrap(
+        getCloudPowerSchedule(projectId, serverId, signal),
+        "GetCloudPowerScheduleError",
+      ),
+    enabled: !!projectId && !!serverId,
   });
 
 export const useCustomMachineAccess = (projectId: string, serverId: string) =>

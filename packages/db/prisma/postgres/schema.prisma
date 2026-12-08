@@ -177,6 +177,9 @@ model CloudServers {
   host                String?         @db.VarChar(255)
   sshPort             Int?
   tags                Json?
+  // Set when the panel stopped the machine on purpose (schedule, idle or power off)
+  stoppedOnPurposeAt  DateTime?
+  powerSchedule       CloudPowerSchedules?
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -186,6 +189,25 @@ model CloudServers {
   @@unique([projectId, externalId])
   @@index([projectId])
   @@map("cloud_servers")
+}
+
+// Weekly start/stop windows and idle auto-stop of one cloud machine
+model CloudPowerSchedules {
+  cloudServerId   String       @id
+  cloudServer     CloudServers @relation(fields: [cloudServerId], references: [id], onDelete: Cascade)
+  enabled         Boolean      @default(false)
+  timezone        String       @default("UTC") @db.VarChar(64)
+  // [{ day: 0-6 (Sunday 0), start: "HH:MM", stop: "HH:MM" }]; a stop at or before start ends the next day
+  windows         Json
+  idleStopMinutes Int          @default(0)
+  // Last window state the scheduler applied ("on" or "off"); it acts only on changes
+  scheduleState   String?      @db.VarChar(8)
+  lastActiveAt    DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("cloud_power_schedules")
 }
 
 model CloudProjectUser {

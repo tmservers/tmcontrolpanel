@@ -119,6 +119,8 @@ export interface CloudCapabilities {
   metrics: boolean;
   // How the setup script reaches a new machine
   provisioning: "user-data" | "ssh";
+  // Start/stop schedules and idle auto-stop; only where a stopped machine stops costing compute
+  schedules: boolean;
 }
 
 export interface CloudProvider {

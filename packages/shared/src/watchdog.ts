@@ -117,3 +117,10 @@ export interface WatchdogRecoveryResponse {
   ok: boolean;
   error?: string;
 }
+
+export interface CloudPowerTickResponse {
+  ok: boolean;
+  skipped?: boolean;
+  actions?: number;
+  error?: string;
+}

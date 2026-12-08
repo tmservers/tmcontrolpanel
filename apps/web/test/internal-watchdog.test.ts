@@ -3,6 +3,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 const mocks = vi.hoisted(() => ({
   findServer: vi.fn(),
   findProject: vi.fn(),
+  findCloudServer: vi.fn(),
   redisSet: vi.fn(),
   restartCloudStack: vi.fn(),
   rebootCloudMachine: vi.fn(),
@@ -26,6 +27,7 @@ vi.mock("@/lib/dbclient", () => ({
   getClient: () => ({
     servers: { findFirst: mocks.findServer },
     cloudProjects: { findFirst: mocks.findProject },
+    cloudServers: { findFirst: mocks.findCloudServer },
   }),
 }));
 vi.mock("@/lib/internal-auth", () => ({
@@ -70,6 +72,7 @@ beforeEach(() => {
     id: "project-a",
     provider: "lightsail",
   });
+  mocks.findCloudServer.mockResolvedValue({ stoppedOnPurposeAt: null });
   mocks.redisSet.mockResolvedValue("OK");
 });
 
@@ -127,4 +130,15 @@ it("returns 409 for a non-numeric Hetzner target", async () => {
     error: "No machine is linked",
   });
   expect(mocks.restartTrackmaniaStack).not.toHaveBeenCalled();
+});
+
+it("does not recover a non-Hetzner machine stopped on purpose", async () => {
+  mocks.findCloudServer.mockResolvedValue({ stoppedOnPurposeAt: new Date() });
+  const response = await POST(request("restart"));
+  expect(response.status).toBe(409);
+  expect(await response.json()).toMatchObject({
+    error: "The machine was stopped on purpose",
+  });
+  expect(mocks.restartCloudStack).not.toHaveBeenCalled();
+  expect(mocks.rebootCloudMachine).not.toHaveBeenCalled();
 });

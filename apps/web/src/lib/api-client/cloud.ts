@@ -5,6 +5,7 @@ import type {
   CloudServer,
   CloudServerType,
 } from "@/lib/cloud/types";
+import type { CloudPowerSchedule } from "@/services/cloud/power";
 import type {
   CloudProjectInfo,
   CustomMachineAccess,
@@ -49,6 +50,17 @@ export const getCloudStacks = (
 ): Promise<ServerResponse<CloudStack[]>> =>
   apiGet(
     `${project(projectId)}/servers/${encodeURIComponent(serverId)}/stacks`,
+    undefined,
+    { signal },
+  );
+
+export const getCloudPowerSchedule = (
+  projectId: string,
+  serverId: string,
+  signal?: AbortSignal,
+): Promise<ServerResponse<CloudPowerSchedule>> =>
+  apiGet(
+    `${project(projectId)}/servers/${encodeURIComponent(serverId)}/power-schedule`,
     undefined,
     { signal },
   );

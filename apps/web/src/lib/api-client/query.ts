@@ -117,6 +117,8 @@ export const queryKeys = {
       ["cloud", projectId, "servers", serverId, "stacks"] as const,
     access: (projectId: string, serverId: string) =>
       ["cloud", projectId, "servers", serverId, "access"] as const,
+    powerSchedule: (projectId: string, serverId: string) =>
+      ["cloud", projectId, "servers", serverId, "power-schedule"] as const,
     // Outside "servers", so refreshing the list doesn't rerun the checks
     provisioning: (
       projectId: string,

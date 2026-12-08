@@ -12,6 +12,7 @@ import { ServerError, type ServerResponse } from "@/types/responses";
 import { logAudit } from "../database/server-only/audit-logs";
 import { connectToCloudMachine } from "./server-only/machines";
 import { forgetRecentlyCreated } from "./server-only/panel-target";
+import { startMachine, stopMachineOnPurpose } from "./server-only/power";
 
 export type CloudPowerAction = "on" | "off" | "reboot";
 const POWER_ACTIONS: CloudPowerAction[] = ["on", "off", "reboot"];
@@ -31,12 +32,14 @@ export async function cloudServerPower(
       }
       const provider = await getCloudProvider(projectId);
       // The credentials scope the lookup, so a found server belongs to this project
-      if (!(await provider.getServer(serverId))) {
+      const server = await provider.getServer(serverId);
+      if (!server) {
         throw new ServerError("Server not found", "CloudServerNotFound");
       }
       try {
-        if (action === "on") await provider.powerOn(serverId);
-        else if (action === "off") await provider.powerOff(serverId);
+        if (action === "on") await startMachine(projectId, provider, server);
+        else if (action === "off")
+          await stopMachineOnPurpose(projectId, provider, server);
         else await provider.reboot(serverId);
       } catch (error) {
         await logAudit(

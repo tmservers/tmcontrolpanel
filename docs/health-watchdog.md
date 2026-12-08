@@ -23,6 +23,8 @@ Choose one action for an unhealthy server:
 
 Restart and reboot need a linked cloud project and machine: the numeric server ID for Hetzner projects, the machine name for Lightsail and own-VPS projects. Restart also needs the Trackmania server number on that machine; the first server is 0. Only admins of that project can link it.
 
+When the panel stops a cloud machine on purpose (the power menu, a schedule or idle auto-stop), it disconnects the machine's panel servers so the watchdog stands down, and refuses recovery until the machine is started again.
+
 The GBX service needs `PANEL_INTERNAL_URL` and `PANEL_INTERNAL_TOKEN` to request restart or power-cycle actions. The token must meet the minimum secret length. If either setting is missing, recovery attempts are reported as failed.
 
 ## Recovery behavior

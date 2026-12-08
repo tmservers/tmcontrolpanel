@@ -216,6 +216,7 @@ export function createEc2Provider(
       power: true,
       metrics: true,
       provisioning: "user-data",
+      schedules: true,
     },
     async listServers() {
       const output: CloudServer[] = [];

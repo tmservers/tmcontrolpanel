@@ -4,7 +4,7 @@ Goal: provision and manage Trackmania machines on more than one cloud. Hetzner C
 
 ## Status (2026-12-08)
 
-Phases 1-6, the first three steps of phase 7 (Hetzner key records, watchdog target, quick setup) and the first part of phase 8 (EC2 provider) are done on `feat/cloud-providers`. Not merged yet.
+Phases 1-6, the first three steps of phase 7 (Hetzner key records, watchdog target, quick setup) and phase 8 (EC2 provider, schedules and idle auto-stop) are done on `feat/cloud-providers`. Not merged yet.
 
 | Phase                        | State | Commit     |
 | ---------------------------- | ----- | ---------- |
@@ -16,7 +16,7 @@ Phases 1-6, the first three steps of phase 7 (Hetzner key records, watchdog targ
 | 5. Own VPS                   | Done  | `899639ef` |
 | 6. Watchdog and dashboard    | Done  | `00af01f4` |
 | 7. Hetzner migration         | Part  |            |
-| 8. EC2 On-Demand             | Part  |            |
+| 8. EC2 On-Demand             | Done  |            |
 | 9. Docs                      | Open  |            |
 
 What works today:
@@ -78,7 +78,13 @@ Phase 8a (EC2 provider):
 - Locations are availability zones; prices come from the Pricing API per type and are listed only for zones that sell the type. Metrics are CloudWatch basic monitoring.
 - Nothing has run against a real AWS account yet.
 
-Next (phase 8b): weekly start/stop schedules and idle auto-stop, with the watchdog skipping machines stopped on purpose.
+Phase 8b (schedules and idle auto-stop, EC2 only via the `schedules` capability):
+
+- Per machine (`cloud_power_schedules`): weekly windows in a time zone (a stop at or before the start ends the next day) and an optional idle stop after 15-1440 minutes. The schedule acts only when the window state changes, so a manual start or stop holds until the next boundary; saving records the current state, so it acts from the next boundary on.
+- Idle means every panel server pointing at the machine's IP reports no players (spectators count as players). A server the panel can't reach counts as empty; if the GBX service can't be asked, the machine counts as busy. A fresh start gets the full idle period as grace.
+- The GBX service calls `POST /api/internal/cloud-power/tick` once a minute from one process (a `SingletonJob` on the fronts); the panel holds a 55-second Redis lock so runs stay a minute apart.
+- Stopping (schedule, idle or the power menu) disconnects the linked panel servers first, so the watchdog stands down, and sets `cloud_servers.stoppedOnPurposeAt`; the watchdog recovery route refuses such machines. Starting clears the mark and reconnects the panel servers, whose supervisor keeps retrying while the machine boots.
+- Limits: the disconnect is in-memory in the GBX service, so a GBX restart while the machine is stopped lets the watchdog report it offline (recovery is still refused). A panel server disconnected by an admin counts as empty even if players are on the dedicated server.
 
 Next (phase 7, remaining step):
 

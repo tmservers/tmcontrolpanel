@@ -156,6 +156,13 @@ export const createProjectInput = z
           path: ["apiTokens"],
           message: "Lightsail projects use AWS credentials",
         });
+    } else if (input.provider === "custom") {
+      if (input.region || input.awsCredentials || input.apiTokens?.length)
+        ctx.addIssue({
+          code: "custom",
+          path: ["provider"],
+          message: "Own VPS projects have no cloud credentials",
+        });
     } else if (input.region || input.awsCredentials) {
       ctx.addIssue({
         code: "custom",

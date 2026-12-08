@@ -6,19 +6,27 @@ import {
 import { logAudit } from "@/actions/database/server-only/audit-logs";
 import { doServerActionWithAuth } from "@/lib/actions";
 import {
+  PROVISION_STATE_SCRIPT,
+  parseProvisionState,
+} from "@/lib/cloud/ssh-provisioning";
+import {
   MAX_STACK_NUMBER,
   listStacks,
   type CloudStack,
 } from "@/lib/cloud/stacks";
-import type { CloudServerStatus } from "@/lib/cloud/types";
+import type { CloudServer, CloudServerStatus } from "@/lib/cloud/types";
 import { getClient } from "@/lib/dbclient";
 import { gbxService } from "@/lib/gbx-service";
 import { assertResourceId } from "@/lib/resource-id";
-import { executeSSHScript } from "@/lib/ssh";
+import { executeSSHScript, runSSHScript } from "@/lib/ssh";
 import { getErrorMessage } from "@/lib/utils";
 import { ServerError, type ServerResponse } from "@/types/responses";
 import "server-only";
-import { assertCloudServerId, viewPermissions } from "./servers";
+import {
+  assertCloudServerId,
+  canReadCredentials,
+  viewPermissions,
+} from "./servers";
 
 export type CloudLogTarget = "dedicated" | "filemanager" | "servercontroller";
 const LOG_TARGETS: CloudLogTarget[] = [
@@ -44,6 +52,8 @@ export interface CloudProvisioningStatus {
   createdAt: string;
   // Null when no panel server is linked to this machine
   panelConnected: boolean | null;
+  // Tail of the setup log, for machines set up over SSH (own VPS)
+  log: string | null;
 }
 
 export function cloudProvisioningStage(
@@ -63,6 +73,37 @@ export function cloudProvisioningStage(
     default:
       return "failed";
   }
+}
+
+// Own VPS: the setup script runs in the background on the host and reports through files
+async function sshProvisioningStage(
+  projectId: string,
+  server: CloudServer,
+  panelConnected: boolean | null,
+): Promise<{ stage: CloudProvisioningStage; log: string | null }> {
+  if (server.status !== "running") return { stage: "booting", log: null };
+  let progress;
+  try {
+    const conn = await connectToCloudMachine(projectId, server);
+    try {
+      progress = parseProvisionState(
+        (await runSSHScript(conn, PROVISION_STATE_SCRIPT)).output,
+      );
+    } finally {
+      conn.end();
+    }
+  } catch (error) {
+    return { stage: "booting", log: getErrorMessage(error) };
+  }
+  const stage: CloudProvisioningStage =
+    progress.state === "failed"
+      ? "failed"
+      : progress.state === "succeeded" && panelConnected !== false
+        ? "connected"
+        : progress.state === "none"
+          ? "creating"
+          : "installing";
+  return { stage, log: progress.log };
 }
 
 export async function getCloudStacks(
@@ -86,7 +127,7 @@ export async function getCloudProvisioning(
   assertResourceId(projectId);
   assertCloudServerId(serverId);
   if (panelServerId) assertResourceId(panelServerId);
-  return doServerActionWithAuth(viewPermissions(projectId), async () => {
+  return doServerActionWithAuth(viewPermissions(projectId), async (session) => {
     const provider = await getProvisioningProvider(projectId);
     const server = await getCloudMachine(provider, serverId);
 
@@ -105,13 +146,25 @@ export async function getCloudProvisioning(
       }
     }
 
+    let stage = cloudProvisioningStage(server.status, panelConnected);
+    let log: string | null = null;
+    if (provider.capabilities.provisioning === "ssh") {
+      ({ stage, log } = await sshProvisioningStage(
+        projectId,
+        server,
+        panelConnected,
+      ));
+      if (!canReadCredentials(session, projectId)) log = null;
+    }
+
     return {
-      stage: cloudProvisioningStage(server.status, panelConnected),
+      stage,
       status: server.status,
       ip: server.ipv4,
       serverType: server.serverType,
       createdAt: server.createdAt,
       panelConnected,
+      log,
     };
   });
 }

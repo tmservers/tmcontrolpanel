@@ -36,6 +36,7 @@ export default function EditProjectForm({
   });
 
   const isLightsail = project.provider === "lightsail";
+  const isCustom = project.provider === "custom";
   const providerLabel = isCloudProviderKind(project.provider)
     ? PROVIDER_LABELS[project.provider]
     : project.provider;
@@ -63,12 +64,12 @@ export default function EditProjectForm({
       const secretAccessKey = values.secretAccessKey?.trim();
       const { error } = await updateCloudProject(project.id, {
         name: values.name,
-        ...(!isLightsail
-          ? { apiTokens: getList<string>(values.apiTokens) }
-          : accessKeyId &&
+        ...(isLightsail
+          ? accessKeyId &&
             secretAccessKey && {
               awsCredentials: { accessKeyId, secretAccessKey },
-            }),
+            }
+          : !isCustom && { apiTokens: getList<string>(values.apiTokens) }),
         cloudProjectUsers: values.cloudProjectUsers?.map((user) => ({
           userId: user.userId,
           role: user.role as CloudProjectRole,
@@ -121,7 +122,7 @@ export default function EditProjectForm({
           isRequired
         />
 
-        {isLightsail ? (
+        {isCustom ? null : isLightsail ? (
           <>
             <FormElement
               name="accessKeyId"

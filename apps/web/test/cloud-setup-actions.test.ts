@@ -105,6 +105,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   m.provider = {
     kind: "lightsail",
+    capabilities: { provisioning: "user-data" },
     listServerTypes: vi.fn().mockResolvedValue([{ id: "small" }]),
     createServer: vi.fn().mockResolvedValue({
       server: { id: "machine-id", name: "machine", ipv4: "1.2.3.4" },

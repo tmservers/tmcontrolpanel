@@ -63,6 +63,9 @@ export const createColumns = (
     header: "API Tokens",
     cell: ({ row }) => {
       if (row.original.provider === "lightsail") return <span>AWS key</span>;
+      if (row.original.provider === "custom") {
+        return <span className="text-muted-foreground">-</span>;
+      }
       const tokens = getList(row.original.apiTokens);
       return <span>{tokens.length}</span>;
     },
@@ -155,7 +158,10 @@ export const createColumns = (
             <DropdownMenuContent align="end">
               {canView && (
                 <DropdownMenuItem
-                  disabled={getList(project.apiTokens).length === 0}
+                  disabled={
+                    project.provider !== "custom" &&
+                    getList(project.apiTokens).length === 0
+                  }
                   onClick={() =>
                     router.push(
                       generatePath(routes.admin.cloudProject, {
@@ -197,7 +203,11 @@ export const createColumns = (
               onClose={() => setIsOpen(false)}
               onConfirm={handleDelete}
               title="Delete project"
-              description={`Are you sure you want to delete ${project.name}? Deleting a project does not delete the servers in it. You can manage those servers again when you create a new project with the same API Token.`}
+              description={
+                project.provider === "custom"
+                  ? `Are you sure you want to delete ${project.name}? Your machines and the Trackmania servers on them keep running, but they can no longer be managed from this project.`
+                  : `Are you sure you want to delete ${project.name}? Deleting a project does not delete the servers in it. You can manage those servers again when you create a new project with the same API Token.`
+              }
               confirmText="Delete"
               cancelText="Cancel"
             />

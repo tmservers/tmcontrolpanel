@@ -115,6 +115,9 @@ export const queryKeys = {
       ] as const,
     stacks: (projectId: string, serverId: string) =>
       ["cloud", projectId, "servers", serverId, "stacks"] as const,
+    access: (projectId: string, serverId: string) =>
+      ["cloud", projectId, "servers", serverId, "access"] as const,
+    // Outside "servers", so refreshing the list doesn't rerun the checks
     provisioning: (
       projectId: string,
       serverId: string,

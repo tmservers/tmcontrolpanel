@@ -9,6 +9,7 @@ import { ServerError } from "@/types/responses";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { IconLoader2, IconPlus } from "@tabler/icons-react";
 import { useQueryClient } from "@tanstack/react-query";
+import type { ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import ControllerFields, {
@@ -37,28 +38,10 @@ export default function CloudStackForm({
   onAdded?: () => void;
 }) {
   const queryClient = useQueryClient();
-  const { groups, servers } = usePanelTargets();
-
-  const form = useForm<TMServerSchemaType>({
-    resolver: zodResolver(AddStackSchema),
-    defaultValues: {
-      dediLogin: "",
-      dediPassword: "",
-      roomPassword: "",
-      createServer: true,
-      updateServer: false,
-      groupId: groups.length === 1 ? groups[0].id : "",
-      serverId: "",
-    },
-  });
 
   async function onSubmit(values: TMServerSchemaType) {
     try {
-      const { data, error } = await addCloudStack(projectId, serverId, {
-        ...values,
-        newGroup: true,
-        serverController: cleanServerController(values.serverController),
-      });
+      const { data, error } = await addCloudStack(projectId, serverId, values);
       if (error) {
         throw new ServerError(error, "AddCloudStackError");
       }
@@ -80,12 +63,59 @@ export default function CloudStackForm({
     }
   }
 
+  return (
+    <TMServerFieldsForm
+      onSubmit={onSubmit}
+      icon={<IconPlus />}
+      label="Add server"
+      pendingLabel="Adding server… this can take a minute"
+    />
+  );
+}
+
+// Login, controller and panel target fields, shared by every SSH install
+export function TMServerFieldsForm({
+  onSubmit,
+  icon,
+  label,
+  pendingLabel,
+  replaceServerId,
+}: {
+  onSubmit: (values: TMServerSchemaType) => Promise<void>;
+  icon: ReactNode;
+  label: string;
+  pendingLabel: string;
+  // Preselects the panel server a previous attempt created
+  replaceServerId?: string;
+}) {
+  const { groups, servers } = usePanelTargets();
+  const replace = servers.some((s) => s.id === replaceServerId);
+
+  const form = useForm<TMServerSchemaType>({
+    resolver: zodResolver(AddStackSchema),
+    defaultValues: {
+      dediLogin: "",
+      dediPassword: "",
+      roomPassword: "",
+      createServer: !replace,
+      updateServer: replace,
+      groupId: groups.length === 1 ? groups[0].id : "",
+      serverId: replace ? replaceServerId : "",
+    },
+  });
+
   const { isSubmitting } = form.formState;
 
   return (
     <Form {...form}>
       <form
-        onSubmit={form.handleSubmit(onSubmit)}
+        onSubmit={form.handleSubmit((values) =>
+          onSubmit({
+            ...values,
+            newGroup: true,
+            serverController: cleanServerController(values.serverController),
+          }),
+        )}
         className="flex min-w-0 flex-col gap-4"
       >
         <CredentialFields />
@@ -98,14 +128,8 @@ export default function CloudStackForm({
           className="h-auto min-h-7 whitespace-normal sm:self-end"
           disabled={isSubmitting}
         >
-          {isSubmitting ? (
-            <IconLoader2 className="animate-spin" />
-          ) : (
-            <IconPlus />
-          )}
-          {isSubmitting
-            ? "Adding server… this can take a minute"
-            : "Add server"}
+          {isSubmitting ? <IconLoader2 className="animate-spin" /> : icon}
+          {isSubmitting ? pendingLabel : label}
         </Button>
       </form>
     </Form>

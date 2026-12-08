@@ -18,7 +18,7 @@ export default async function AdminCloudPage() {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Cloud"
-        description="Connect Hetzner Cloud or Amazon Lightsail projects to create and manage dedicated server hosts."
+        description="Connect Hetzner Cloud or Amazon Lightsail projects, or your own VPS, to manage dedicated server hosts."
       />
       <PaginationTable
         endpoint="/api/cloud/projects"

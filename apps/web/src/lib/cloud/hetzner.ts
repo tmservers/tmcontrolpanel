@@ -43,6 +43,10 @@ export function createHetznerProvider(token: string): CloudProvider {
       volumes: true,
       databaseServers: true,
       stableIp: true,
+      create: true,
+      power: true,
+      metrics: true,
+      provisioning: "user-data",
     },
     async listServers() {
       const servers: HetznerServer[] = [];

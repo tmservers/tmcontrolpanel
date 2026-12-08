@@ -1,6 +1,6 @@
 // Provider-agnostic cloud machine contracts. Adapters do no authorization; callers check permissions first.
 
-export const CLOUD_PROVIDERS = ["hetzner", "lightsail"] as const;
+export const CLOUD_PROVIDERS = ["hetzner", "lightsail", "custom"] as const;
 export type CloudProviderKind = (typeof CLOUD_PROVIDERS)[number];
 
 export function isCloudProviderKind(
@@ -23,7 +23,7 @@ export type CloudServerStatus =
   | "unknown";
 
 export interface CloudServer {
-  // Hetzner numeric id as text, Lightsail instance name
+  // Hetzner numeric id as text, Lightsail instance name, own-VPS machine name
   id: string;
   name: string;
   status: CloudServerStatus;
@@ -107,6 +107,13 @@ export interface CloudCapabilities {
   databaseServers: boolean;
   // Hetzner keeps its IP across power off; Lightsail needs a static IP
   stableIp: boolean;
+  // The panel can create machines (false for own VPS: they are registered by hand)
+  create: boolean;
+  // Power on/off and hard reset through the provider; reboot works everywhere
+  power: boolean;
+  metrics: boolean;
+  // How the setup script reaches a new machine
+  provisioning: "user-data" | "ssh";
 }
 
 export interface CloudProvider {
@@ -146,13 +153,14 @@ export const TRACKMANIA_PORTS: CloudPortRange[] = [
   { protocol: "tcp", from: 3300, to: 3309 },
 ];
 
-// Providers a project can be created with today; "custom" (own VPS) follows later
-export const PROJECT_PROVIDERS = ["hetzner", "lightsail"] as const;
+// Providers a project can be created with
+export const PROJECT_PROVIDERS = ["hetzner", "lightsail", "custom"] as const;
 export type ProjectProvider = (typeof PROJECT_PROVIDERS)[number];
 
 export const PROVIDER_LABELS: Record<CloudProviderKind, string> = {
   hetzner: "Hetzner Cloud",
   lightsail: "Amazon Lightsail",
+  custom: "Own VPS",
 };
 
 // Lightsail regions a project can use; one project is bound to one region

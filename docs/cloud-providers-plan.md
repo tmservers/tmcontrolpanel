@@ -2,9 +2,9 @@
 
 Goal: provision and manage Trackmania machines on more than one cloud. Hetzner Cloud stays the default; Amazon Lightsail is the second provider, EC2 On-Demand the third (pay per second, cheap while stopped), and users can bring their own VPS. Branch: `feat/cloud-providers`.
 
-## Status (2026-12-07)
+## Status (2026-12-08)
 
-Phases 1-4 are done on `feat/cloud-providers`; phase 5 (own VPS) is next. Not merged yet.
+Phases 1-5 are done on `feat/cloud-providers`; phase 6 (watchdog and dashboard) is next. Not merged yet.
 
 | Phase                        | State | Commit     |
 | ---------------------------- | ----- | ---------- |
@@ -13,8 +13,8 @@ Phases 1-4 are done on `feat/cloud-providers`; phase 5 (own VPS) is next. Not me
 | 3. Servers through the layer | Done  | `db69700d` |
 | Rename to cloud projects     | Done  | `70ed3ab3` |
 | 4. Provisioning              | Done  | `4d4d3d6c` |
-| 5. Own VPS                   | Next  |            |
-| 6. Watchdog and dashboard    | Open  |            |
+| 5. Own VPS                   | Done  |            |
+| 6. Watchdog and dashboard    | Next  |            |
 | 7. Hetzner migration         | Open  |            |
 | 8. EC2 On-Demand             | Open  |            |
 | 9. Docs                      | Open  |            |
@@ -26,28 +26,31 @@ What works today:
 - Lightsail project page: server list, power on/off/reboot, delete (releases the static IP and key pair), CPU and network metrics, pricing.
 - Lightsail provisioning: create a machine (stack 0, optional controller with a local database) with live status, then add, delete, restart and stop Trackmania servers and read their logs over SSH. Keys are stored in `cloud_servers` before the machine is created; a machine whose setup fails after launch is torn down.
 - Hetzner works as before through its own code; host-key pinning covers both `hetzner_servers` and `cloud_servers`.
+- Own VPS (`custom` provider): register a machine (host, SSH port; the panel generates the key, an optional root password installs it once and is never stored, optional expected host-key fingerprint), SSH preflight with per-check results, setup by running `server-init.sh.hbs` over SSH in the background (log, pid and exit code stay on the host and feed the status view; retry only after a failed run), extra stacks, reboot over SSH, and unlink with an optional `down.sh` per stack. Machines live only in `cloud_servers` (`host`, `sshPort`, `tags`); status is "running" when the SSH port answers. Capabilities `create`, `power`, `metrics` and `provisioning` hide what a custom machine can't do.
+- Cloud machines need at least 2 GB RAM (`MIN_SERVER_MEMORY_GB`): a 512 MB Lightsail bundle was OOM-killed while pulling images.
 
 Not verified yet:
 
 - Nothing has run against a real AWS account: static IP attach, the root key copy in the launch script, the IAM policy and Lightsail quotas are untested live.
 - No browser check of the new pages (create dialog, Trackmania servers dialog, project forms).
-- The migration was applied to a local MariaDB only, never to PostgreSQL or production.
+- The migrations were applied to a local MariaDB only, never to PostgreSQL or production.
+- Own VPS has not run against a real machine, and its UI has had no browser check. Only root SSH login is supported; a sudo user is not.
 
 Known gaps:
 
 - Quick setup lists Hetzner projects only; Lightsail uses the create dialog on its project page until quick setup moves onto the layer (phase 7).
-- The dashboard cloud card shows an error for Lightsail projects and the watchdog only recovers Hetzner machines (phase 6).
+- The dashboard cloud card lists Hetzner projects only (Lightsail and own VPS are left out) and the watchdog only recovers Hetzner machines (phase 6).
+- Own VPS: a failed setup keeps stack 0 in the machine's tags until a retry succeeds; deleting every stack from a set-up machine leaves "Set up" offered although the backend refuses it (add a Trackmania server instead).
+- Admins of an own-VPS project can make the panel open SSH and TCP connections to any host and port, and the status probe shows whether a port is open.
 - Deleting a Trackmania server keeps its panel server, and stack numbers aren't reused, so a machine stops accepting new servers once slot 9 was used. Lightsail's 50-tag limit allows about 8 stacks.
 - Existing Hetzner bug: restart and watchdog recovery refuse stack 0 (`tmServerNumber < 1` in `actions/hetzner/server-only/recovery.ts`), although every machine's first server is stack 0.
 
-Next (phase 5, own VPS):
+Next (phase 6, watchdog and dashboard):
 
-1. `custom` provider kind and project type without credentials; `CloudServers` gains `host`, `sshPort`, `sshUser`.
-2. Capabilities `provisioning: "user-data" | "ssh"`, `power` and `create`, so the UI and actions hide what a custom machine can't do.
-3. Register a machine: the panel generates the key pair and shows the public key; optional one-time root password to install it (never stored); optional expected host-key fingerprint.
-4. Preflight over SSH (x86_64, Debian/Ubuntu with apt, systemd, outbound internet, free ports, disk) with per-check results.
-5. Provision by running `server-init.sh.hbs` over SSH with `public_ip` set, streaming output into the status view; reuse the phase 4 stack actions, connection helper and UI.
-6. Unlink: remove the record, optionally run each stack's `down.sh`; never wipe the host.
+1. Dashboard cloud card lists every provider through the layer.
+2. Watchdog recovery through `CloudProvider`: restart the stack, then reboot (SSH for own VPS), then reset only where `power` is available.
+3. Fix the stack-0 refusal in `actions/hetzner/server-only/recovery.ts` on the way.
+4. Detect a failed cloud-init on Lightsail (machine running but setup dead) instead of "installing" forever.
 
 ## Requirements
 
@@ -143,8 +146,8 @@ Why: Lightsail bills a stopped instance at the full bundle price. EC2 bills per 
 2. **Projects (done):** provider choice and Lightsail credentials/region in the add/edit project forms; validate credentials on save.
 3. **Servers through the layer (done):** project page server list, details, power actions, metrics and provisioning status read through `CloudProvider`; Hetzner-only tabs (networks, volumes) hidden by capability.
 4. **Provisioning (done):** non-Hetzner projects create machines through the layer (one machine, stack 0, optional controller with a local database) and add, delete, restart and stop Trackmania stacks via `CloudServers`; logs and provisioning status read through the layer. Host-key pinning works for both `hetzner_servers` and `cloud_servers`. Hetzner keeps its own simple, advanced and quick setup until phase 7, and quick setup lists Hetzner projects only; moving quick setup onto the layer follows with the Hetzner migration. Limits: stacks 0-9 (firewall ports) and, on Lightsail, the 50-tag limit (about 8 stacks).
-5. **Own VPS (next):** `custom` provider, manual machine registration, preflight check, SSH provisioning, unlink.
-6. **Watchdog and dashboard:** recovery through the layer, dashboard lists all providers.
+5. **Own VPS (done):** `custom` provider, manual machine registration, preflight check, SSH provisioning, unlink. Root login only; a sudo user and the `ufw` rule offer are left out.
+6. **Watchdog and dashboard (next):** recovery through the layer, dashboard lists all providers.
 7. **Hetzner migration:** copy `HetznerServers` into `CloudServers`, switch Hetzner callers, then drop the old table and columns. Optionally rename the `hetzner_projects` tables and `hetzner:*` permissions.
 8. **EC2 On-Demand:** `ec2` provider and project type, adapter over `@aws-sdk/client-ec2` (default VPC, per-machine security group, Elastic IP, gp3 disk), Pricing API prices, CloudWatch metrics, then schedules and idle auto-stop with watchdog awareness. Comes after phase 6 so the watchdog already works through the layer.
 9. **Docs:** README/user docs for Lightsail and EC2 setup, both IAM policies, cost notes (Lightsail transfer allowance and static IP; EC2 IPv4, egress, EBS while stopped, CPU credits) and own-VPS requirements.

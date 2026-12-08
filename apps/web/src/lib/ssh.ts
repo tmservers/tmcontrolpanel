@@ -52,9 +52,14 @@ export function connectToSSHServer(
   host: string,
   port: number,
   username: string,
-  privateKey: string | Buffer,
+  // A password is only used once, to install the panel's key on a registered machine
+  auth: string | Buffer | { password: string },
   pin: HostKeyPin,
 ): Promise<Client> {
+  const credentials =
+    typeof auth === "object" && "password" in auth
+      ? { password: auth.password, tryKeyboard: false }
+      : { privateKey: auth };
   let presented: string | null = null;
   return new Promise<Client>((resolve, reject) => {
     const conn = new Client();
@@ -74,7 +79,7 @@ export function connectToSSHServer(
         host,
         port,
         username,
-        privateKey,
+        ...credentials,
         readyTimeout: 20_000,
         hostVerifier: (key: Buffer) => {
           presented = hostKeyFingerprint(key);

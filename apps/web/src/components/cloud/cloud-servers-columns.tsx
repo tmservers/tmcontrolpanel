@@ -3,7 +3,11 @@
 import { DataTableColumnHeader } from "@/components/table/data-table-column-header";
 import { Badge } from "@/components/ui/badge";
 import { Copy } from "@/components/ui/copy";
-import type { CloudServer, CloudServerStatus } from "@/lib/cloud/types";
+import type {
+  CloudCapabilities,
+  CloudServer,
+  CloudServerStatus,
+} from "@/lib/cloud/types";
 import { capitalize, cn } from "@/lib/utils";
 import { ColumnDef } from "@tanstack/react-table";
 import CloudServerRowActions from "./cloud-server-row-actions";
@@ -23,6 +27,7 @@ const STATUS_CLASSES: Record<CloudServerStatus, string> = {
 
 export const createCloudServerColumns = (
   projectId: string,
+  capabilities?: CloudCapabilities,
 ): ColumnDef<CloudServer>[] => [
   {
     accessorKey: "name",
@@ -53,14 +58,19 @@ export const createCloudServerColumns = (
         <span className="text-muted-foreground">-</span>
       ),
   },
-  {
-    accessorKey: "serverType",
-    header: () => <span>Server Type</span>,
-  },
-  {
-    accessorKey: "location",
-    header: () => <span>Location</span>,
-  },
+  // Own machines have no provider type or location
+  ...(capabilities?.create === false
+    ? []
+    : [
+        {
+          accessorKey: "serverType",
+          header: () => <span>Server Type</span>,
+        },
+        {
+          accessorKey: "location",
+          header: () => <span>Location</span>,
+        },
+      ]),
   {
     accessorKey: "createdAt",
     header: ({ column }) => (
@@ -78,7 +88,11 @@ export const createCloudServerColumns = (
   {
     id: "actions",
     cell: ({ row }) => (
-      <CloudServerRowActions projectId={projectId} server={row.original} />
+      <CloudServerRowActions
+        projectId={projectId}
+        server={row.original}
+        capabilities={capabilities}
+      />
     ),
   },
 ];

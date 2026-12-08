@@ -13,6 +13,7 @@ import { useSession } from "next-auth/react";
 import CloudPricing from "./cloud-pricing";
 import CloudServers from "./cloud-servers";
 import CreateCloudServerModal from "./create-cloud-server";
+import CustomMachineModal from "./custom/custom-machine-modal";
 
 export default function CloudProjectView({ projectId }: { projectId: string }) {
   const { data: project, error } = useCloudProject(projectId);
@@ -23,6 +24,8 @@ export default function CloudProjectView({ projectId }: { projectId: string }) {
     projectId,
   );
 
+  const canProvision = project?.capabilities.create;
+  const ownMachines = project?.capabilities.create === false;
   const region = project?.region;
   const regionLabel = LIGHTSAIL_REGIONS.find((r) => r.id === region)?.label;
 
@@ -40,12 +43,17 @@ export default function CloudProjectView({ projectId }: { projectId: string }) {
             .join(" · ")
         }
         actions={
-          canCreate && (
+          canCreate &&
+          project && (
             <Modal closeOnBackdropClick={false}>
-              <CreateCloudServerModal data={{ projectId }} />
+              {ownMachines ? (
+                <CustomMachineModal data={{ projectId }} />
+              ) : (
+                <CreateCloudServerModal data={{ projectId }} />
+              )}
               <Button>
                 <IconPlus />
-                Create server
+                {ownMachines ? "Register machine" : "Create server"}
               </Button>
             </Modal>
           )
@@ -60,25 +68,24 @@ export default function CloudProjectView({ projectId }: { projectId: string }) {
       <Tabs defaultValue="servers" className="w-full">
         <TabsList className="w-full">
           <TabsTrigger value="servers">Servers</TabsTrigger>
-          <TabsTrigger value="pricing">Pricing</TabsTrigger>
+          {canProvision && <TabsTrigger value="pricing">Pricing</TabsTrigger>}
         </TabsList>
 
         <TabsContent value="servers" className="flex flex-col gap-2">
           <CloudServers projectId={projectId} />
         </TabsContent>
 
-        <TabsContent value="pricing" className="flex flex-col gap-2">
-          <CloudPricing projectId={projectId} />
-        </TabsContent>
+        {canProvision && (
+          <TabsContent value="pricing" className="flex flex-col gap-2">
+            <CloudPricing projectId={projectId} />
+          </TabsContent>
+        )}
       </Tabs>
 
       <p className="text-sm text-muted-foreground">
-        Important Notice: TMControlPanel is not the actual provider or host of
-        your servers. It serves only as a convenience tool for managing
-        deployments. You are fully responsible for any servers created through
-        the panel. Please regularly check your provider&apos;s console to
-        monitor server status, usage, and billing. TMControlPanel assumes no
-        responsibility for active resources or charges incurred.
+        {ownMachines
+          ? "Important Notice: these are your own machines. TMControlPanel only manages the Trackmania servers it installs on them. Updates, firewall, backups and costs stay your responsibility."
+          : "Important Notice: TMControlPanel is not the actual provider or host of your servers. It serves only as a convenience tool for managing deployments. You are fully responsible for any servers created through the panel. Please regularly check your provider's console to monitor server status, usage, and billing. TMControlPanel assumes no responsibility for active resources or charges incurred."}
       </p>
     </div>
   );

@@ -266,6 +266,16 @@ export async function addCloudStack(
 
       const provider = await getProvisioningProvider(projectId);
       const server = await getCloudMachine(provider, serverId);
+      // An own VPS gets its files from the first setup; extra stacks build on them
+      if (
+        provider.capabilities.provisioning === "ssh" &&
+        !listStacks(server.name, server.tags).length
+      ) {
+        throw new ServerError(
+          "Set up this machine before adding Trackmania servers",
+          "CloudNotProvisioned",
+        );
+      }
       const n = nextStackNumber(server.tags);
       const credentials = generateStackCredentials();
       const newTags = stackTags(n, credentials, controller?.type);

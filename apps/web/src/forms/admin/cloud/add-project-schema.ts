@@ -9,7 +9,7 @@ const AddProjectFields = z.object({
   accessKeyId: z.string().optional(),
   secretAccessKey: z.string().optional(),
   apiTokens: z
-    .array(z.string().min(1, "API token is required"))
+    .array(z.string())
     .optional()
     .describe("List of API tokens for the project"),
   cloudProjectUsers: z
@@ -24,6 +24,17 @@ const AddProjectFields = z.object({
 });
 
 export const AddProjectSchema = AddProjectFields.superRefine((values, ctx) => {
+  // Checked here, so hidden token rows never block another provider
+  if (values.provider === "hetzner") {
+    values.apiTokens?.forEach((token, index) => {
+      if (token) return;
+      ctx.addIssue({
+        code: "custom",
+        path: ["apiTokens", index],
+        message: "API token is required",
+      });
+    });
+  }
   if (values.provider !== "lightsail") return;
   if (!values.region) {
     ctx.addIssue({

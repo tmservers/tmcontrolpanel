@@ -1,6 +1,7 @@
 import { getCloudProject } from "@/lib/hetzner";
 import { ServerError } from "@/types/responses";
 import "server-only";
+import { createCustomProvider } from "./custom";
 import { createHetznerProvider } from "./hetzner";
 import {
   createLightsailProvider,
@@ -59,6 +60,9 @@ export async function getCloudProvider(
       "CloudProviderUnsupported",
     );
   }
+
+  // Own VPS projects hold no cloud credentials
+  if (provider === "custom") return createCustomProvider(project.id);
 
   const [secret] = project.apiTokens as string[];
   if (!secret) {

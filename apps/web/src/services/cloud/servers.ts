@@ -1,5 +1,6 @@
 import { doServerActionWithAuth } from "@/lib/actions";
 import { getCloudProvider } from "@/lib/cloud/registry";
+import { MIN_SERVER_MEMORY_GB } from "@/lib/cloud/stacks";
 import type {
   CloudCapabilities,
   CloudLocation,
@@ -46,7 +47,10 @@ export interface CloudProjectInfo {
 }
 
 // Provisioning keeps credentials in tags; only project staff with manage rights may read them
-function canReadCredentials(session: Session, projectId: string): boolean {
+export function canReadCredentials(
+  session: Session,
+  projectId: string,
+): boolean {
   return hasPermissionSync(
     session,
     [
@@ -135,10 +139,13 @@ export async function getCloudServerTypes(
   assertResourceId(projectId);
   return doServerActionWithAuth(
     [...viewPermissions(projectId), "hetzner:servers:create"],
-    async () =>
-      cached(getKeyCloudServerTypes(projectId), async () =>
+    async () => {
+      const types = await cached(getKeyCloudServerTypes(projectId), async () =>
         (await getCloudProvider(projectId)).listServerTypes(),
-      ),
+      );
+      // Applied after the cache too, so lists cached before the minimum don't offer small plans
+      return types.filter((type) => type.memoryGb >= MIN_SERVER_MEMORY_GB);
+    },
   );
 }
 
@@ -152,5 +159,49 @@ export async function getCloudLocations(
       cached(getKeyCloudLocations(projectId), async () =>
         (await getCloudProvider(projectId)).listLocations(),
       ),
+  );
+}
+
+export interface CustomMachineAccess {
+  publicKey: string;
+  host: string;
+  sshPort: number;
+  hostKeyFingerprint: string | null;
+}
+
+// What a user needs to grant the panel access to their own VPS; the public key is not secret
+export async function getCustomMachineAccess(
+  projectId: string,
+  serverId: string,
+): Promise<ServerResponse<CustomMachineAccess>> {
+  assertResourceId(projectId);
+  assertCloudServerId(serverId);
+  return doServerActionWithAuth(
+    ["hetzner:servers:create", `hetzner:${projectId}:admin`],
+    async () => {
+      const record = await getClient().cloudServers.findFirst({
+        where: {
+          projectId,
+          externalId: serverId,
+          provider: "custom",
+          deletedAt: null,
+        },
+        select: {
+          publicKey: true,
+          host: true,
+          sshPort: true,
+          hostKeyFingerprint: true,
+        },
+      });
+      if (!record?.publicKey || !record.host) {
+        throw new ServerError("Server not found", "CloudServerNotFound");
+      }
+      return {
+        publicKey: record.publicKey,
+        host: record.host,
+        sshPort: record.sshPort ?? 22,
+        hostKeyFingerprint: record.hostKeyFingerprint,
+      };
+    },
   );
 }

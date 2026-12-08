@@ -67,7 +67,9 @@ export default function AddProjectForm({
                 secretAccessKey: values.secretAccessKey ?? "",
               },
             }
-          : { apiTokens: getList<string>(values.apiTokens) }),
+          : values.provider === "hetzner"
+            ? { apiTokens: getList<string>(values.apiTokens) }
+            : {}),
         cloudProjectUsers:
           values.cloudProjectUsers?.map((user) => ({
             userId: user.userId,
@@ -117,7 +119,12 @@ export default function AddProjectForm({
           isRequired
         />
 
-        {provider === "lightsail" ? (
+        {provider === "custom" ? (
+          <p className="text-xs text-muted-foreground">
+            No cloud credentials needed. Register your machines on the project
+            page.
+          </p>
+        ) : provider === "lightsail" ? (
           <>
             <FormElement
               name="region"

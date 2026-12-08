@@ -47,9 +47,11 @@ export async function createCloudProject(
             apiTokens:
               input.provider === "lightsail"
                 ? [encryptLightsailCredentials(input.awsCredentials!)]
-                : (input.apiTokens ?? []).map((token) =>
-                    encryptHetznerToken(token),
-                  ),
+                : input.provider === "custom"
+                  ? []
+                  : (input.apiTokens ?? []).map((token) =>
+                      encryptHetznerToken(token),
+                    ),
             cloudProjectUsers: {
               create: (input.cloudProjectUsers ?? []).map((hpu) => ({
                 role: hpu.role,
@@ -185,6 +187,15 @@ function updatedTokens(
     return input.awsCredentials
       ? [encryptLightsailCredentials(input.awsCredentials)]
       : undefined;
+  }
+  if (provider === "custom") {
+    if (input.apiTokens?.length || input.awsCredentials) {
+      throw new ServerError(
+        "Own VPS projects have no cloud credentials",
+        "CloudCredentialsInvalid",
+      );
+    }
+    return undefined;
   }
   if (input.awsCredentials) {
     throw new ServerError(

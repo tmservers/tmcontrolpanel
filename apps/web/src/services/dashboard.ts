@@ -71,8 +71,11 @@ export async function getDashboardCloudProjects(): Promise<
 > {
   return doServerActionWithAuth([], async (session) => {
     // One failing project (bad token, rate limit) must not hide the others
+    const projects = session.user.projects.filter(
+      (p) => (p.provider ?? "hetzner") === "hetzner",
+    );
     return Promise.all(
-      session.user.projects.map(async (project) => {
+      projects.map(async (project) => {
         const base = { id: project.id, name: project.name, role: project.role };
         try {
           const res = await getHetznerServers(project.id);

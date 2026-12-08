@@ -7,6 +7,7 @@ import {
   getCloudServerTypes,
   getCloudStackLogs,
   getCloudStacks,
+  getCustomMachineAccess,
 } from "@/lib/api-client/cloud";
 import { queryKeys, unwrap } from "@/lib/api-client/query";
 import type { CloudLogTarget } from "@/services/cloud/stacks";
@@ -78,6 +79,17 @@ export const useCloudStacks = (
         "GetCloudStacksError",
       ),
     enabled: enabled && !!projectId && !!serverId,
+  });
+
+export const useCustomMachineAccess = (projectId: string, serverId: string) =>
+  useQuery({
+    queryKey: queryKeys.cloud.access(projectId, serverId),
+    queryFn: ({ signal }) =>
+      unwrap(
+        getCustomMachineAccess(projectId, serverId, signal),
+        "GetCustomMachineAccessError",
+      ),
+    enabled: !!projectId && !!serverId,
   });
 
 export const useCloudProvisioning = (

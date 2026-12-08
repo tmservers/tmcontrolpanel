@@ -2,7 +2,7 @@
 
 import { DataTable } from "@/components/table/data-table";
 import { Card } from "@/components/ui/card";
-import { useCloudServers } from "@/hooks/use-cloud-queries";
+import { useCloudProject, useCloudServers } from "@/hooks/use-cloud-queries";
 import { useQueryErrorToast } from "@/hooks/use-query-error-toast";
 import type { CloudServer } from "@/lib/cloud/types";
 import { getErrorMessage } from "@/lib/utils";
@@ -13,11 +13,13 @@ const NO_SERVERS: CloudServer[] = [];
 
 export default function CloudServers({ projectId }: { projectId: string }) {
   const { data, error, isLoading } = useCloudServers(projectId);
+  const project = useCloudProject(projectId);
+  const capabilities = project.data?.capabilities;
   useQueryErrorToast(error, "Failed to fetch servers");
 
   const columns = useMemo(
-    () => createCloudServerColumns(projectId),
-    [projectId],
+    () => createCloudServerColumns(projectId, capabilities),
+    [projectId, capabilities],
   );
 
   if (error && !data) {
@@ -30,7 +32,11 @@ export default function CloudServers({ projectId }: { projectId: string }) {
 
   if (data?.length === 0) {
     return (
-      <Card className="p-4 text-sm text-muted-foreground">No servers yet.</Card>
+      <Card className="p-4 text-sm text-muted-foreground">
+        {capabilities?.create === false
+          ? "No machines registered yet."
+          : "No servers yet."}
+      </Card>
     );
   }
 
@@ -38,7 +44,7 @@ export default function CloudServers({ projectId }: { projectId: string }) {
     <DataTable
       columns={columns}
       data={data ?? NO_SERVERS}
-      isLoading={isLoading}
+      isLoading={isLoading || project.isLoading}
       getRowId={(server) => server.id}
       filter
     />

@@ -16,7 +16,8 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/hint";
 import { queryKeys } from "@/lib/api-client/query";
-import type { CloudServer } from "@/lib/cloud/types";
+import { listStacks } from "@/lib/cloud/stacks";
+import type { CloudCapabilities, CloudServer } from "@/lib/cloud/types";
 import { getErrorMessage, hasPermissionSync } from "@/lib/utils";
 import { routePermissions } from "@/routes";
 import type { ServerResponse } from "@/types/responses";
@@ -27,6 +28,8 @@ import { useState, useTransition } from "react";
 import { toast } from "sonner";
 import CloudServerMetricsModal from "./cloud-server-metrics";
 import CloudStacksModal from "./cloud-stacks";
+import CustomMachineModal from "./custom/custom-machine-modal";
+import UnlinkMachineModal from "./custom/unlink-machine-modal";
 
 type ConfirmAction = "off" | "reboot" | "delete";
 
@@ -39,9 +42,11 @@ const POWER_MESSAGES: Record<CloudPowerAction, [string, string]> = {
 export default function CloudServerRowActions({
   projectId,
   server,
+  capabilities,
 }: {
   projectId: string;
   server: CloudServer;
+  capabilities?: CloudCapabilities;
 }) {
   const { data: session } = useSession();
   const queryClient = useQueryClient();
@@ -49,6 +54,8 @@ export default function CloudServerRowActions({
   const [confirm, setConfirm] = useState<ConfirmAction | null>(null);
   const [isMetricsOpen, setIsMetricsOpen] = useState(false);
   const [isStacksOpen, setIsStacksOpen] = useState(false);
+  const [setupStep, setSetupStep] = useState<"preflight" | "progress">();
+  const [isUnlinkOpen, setIsUnlinkOpen] = useState(false);
 
   const canManage = hasPermissionSync(
     session,
@@ -60,6 +67,17 @@ export default function CloudServerRowActions({
     routePermissions.admin.cloud.servers.delete,
     projectId,
   );
+
+  // Own machines are set up over SSH and only ever unlinked
+  const ownMachine = capabilities?.create === false;
+  const stackCount = listStacks(server.name, server.tags).length;
+  const canSetUp =
+    capabilities?.provisioning === "ssh" &&
+    hasPermissionSync(
+      session,
+      routePermissions.admin.cloud.servers.create,
+      projectId,
+    );
 
   const run = (
     action: () => Promise<ServerResponse>,
@@ -126,6 +144,15 @@ export default function CloudServerRowActions({
           </IconButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-auto">
+          {canSetUp && (
+            <DropdownMenuItem
+              onClick={() =>
+                setSetupStep(stackCount ? "progress" : "preflight")
+              }
+            >
+              {stackCount ? "Setup status" : "Set up"}
+            </DropdownMenuItem>
+          )}
           <DropdownMenuItem
             className="flex-col items-start gap-0"
             disabled={server.status !== "running"}
@@ -134,14 +161,16 @@ export default function CloudServerRowActions({
             Trackmania servers
             {server.status !== "running" && (
               <span className="text-xs text-muted-foreground">
-                The machine must be running
+                The machine must be {ownMachine ? "reachable" : "running"}
               </span>
             )}
           </DropdownMenuItem>
-          <DropdownMenuItem onClick={() => setIsMetricsOpen(true)}>
-            Metrics
-          </DropdownMenuItem>
-          {canManage && server.status === "off" && (
+          {capabilities?.metrics && (
+            <DropdownMenuItem onClick={() => setIsMetricsOpen(true)}>
+              Metrics
+            </DropdownMenuItem>
+          )}
+          {canManage && capabilities?.power && server.status === "off" && (
             <>
               <DropdownMenuSeparator />
               <DropdownMenuItem
@@ -155,12 +184,14 @@ export default function CloudServerRowActions({
           {canManage && server.status === "running" && (
             <>
               <DropdownMenuSeparator />
-              <DropdownMenuItem
-                disabled={isPending}
-                onClick={() => setConfirm("off")}
-              >
-                Power off
-              </DropdownMenuItem>
+              {capabilities?.power && (
+                <DropdownMenuItem
+                  disabled={isPending}
+                  onClick={() => setConfirm("off")}
+                >
+                  Power off
+                </DropdownMenuItem>
+              )}
               <DropdownMenuItem
                 disabled={isPending}
                 onClick={() => setConfirm("reboot")}
@@ -169,15 +200,17 @@ export default function CloudServerRowActions({
               </DropdownMenuItem>
             </>
           )}
-          {canDelete && (
+          {canDelete && capabilities && (
             <>
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 variant="destructive"
                 disabled={isPending}
-                onClick={() => setConfirm("delete")}
+                onClick={() =>
+                  ownMachine ? setIsUnlinkOpen(true) : setConfirm("delete")
+                }
               >
-                Delete
+                {ownMachine ? "Unlink" : "Delete"}
               </DropdownMenuItem>
             </>
           )}
@@ -192,6 +225,22 @@ export default function CloudServerRowActions({
           {...confirmations[confirm]}
         />
       )}
+
+      <Modal
+        isOpen={!!setupStep}
+        setIsOpen={(open) => {
+          if (!open) setSetupStep(undefined);
+        }}
+        closeOnBackdropClick={false}
+      >
+        <CustomMachineModal
+          data={{ projectId, serverId: server.id, step: setupStep }}
+        />
+      </Modal>
+
+      <Modal isOpen={isUnlinkOpen} setIsOpen={setIsUnlinkOpen}>
+        <UnlinkMachineModal data={{ projectId, server }} />
+      </Modal>
 
       <Modal isOpen={isStacksOpen} setIsOpen={setIsStacksOpen}>
         <CloudStacksModal data={{ projectId, server }} />

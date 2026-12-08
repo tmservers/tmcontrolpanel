@@ -202,6 +202,10 @@ export function createLightsailProvider(
       volumes: false,
       databaseServers: false,
       stableIp: false,
+      create: true,
+      power: true,
+      metrics: true,
+      provisioning: "user-data",
     },
 
     async listServers() {

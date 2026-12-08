@@ -5,7 +5,10 @@ import type {
   CloudServer,
   CloudServerType,
 } from "@/lib/cloud/types";
-import type { CloudProjectInfo } from "@/services/cloud/servers";
+import type {
+  CloudProjectInfo,
+  CustomMachineAccess,
+} from "@/services/cloud/servers";
 import type {
   CloudLogTarget,
   CloudProvisioningStatus,
@@ -46,6 +49,17 @@ export const getCloudStacks = (
 ): Promise<ServerResponse<CloudStack[]>> =>
   apiGet(
     `${project(projectId)}/servers/${encodeURIComponent(serverId)}/stacks`,
+    undefined,
+    { signal },
+  );
+
+export const getCustomMachineAccess = (
+  projectId: string,
+  serverId: string,
+  signal?: AbortSignal,
+): Promise<ServerResponse<CustomMachineAccess>> =>
+  apiGet(
+    `${project(projectId)}/servers/${encodeURIComponent(serverId)}/access`,
     undefined,
     { signal },
   );

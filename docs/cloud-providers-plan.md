@@ -14,7 +14,7 @@ Phases 1-6 are done on `feat/cloud-providers`; phase 7 (Hetzner migration) is ne
 | Rename to cloud projects     | Done  | `70ed3ab3` |
 | 4. Provisioning              | Done  | `4d4d3d6c` |
 | 5. Own VPS                   | Done  | `899639ef` |
-| 6. Watchdog and dashboard    | Done  |            |
+| 6. Watchdog and dashboard    | Done  | `00af01f4` |
 | 7. Hetzner migration         | Next  |            |
 | 8. EC2 On-Demand             | Open  |            |
 | 9. Docs                      | Open  |            |

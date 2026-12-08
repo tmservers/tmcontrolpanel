@@ -18,6 +18,7 @@
     "build": "bun --env-file=.env run --filter '*' build",
     "test": "bun --env-file=.env run --filter '*' test",
     "typecheck": "bun --env-file=.env run --filter '*' typecheck",
+    "check": "bun run typecheck && bun run test",
     "generate": "bun --env-file=.env run --filter @tmcontrolpanel/db generate",
     "migrate": "bun --env-file=.env run --filter @tmcontrolpanel/db migrate",
     "migrate:create": "bun --env-file=.env run --filter @tmcontrolpanel/db migrate:create",

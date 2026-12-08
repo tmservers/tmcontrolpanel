@@ -40,6 +40,7 @@ Authorization must be enforced at server entry points, not just by hiding UI con
 - `bun run --filter @tmcontrolpanel/web typecheck` and `bun run --filter @tmcontrolpanel/web test`: web TypeScript and Vitest checks.
 - `bun run --filter @tmcontrolpanel/gbx-service typecheck` and `bun run --filter @tmcontrolpanel/gbx-service test`: GBX service checks.
 - `bun run typecheck`, `bun run test`, and `bun run build`: broader workspace validation; the root scripts load `.env`.
+- `bun run check`: typecheck and test every workspace; the default "done" gate for a change.
 - `bun run generate`: regenerate the Prisma client for the configured provider.
 
 Run checks appropriate to the changed workspace and use focused tests for behavior that can fail in meaningful ways. Integration tests and the real-server stack (`e2e:*` and `ws:watch` scripts in `apps/gbx-service`, using `apps/gbx-service/e2e`) need Docker and a dedicated server login. Format changed files with the installed Prettier executable; avoid running the root `pretty` script for a small change because it rewrites the entire repository. Report which checks ran and any verification limits.

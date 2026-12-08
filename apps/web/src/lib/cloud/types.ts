@@ -1,6 +1,11 @@
 // Provider-agnostic cloud machine contracts. Adapters do no authorization; callers check permissions first.
 
-export const CLOUD_PROVIDERS = ["hetzner", "lightsail", "custom"] as const;
+export const CLOUD_PROVIDERS = [
+  "hetzner",
+  "lightsail",
+  "ec2",
+  "custom",
+] as const;
 export type CloudProviderKind = (typeof CLOUD_PROVIDERS)[number];
 
 export function isCloudProviderKind(
@@ -154,14 +159,26 @@ export const TRACKMANIA_PORTS: CloudPortRange[] = [
 ];
 
 // Providers a project can be created with
-export const PROJECT_PROVIDERS = ["hetzner", "lightsail", "custom"] as const;
+export const PROJECT_PROVIDERS = [
+  "hetzner",
+  "lightsail",
+  "ec2",
+  "custom",
+] as const;
 export type ProjectProvider = (typeof PROJECT_PROVIDERS)[number];
 
 export const PROVIDER_LABELS: Record<CloudProviderKind, string> = {
   hetzner: "Hetzner Cloud",
   lightsail: "Amazon Lightsail",
+  ec2: "Amazon EC2",
   custom: "Own VPS",
 };
+
+// Providers whose projects hold one AWS access key and a region
+export const AWS_PROVIDERS = ["lightsail", "ec2"] as const;
+export type AwsProvider = (typeof AWS_PROVIDERS)[number];
+export const isAwsProvider = (provider: unknown): provider is AwsProvider =>
+  provider === "lightsail" || provider === "ec2";
 
 // Lightsail regions a project can use; one project is bound to one region
 export const LIGHTSAIL_REGIONS = [
@@ -184,3 +201,19 @@ export const LIGHTSAIL_REGION_IDS = LIGHTSAIL_REGIONS.map((r) => r.id) as [
   (typeof LIGHTSAIL_REGIONS)[number]["id"],
   ...(typeof LIGHTSAIL_REGIONS)[number]["id"][],
 ];
+
+// EC2 regions a project can use; every Lightsail region plus the EC2-only ones
+export const EC2_REGIONS = [
+  ...LIGHTSAIL_REGIONS,
+  { id: "us-west-1", label: "US West (N. California)" },
+  { id: "sa-east-1", label: "South America (São Paulo)" },
+  { id: "eu-south-1", label: "Europe (Milan)" },
+  { id: "ap-northeast-3", label: "Asia Pacific (Osaka)" },
+] as const;
+export const AWS_REGION_IDS = EC2_REGIONS.map((r) => r.id) as [
+  (typeof EC2_REGIONS)[number]["id"],
+  ...(typeof EC2_REGIONS)[number]["id"][],
+];
+
+export const regionsFor = (provider: AwsProvider) =>
+  provider === "ec2" ? EC2_REGIONS : LIGHTSAIL_REGIONS;

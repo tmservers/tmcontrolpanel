@@ -6,9 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import {
   useCloudLocations,
+  useCloudProject,
   useCloudServerTypes,
 } from "@/hooks/use-cloud-queries";
 import { queryKeys } from "@/lib/api-client/query";
+import { billingNote } from "@/lib/cloud/billing";
 import type { CloudLocation, CloudServerType } from "@/lib/cloud/types";
 import { getErrorMessage } from "@/lib/utils";
 import { ServerError } from "@/types/responses";
@@ -114,6 +116,8 @@ function SetupFields({
 }) {
   const queryClient = useQueryClient();
   const { groups, servers } = usePanelTargets();
+  const provider = useCloudProject(projectId).data?.provider;
+  const note = provider && billingNote(provider);
 
   const form = useForm<CloudServerSetupSchemaType>({
     resolver: zodResolver(CreateSchema),
@@ -224,10 +228,7 @@ function SetupFields({
             rootClassName="max-w-full"
             isRequired
           />
-          <p className="text-xs text-muted-foreground">
-            Lightsail bills from creation. The panel adds a static IP, which is
-            free while attached.
-          </p>
+          {note && <p className="text-xs text-muted-foreground">{note}</p>}
         </div>
 
         <CredentialFields />

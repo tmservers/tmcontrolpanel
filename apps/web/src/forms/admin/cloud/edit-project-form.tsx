@@ -7,8 +7,9 @@ import { Form, FormLabel } from "@/components/ui/form";
 import { IconButton } from "@/components/ui/hint";
 import { useSearchUsers } from "@/hooks/use-search-users";
 import {
+  EC2_REGIONS,
+  isAwsProvider,
   isCloudProviderKind,
-  LIGHTSAIL_REGIONS,
   PROVIDER_LABELS,
 } from "@/lib/cloud/types";
 import { getErrorMessage, getList } from "@/lib/utils";
@@ -35,13 +36,14 @@ export default function EditProjectForm({
     defaultUsers: project.cloudProjectUsers.map((user) => user.userId),
   });
 
-  const isLightsail = project.provider === "lightsail";
+  // Lightsail and EC2 projects share the AWS key and region fields
+  const isLightsail = isAwsProvider(project.provider);
   const isCustom = project.provider === "custom";
   const providerLabel = isCloudProviderKind(project.provider)
     ? PROVIDER_LABELS[project.provider]
     : project.provider;
   const regionLabel =
-    LIGHTSAIL_REGIONS.find((region) => region.id === project.region)?.label ??
+    EC2_REGIONS.find((region) => region.id === project.region)?.label ??
     project.region;
 
   const form = useForm<EditProjectSchemaType>({

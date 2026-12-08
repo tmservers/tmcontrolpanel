@@ -14,8 +14,9 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { IconButton } from "@/components/ui/hint";
 import {
+  EC2_REGIONS,
+  isAwsProvider,
   isCloudProviderKind,
-  LIGHTSAIL_REGIONS,
   PROVIDER_LABELS,
 } from "@/lib/cloud/types";
 import {
@@ -54,7 +55,7 @@ export const createColumns = (
         ? PROVIDER_LABELS[provider]
         : provider;
       const regionLabel =
-        LIGHTSAIL_REGIONS.find((r) => r.id === region)?.label ?? region;
+        EC2_REGIONS.find((r) => r.id === region)?.label ?? region;
       return <span>{regionLabel ? `${label} (${regionLabel})` : label}</span>;
     },
   },
@@ -62,7 +63,7 @@ export const createColumns = (
     accessorKey: "apiTokens",
     header: "API Tokens",
     cell: ({ row }) => {
-      if (row.original.provider === "lightsail") return <span>AWS key</span>;
+      if (isAwsProvider(row.original.provider)) return <span>AWS key</span>;
       if (row.original.provider === "custom") {
         return <span className="text-muted-foreground">-</span>;
       }

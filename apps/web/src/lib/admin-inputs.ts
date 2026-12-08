@@ -1,6 +1,11 @@
 import { chatConfigSchema } from "@tmcontrolpanel/shared";
 import { z } from "zod";
-import { LIGHTSAIL_REGION_IDS, PROJECT_PROVIDERS } from "./cloud/types";
+import {
+  AWS_REGION_IDS,
+  isAwsProvider,
+  PROJECT_PROVIDERS,
+  regionsFor,
+} from "./cloud/types";
 
 // Server-side schemas for the admin Server Actions. TypeScript types don't exist at runtime, so
 // every action parses its input here and builds its Prisma data from the parsed fields only.
@@ -137,13 +142,19 @@ export const createProjectInput = z
   .object({
     ...projectFields,
     provider: z.enum(PROJECT_PROVIDERS).default("hetzner"),
-    region: z.enum(LIGHTSAIL_REGION_IDS).optional(),
+    region: z.enum(AWS_REGION_IDS).optional(),
   })
   .strict()
   .superRefine((input, ctx) => {
-    if (input.provider === "lightsail") {
+    if (isAwsProvider(input.provider)) {
       if (!input.region)
         ctx.addIssue({ code: "custom", path: ["region"], message: "Required" });
+      else if (!regionsFor(input.provider).some((r) => r.id === input.region))
+        ctx.addIssue({
+          code: "custom",
+          path: ["region"],
+          message: "Not available for this provider",
+        });
       if (!input.awsCredentials)
         ctx.addIssue({
           code: "custom",
@@ -154,7 +165,7 @@ export const createProjectInput = z
         ctx.addIssue({
           code: "custom",
           path: ["apiTokens"],
-          message: "Lightsail projects use AWS credentials",
+          message: "AWS projects use AWS credentials",
         });
     } else if (input.provider === "custom") {
       if (input.region || input.awsCredentials || input.apiTokens?.length)
@@ -167,7 +178,7 @@ export const createProjectInput = z
       ctx.addIssue({
         code: "custom",
         path: ["provider"],
-        message: "Region and AWS credentials are for Lightsail projects",
+        message: "Region and AWS credentials are for AWS projects",
       });
     }
   });

@@ -7,9 +7,10 @@ import { Form, FormLabel } from "@/components/ui/form";
 import { IconButton } from "@/components/ui/hint";
 import { useSearchUsers } from "@/hooks/use-search-users";
 import {
-  LIGHTSAIL_REGIONS,
+  isAwsProvider,
   PROJECT_PROVIDERS,
   PROVIDER_LABELS,
+  regionsFor,
 } from "@/lib/cloud/types";
 import { getErrorMessage, getList } from "@/lib/utils";
 import { ServerError } from "@/types/responses";
@@ -59,7 +60,7 @@ export default function AddProjectForm({
       const { error } = await createCloudProject({
         name: values.name,
         provider: values.provider,
-        ...(values.provider === "lightsail"
+        ...(isAwsProvider(values.provider)
           ? {
               region: values.region,
               awsCredentials: {
@@ -124,14 +125,14 @@ export default function AddProjectForm({
             No cloud credentials needed. Register your machines on the project
             page.
           </p>
-        ) : provider === "lightsail" ? (
+        ) : isAwsProvider(provider) ? (
           <>
             <FormElement
               name="region"
               label="Region"
               placeholder="Select region"
               type="select"
-              options={LIGHTSAIL_REGIONS.map((region) => ({
+              options={regionsFor(provider).map((region) => ({
                 label: region.label,
                 value: region.id,
               }))}
@@ -156,7 +157,8 @@ export default function AddProjectForm({
               isRequired
             />
             <p className="text-xs text-muted-foreground">
-              Use the access key of an IAM user that is limited to Lightsail.
+              Use the access key of an IAM user that is limited to{" "}
+              {provider === "ec2" ? "EC2" : "Lightsail"}.
             </p>
           </>
         ) : (

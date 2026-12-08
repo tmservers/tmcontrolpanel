@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import { Hint } from "@/components/ui/hint";
 import { queryKeys } from "@/lib/api-client/query";
+import { billingNote } from "@/lib/cloud/billing";
 import { defaultCloudServerTypeId } from "@/lib/cloud/defaults";
 import type {
   CloudLocation,
@@ -192,10 +193,9 @@ export default function ServerForm({
           </span>
         </div>
 
-        {provider === "lightsail" && (
+        {billingNote(provider) && (
           <p className="-mt-2 text-xs text-muted-foreground">
-            Lightsail bills from creation. The panel adds a static IP, which is
-            free while attached.
+            {billingNote(provider)}
           </p>
         )}
 

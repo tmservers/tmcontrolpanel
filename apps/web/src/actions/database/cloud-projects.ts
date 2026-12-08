@@ -12,9 +12,10 @@ import {
   apiTokensForClient,
   awsAccessKeyIdForClient,
   encryptLightsailCredentials,
-  verifyLightsailCredentials,
+  verifyAwsCredentials,
 } from "@/lib/cloud/project-secrets";
 import type { ProjectProvider } from "@/lib/cloud/types";
+import { isAwsProvider } from "@/lib/cloud/types";
 import { getClient } from "@/lib/dbclient";
 import { encryptHetznerToken } from "@/lib/hetzner";
 import {
@@ -34,8 +35,12 @@ export async function createCloudProject(
 ): Promise<ServerResponse<ClientProject>> {
   return doServerActionWithAuth(["hetzner:create"], async (session) => {
     const input = parseInput(createProjectInput, cloudProject);
-    if (input.provider === "lightsail") {
-      await verifyLightsailCredentials(input.awsCredentials!, input.region!);
+    if (isAwsProvider(input.provider)) {
+      await verifyAwsCredentials(
+        input.provider,
+        input.awsCredentials!,
+        input.region!,
+      );
     }
     const newProject = await withAudit(
       (tx) =>
@@ -44,14 +49,13 @@ export async function createCloudProject(
             name: input.name,
             provider: input.provider,
             region: input.region ?? null,
-            apiTokens:
-              input.provider === "lightsail"
-                ? [encryptLightsailCredentials(input.awsCredentials!)]
-                : input.provider === "custom"
-                  ? []
-                  : (input.apiTokens ?? []).map((token) =>
-                      encryptHetznerToken(token),
-                    ),
+            apiTokens: isAwsProvider(input.provider)
+              ? [encryptLightsailCredentials(input.awsCredentials!)]
+              : input.provider === "custom"
+                ? []
+                : (input.apiTokens ?? []).map((token) =>
+                    encryptHetznerToken(token),
+                  ),
             cloudProjectUsers: {
               create: (input.cloudProjectUsers ?? []).map((hpu) => ({
                 role: hpu.role,
@@ -90,8 +94,9 @@ export async function updateCloudProject(
         throw new ServerError("Project not found", "CloudProjectNotFound");
       }
       const tokens = updatedTokens(existing.provider, input);
-      if (input.awsCredentials) {
-        await verifyLightsailCredentials(
+      if (input.awsCredentials && isAwsProvider(existing.provider)) {
+        await verifyAwsCredentials(
+          existing.provider,
           input.awsCredentials,
           existing.region ?? "",
         );
@@ -177,10 +182,10 @@ function updatedTokens(
   provider: string,
   input: { apiTokens?: string[]; awsCredentials?: LightsailCredentials },
 ): string[] | undefined {
-  if (provider === "lightsail") {
+  if (isAwsProvider(provider)) {
     if (input.apiTokens) {
       throw new ServerError(
-        "Lightsail projects use AWS credentials",
+        "AWS projects use AWS credentials",
         "CloudCredentialsInvalid",
       );
     }
@@ -199,7 +204,7 @@ function updatedTokens(
   }
   if (input.awsCredentials) {
     throw new ServerError(
-      "AWS credentials are for Lightsail projects",
+      "AWS credentials are for AWS projects",
       "CloudCredentialsInvalid",
     );
   }

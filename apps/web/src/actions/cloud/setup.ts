@@ -51,8 +51,11 @@ import {
   savePanelServer,
 } from "./server-only/panel-target";
 
-// Lightsail allows 50 tags per resource and every stack needs up to six
-const LIGHTSAIL_MAX_TAGS = 50;
+// AWS allows 50 tags per resource and every stack needs up to six; EC2 keeps Name and tmcp:managed
+const AWS_MAX_TAGS: Partial<Record<CloudProvider["kind"], number>> = {
+  lightsail: 50,
+  ec2: 48,
+};
 
 export type CloudServerSetupResult = {
   server: CloudServer;
@@ -384,13 +387,13 @@ function assertRoomForStack(
       "CloudStackLimit",
     );
   }
+  const maxTags = AWS_MAX_TAGS[provider.kind];
   if (
-    provider.kind === "lightsail" &&
-    Object.keys(server.tags).length + Object.keys(newTags).length >
-      LIGHTSAIL_MAX_TAGS
+    maxTags !== undefined &&
+    Object.keys(server.tags).length + Object.keys(newTags).length > maxTags
   ) {
     throw new ServerError(
-      "This Lightsail machine has no room for another Trackmania server (tag limit)",
+      "This AWS machine has no room for another Trackmania server (tag limit)",
       "CloudStackLimit",
     );
   }

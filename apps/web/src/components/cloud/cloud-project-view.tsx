@@ -5,7 +5,7 @@ import { PageHeader } from "@/components/shell/page-header";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCloudProject } from "@/hooks/use-cloud-queries";
-import { LIGHTSAIL_REGIONS, PROVIDER_LABELS } from "@/lib/cloud/types";
+import { EC2_REGIONS, PROVIDER_LABELS } from "@/lib/cloud/types";
 import { getErrorMessage, hasPermissionSync } from "@/lib/utils";
 import { routePermissions } from "@/routes";
 import { IconPlus } from "@tabler/icons-react";
@@ -27,7 +27,7 @@ export default function CloudProjectView({ projectId }: { projectId: string }) {
   const canProvision = project?.capabilities.create;
   const ownMachines = project?.capabilities.create === false;
   const region = project?.region;
-  const regionLabel = LIGHTSAIL_REGIONS.find((r) => r.id === region)?.label;
+  const regionLabel = EC2_REGIONS.find((r) => r.id === region)?.label;
 
   return (
     <div className="flex flex-col gap-6">

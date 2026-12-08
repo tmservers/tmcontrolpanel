@@ -2,6 +2,7 @@ import { getCloudProject } from "@/lib/hetzner";
 import { ServerError } from "@/types/responses";
 import "server-only";
 import { createCustomProvider } from "./custom";
+import { createEc2Provider } from "./ec2";
 import { createHetznerProvider } from "./hetzner";
 import {
   createLightsailProvider,
@@ -76,15 +77,17 @@ export async function getCloudProvider(
     case "hetzner":
       return createHetznerProvider(secret);
     case "lightsail":
+    case "ec2": {
       if (!project.region) {
         throw new ServerError(
-          "The Lightsail project has no region",
+          "The AWS project has no region",
           "CloudRegionMissing",
         );
       }
-      return createLightsailProvider(
-        parseLightsailCredentials(secret),
-        project.region,
-      );
+      const credentials = parseLightsailCredentials(secret);
+      return provider === "ec2"
+        ? createEc2Provider(credentials, project.region)
+        : createLightsailProvider(credentials, project.region);
+    }
   }
 }

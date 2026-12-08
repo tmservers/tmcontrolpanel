@@ -237,7 +237,7 @@ describe("Lightsail project actions", () => {
     });
     expect(
       (await updateCloudProject("p1", { awsCredentials: credentials })).error,
-    ).toMatch(/Lightsail/);
+    ).toMatch(/AWS projects/);
     expect(mocks.project.update).not.toHaveBeenCalled();
   });
 

@@ -4,7 +4,7 @@ Goal: provision and manage Trackmania machines on more than one cloud. Hetzner C
 
 ## Status (2026-12-08)
 
-Phases 1-6 and the first three steps of phase 7 (Hetzner key records, watchdog target, quick setup) are done on `feat/cloud-providers`. Not merged yet.
+Phases 1-6, the first three steps of phase 7 (Hetzner key records, watchdog target, quick setup) and the first part of phase 8 (EC2 provider) are done on `feat/cloud-providers`. Not merged yet.
 
 | Phase                        | State | Commit     |
 | ---------------------------- | ----- | ---------- |
@@ -16,7 +16,7 @@ Phases 1-6 and the first three steps of phase 7 (Hetzner key records, watchdog t
 | 5. Own VPS                   | Done  | `899639ef` |
 | 6. Watchdog and dashboard    | Done  | `00af01f4` |
 | 7. Hetzner migration         | Part  |            |
-| 8. EC2 On-Demand             | Open  |            |
+| 8. EC2 On-Demand             | Part  |            |
 | 9. Docs                      | Open  |            |
 
 What works today:
@@ -70,6 +70,15 @@ Phase 7, step 3 (quick setup):
 - The generic create and stack actions accept Hetzner projects. An old Hetzner machine's key row is copied the first time the generic path opens SSH to it, and new Hetzner machines are also written to `hetzner_servers` for rollbacks. Hetzner project SSH keys can be added at create time.
 - Quick setup lists Hetzner and Lightsail projects and runs on the layer: generic plans and locations, `createCloudServerSetup`, `addCloudStack` and the generic launch view. Creating a project from a token stays Hetzner-only.
 - The Hetzner dedi-server and provisioning endpoints that only quick setup used are unused now.
+
+Phase 8a (EC2 provider):
+
+- `ec2` projects: one AWS access key and region (Lightsail regions plus us-west-1, sa-east-1, eu-south-1, ap-northeast-3), checked against EC2 on save. The adapter (`lib/cloud/ec2.ts`) creates a key pair, a `tmcp-*` security group with the Trackmania ports, an Elastic IP passed as `public_ip`, and a gp3 20 GB instance from the latest Ubuntu 22.04 amd64 image in the zone's default subnet; failures after launch clean up in reverse. Burstable types launch with standard CPU credits.
+- Panel instances carry `Name` and `tmcp:managed` tags, which are hidden from stack tags; the stack limit is 48 tags. Deleting terminates the instance, waits, then releases the Elastic IP (`staticIpName` holds the allocation id) and deletes the security group and key pair.
+- Locations are availability zones; prices come from the Pricing API per type and are listed only for zones that sell the type. Metrics are CloudWatch basic monitoring.
+- Nothing has run against a real AWS account yet.
+
+Next (phase 8b): weekly start/stop schedules and idle auto-stop, with the watchdog skipping machines stopped on purpose.
 
 Next (phase 7, remaining step):
 

@@ -1,5 +1,5 @@
 import { awsCredentialsInput } from "@/lib/admin-inputs";
-import { PROJECT_PROVIDERS } from "@/lib/cloud/types";
+import { isAwsProvider, PROJECT_PROVIDERS } from "@/lib/cloud/types";
 import { z } from "zod";
 
 const AddProjectFields = z.object({
@@ -35,7 +35,7 @@ export const AddProjectSchema = AddProjectFields.superRefine((values, ctx) => {
       });
     });
   }
-  if (values.provider !== "lightsail") return;
+  if (!isAwsProvider(values.provider)) return;
   if (!values.region) {
     ctx.addIssue({
       code: "custom",

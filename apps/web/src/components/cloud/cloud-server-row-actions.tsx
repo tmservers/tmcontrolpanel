@@ -126,27 +126,6 @@ export default function CloudServerRowActions({
           </IconButton>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-auto">
-          {canManage && server.status === "off" && (
-            <DropdownMenuItem disabled={isPending} onClick={() => power("on")}>
-              Power on
-            </DropdownMenuItem>
-          )}
-          {canManage && server.status === "running" && (
-            <>
-              <DropdownMenuItem
-                disabled={isPending}
-                onClick={() => setConfirm("off")}
-              >
-                Power off
-              </DropdownMenuItem>
-              <DropdownMenuItem
-                disabled={isPending}
-                onClick={() => setConfirm("reboot")}
-              >
-                Reboot
-              </DropdownMenuItem>
-            </>
-          )}
           <DropdownMenuItem
             className="flex-col items-start gap-0"
             disabled={server.status !== "running"}
@@ -162,6 +141,34 @@ export default function CloudServerRowActions({
           <DropdownMenuItem onClick={() => setIsMetricsOpen(true)}>
             Metrics
           </DropdownMenuItem>
+          {canManage && server.status === "off" && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                disabled={isPending}
+                onClick={() => power("on")}
+              >
+                Power on
+              </DropdownMenuItem>
+            </>
+          )}
+          {canManage && server.status === "running" && (
+            <>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                disabled={isPending}
+                onClick={() => setConfirm("off")}
+              >
+                Power off
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                disabled={isPending}
+                onClick={() => setConfirm("reboot")}
+              >
+                Reboot
+              </DropdownMenuItem>
+            </>
+          )}
           {canDelete && (
             <>
               <DropdownMenuSeparator />

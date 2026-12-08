@@ -7,6 +7,11 @@ export const CloudServerSetupSchema = z.object({
   name: hetznerServerNameSchema,
   serverType: z.string().min(1, { message: "Plan is required" }),
   location: z.string().min(1, { message: "Location is required" }),
+  // Hetzner only: project SSH keys that also get root access
+  sshKeyIds: z
+    .array(z.string().regex(/^\d{1,20}$/))
+    .max(20)
+    .optional(),
   dediLogin: z.string().min(1, { message: "Dedi login is required" }),
   dediPassword: z.string().min(1, { message: "Dedi password is required" }),
   roomPassword: z.string().optional(),

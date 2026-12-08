@@ -1,15 +1,10 @@
 import FormElement from "@/components/form/form-element";
 
-export default function CredentialFields({
-  prefix = "",
-}: {
-  // Where the fields live in the surrounding form
-  prefix?: "" | "server.";
-}) {
+export default function CredentialFields() {
   return (
     <div className="grid items-start gap-4 sm:grid-cols-2">
       <FormElement
-        name={`${prefix}dediLogin`}
+        name="dediLogin"
         label="Server login"
         placeholder="Enter server login"
         rootClassName="max-w-full"
@@ -17,7 +12,7 @@ export default function CredentialFields({
       />
 
       <FormElement
-        name={`${prefix}dediPassword`}
+        name="dediPassword"
         label="Server password"
         placeholder="Enter server password"
         type="password"
@@ -39,7 +34,7 @@ export default function CredentialFields({
       </p>
 
       <FormElement
-        name={`${prefix}roomPassword`}
+        name="roomPassword"
         label="Room password"
         placeholder="Leave empty for a public server"
         rootClassName="max-w-full sm:col-span-2"

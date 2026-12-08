@@ -147,8 +147,8 @@ function GetStartedCards({
           <CardHeader>
             <CardTitle>Host a Trackmania server</CardTitle>
             <CardDescription>
-              Rent a Hetzner Cloud server and have it running in the panel
-              within about 5 minutes, for a few euros a month.
+              Rent a cloud server and have it running in the panel within
+              minutes.
             </CardDescription>
           </CardHeader>
           <CardFooter className="mt-auto">

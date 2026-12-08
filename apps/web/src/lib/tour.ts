@@ -41,9 +41,9 @@ export const tours: Record<TourId, TourStep[]> = {
       title: "Add your first server",
       body: ({ canAddServer, canUseHetzner }) =>
         canAddServer && canUseHetzner
-          ? "Rent a Hetzner Cloud server with Quick setup, or connect a dedicated server you already run through its XML-RPC port."
+          ? "Rent a cloud server with Quick setup, or connect a dedicated server you already run through its XML-RPC port."
           : canUseHetzner
-            ? "Rent a Hetzner Cloud server with Quick setup. It's running in the panel within about 5 minutes."
+            ? "Rent a cloud server with Quick setup. It's running in the panel within minutes."
             : "Connect a dedicated server you already run through its XML-RPC port.",
     },
     {

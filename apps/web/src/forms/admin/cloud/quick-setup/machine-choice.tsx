@@ -9,15 +9,17 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { useHetznerDediServers } from "@/hooks/use-hetzner-queries";
+import { useCloudServers } from "@/hooks/use-cloud-queries";
+import { stackNumbers } from "@/lib/cloud/stacks";
+import type { CloudServer } from "@/lib/cloud/types";
 import { getErrorMessage } from "@/lib/utils";
-import type { HetznerDediServer } from "@/services/hetzner/servers";
 import { IconArrowNarrowRight, IconLoader2 } from "@tabler/icons-react";
 import { useState } from "react";
 
-const NEW_SERVER = "new";
+// Not a valid server id, so it can't collide with a machine named "new"
+const NEW_SERVER = ":new";
 
-export type ServerTarget = HetznerDediServer | "new";
+export type ServerTarget = CloudServer | "new";
 
 export default function MachineChoice({
   projectId,
@@ -29,14 +31,15 @@ export default function MachineChoice({
   onContinue: (target: ServerTarget) => void;
 }) {
   const { data, error, isPending, isError, isFetching, refetch } =
-    useHetznerDediServers(projectId);
+    useCloudServers(projectId);
   const [selected, setSelected] = useState(
-    initialTarget === "new" ? NEW_SERVER : initialTarget.id.toString(),
+    initialTarget === "new" ? NEW_SERVER : initialTarget.id,
   );
 
-  const machine = data?.find(
-    (m) => m.id.toString() === selected && m.status === "running",
+  const machines = data?.filter(
+    (m) => m.tags.type === "dedi" && m.status === "running",
   );
+  const machine = machines?.find((m) => m.id === selected);
   // A previously picked machine can't be confirmed until the list is back
   const waiting = selected !== NEW_SERVER && isPending;
 
@@ -57,17 +60,15 @@ export default function MachineChoice({
             <SelectItem value={NEW_SERVER} className="cursor-pointer">
               New server
             </SelectItem>
-            {data?.map((m) => (
-              <SelectItem
-                key={m.id}
-                value={m.id.toString()}
-                disabled={m.status !== "running"}
-                className="cursor-pointer"
-              >
-                {m.name} · {m.ip ?? "no IP"} · {m.tmServers} Trackmania{" "}
-                {m.tmServers === 1 ? "server" : "servers"}
-              </SelectItem>
-            ))}
+            {machines?.map((m) => {
+              const count = stackNumbers(m.tags).length;
+              return (
+                <SelectItem key={m.id} value={m.id} className="cursor-pointer">
+                  {m.name} · {m.ipv4 ?? "no IP"} · {count} Trackmania{" "}
+                  {count === 1 ? "server" : "servers"}
+                </SelectItem>
+              );
+            })}
           </SelectContent>
         </Select>
 

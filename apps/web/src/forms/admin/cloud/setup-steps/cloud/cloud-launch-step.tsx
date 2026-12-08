@@ -27,6 +27,8 @@ export type LaunchedCloudServer = {
   name: string;
   panelServerId?: string;
   panelServerError?: string;
+  // Set when the server was added to a machine that already existed
+  machineName?: string;
 };
 
 export default function CloudLaunchStep({
@@ -57,7 +59,8 @@ export default function CloudLaunchStep({
   const unlinked =
     !server.panelServerId || (!!data?.ip && data.panelConnected === null);
   const warn = failed || (slow && !connected);
-  const active = stage ? ACTIVE_STEP[stage] : 0;
+  // An existing machine is already created and booted
+  const active = stage ? ACTIVE_STEP[stage] : server.machineName ? 2 : 0;
 
   const state = (index: number): TimelineItem["state"] => {
     // The server exists as soon as this step opens, even if its state went bad
@@ -70,16 +73,20 @@ export default function CloudLaunchStep({
 
   const items: TimelineItem[] = [
     {
-      label: "Creating machine",
+      label: server.machineName
+        ? `Added to ${server.machineName}`
+        : "Creating machine",
       sub: data
         ? [data.serverType, data.ip].filter(Boolean).join(" · ")
         : undefined,
       state: state(0),
     },
-    { label: "Booting", state: state(1) },
+    { label: server.machineName ? "Booted" : "Booting", state: state(1) },
     {
       label: "Installing dedicated server",
-      sub: "About 5 minutes: Docker and the Trackmania image are installed",
+      sub: server.machineName
+        ? undefined
+        : "About 5 minutes: Docker and the Trackmania image are installed",
       state: state(2),
     },
     unlinked
@@ -117,7 +124,17 @@ export default function CloudLaunchStep({
                 ? "The setup script failed on the machine. The end of its log is below."
                 : failed
                   ? "The provider reports a problem with this server. Check the server in your provider\u2019s console."
-                  : "This is taking longer than expected. Check the server in your provider\u2019s console."}
+                  : "This is taking longer than expected. Check the server in your provider\u2019s console."}{" "}
+              <Link
+                href={generatePath(routes.admin.cloudProject, {
+                  id: projectId,
+                })}
+                onClick={onClose}
+                className="text-primary-text underline underline-offset-4"
+              >
+                Open the cloud project
+              </Link>
+              .
             </p>
           )}
           <Button

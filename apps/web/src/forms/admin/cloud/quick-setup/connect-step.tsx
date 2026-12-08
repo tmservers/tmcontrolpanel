@@ -9,9 +9,9 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Spinner } from "@/components/ui/spinner";
+import { isCloudProviderKind, PROVIDER_LABELS } from "@/lib/cloud/types";
 import { hasPermissionSync } from "@/lib/utils";
 import { routePermissions } from "@/routes";
-import { CloudProjectRole } from "@tmcontrolpanel/db";
 import { useSession } from "next-auth/react";
 import { useState, type ComponentProps } from "react";
 import MachineChoice, { ServerTarget } from "./machine-choice";
@@ -36,13 +36,20 @@ function ConnectStepInner({
   ) => void;
 }) {
   const { data: session } = useSession();
-  // Quick setup provisions Hetzner machines only; other providers use their project page
+  // Own VPS projects are left out: the panel can't create machines there
   const projects =
-    session?.user.projects.filter(
-      (p) =>
-        p.role === CloudProjectRole.Admin &&
-        (p.provider ?? "hetzner") === "hetzner",
-    ) ?? [];
+    session?.user.projects.flatMap((project) => {
+      const provider = project.provider ?? "hetzner";
+      return isCloudProviderKind(provider) &&
+        provider !== "custom" &&
+        hasPermissionSync(
+          session,
+          routePermissions.admin.cloud.servers.create,
+          project.id,
+        )
+        ? [{ ...project, provider }]
+        : [];
+    }) ?? [];
   const canCreate = hasPermissionSync(
     session,
     routePermissions.admin.cloud.create,
@@ -67,7 +74,7 @@ function ConnectStepInner({
   if (startedEmpty && !canCreate) {
     return (
       <p className="text-sm text-muted-foreground">
-        You don&apos;t have permission to create a Hetzner project. Ask a panel
+        You don&apos;t have permission to create a cloud project. Ask a panel
         admin to add you to one.
       </p>
     );
@@ -77,7 +84,7 @@ function ConnectStepInner({
     <div className="flex flex-col gap-4">
       {!startedEmpty && (
         <div className="flex flex-col gap-2">
-          <Label htmlFor="quick-setup-project">Hetzner project</Label>
+          <Label htmlFor="quick-setup-project">Cloud project</Label>
           <Select
             value={creating ? NEW_PROJECT : selected}
             onValueChange={(value) => {
@@ -96,12 +103,12 @@ function ConnectStepInner({
                   value={project.id}
                   className="cursor-pointer"
                 >
-                  {project.name}
+                  {project.name} · {PROVIDER_LABELS[project.provider]}
                 </SelectItem>
               ))}
               {canCreate && (
                 <SelectItem value={NEW_PROJECT} className="cursor-pointer">
-                  Create a new project
+                  Create a new Hetzner project
                 </SelectItem>
               )}
             </SelectContent>

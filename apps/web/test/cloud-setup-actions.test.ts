@@ -16,6 +16,7 @@ const m = vi.hoisted(() => ({
     findUnique: vi.fn(),
     deleteMany: vi.fn(),
   },
+  hetznerCreate: vi.fn(),
   audit: vi.fn(),
   authorize: vi.fn(),
   savePanel: vi.fn(),
@@ -40,8 +41,12 @@ vi.mock("@/lib/actions", () => ({
   },
 }));
 vi.mock("@/lib/dbclient", () => ({
-  getClient: () => ({ cloudServers: m.db }),
+  getClient: () => ({
+    cloudServers: m.db,
+    hetznerServers: { create: m.hetznerCreate },
+  }),
 }));
+vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn() } }));
 vi.mock("@/actions/cloud/server-only/machines", () => m.machines);
 vi.mock("@/actions/cloud/server-only/panel-target", () => ({
   authorizePanelTarget: m.authorize,
@@ -138,6 +143,7 @@ beforeEach(() => {
   m.db.update.mockResolvedValue({});
   m.db.findUnique.mockResolvedValue(null);
   m.db.deleteMany.mockResolvedValue({ count: 1 });
+  m.hetznerCreate.mockResolvedValue({});
   m.audit.mockResolvedValue(undefined);
   m.authorize.mockResolvedValue(undefined);
   m.savePanel.mockResolvedValue({});
@@ -185,6 +191,53 @@ describe("cloud server provisioning actions", () => {
     });
     expect(JSON.stringify(m.audit.mock.calls)).not.toContain("secret-pass");
     expect(JSON.stringify(m.audit.mock.calls)).toContain("*****");
+  });
+
+  it("forwards Hetzner SSH key ids and keeps a rollback key with a numeric id", async () => {
+    m.provider.kind = "hetzner";
+    m.db.create.mockResolvedValueOnce({
+      id: "row-1",
+      privateKey: new Uint8Array([1, 2, 3]),
+    });
+    (m.provider.createServer as ReturnType<typeof vi.fn>).mockResolvedValueOnce(
+      {
+        server: { id: "12345", name: "machine", ipv4: "1.2.3.4" },
+        keyPairName: null,
+        staticIpName: null,
+      },
+    );
+    await createCloudServerSetup("project1", {
+      ...createInput,
+      sshKeyIds: ["789", "012"],
+    });
+    expect(m.provider.createServer).toHaveBeenCalledWith(
+      expect.objectContaining({ extraSshKeyIds: ["789", "012"] }),
+    );
+    expect(m.hetznerCreate).toHaveBeenCalledWith({
+      data: {
+        hetznerId: 12345,
+        publicKey: "public-key",
+        privateKey: new Uint8Array([1, 2, 3]),
+      },
+    });
+  });
+
+  it("does not write Hetzner rollback keys for Lightsail", async () => {
+    await createCloudServerSetup("project1", createInput);
+    expect(m.provider.createServer).toHaveBeenCalledWith(
+      expect.objectContaining({ extraSshKeyIds: undefined }),
+    );
+    expect(m.hetznerCreate).not.toHaveBeenCalled();
+  });
+
+  it("succeeds when keeping the Hetzner rollback key fails", async () => {
+    m.provider.kind = "hetzner";
+    m.hetznerCreate.mockRejectedValueOnce(
+      new Error("legacy table unavailable"),
+    );
+    const result = await createCloudServerSetup("project1", createInput);
+    expect(result.error).toBeUndefined();
+    expect(m.hetznerCreate).toHaveBeenCalled();
   });
 
   it("rejects a server type the provider doesn't offer before creating anything", async () => {

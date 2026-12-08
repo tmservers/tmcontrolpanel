@@ -7,14 +7,13 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible";
+import type { CloudLocation, CloudServerType } from "@/lib/cloud/types";
 import { cn } from "@/lib/utils";
-import { HetznerLocation } from "@/types/api/hetzner/locations";
-import { HetznerServerType } from "@/types/api/hetzner/servers";
-import { HetznerSSHKey } from "@/types/api/hetzner/ssh-keys";
+import type { HetznerSSHKey } from "@/types/api/hetzner/ssh-keys";
 import { UserGroup } from "@/types/auth";
 import { IconChevronRight } from "@tabler/icons-react";
 import { useFormContext } from "react-hook-form";
-import { SimpleServerSetupSchemaType } from "../setup-steps/simple/server-setup-schema";
+import type { CloudServerSetupSchemaType } from "../setup-steps/cloud/cloud-server-setup-schema";
 import { GroupField } from "./panel-target-fields";
 
 export default function CustomizeFields({
@@ -31,25 +30,24 @@ export default function CustomizeFields({
   onOpenChange: (open: boolean) => void;
   onNameEdit: () => void;
   typeVersion: number;
-  locations: HetznerLocation[];
-  serverTypes: HetznerServerType[];
-  sshKeys: HetznerSSHKey[];
+  locations: CloudLocation[];
+  serverTypes: CloudServerType[];
+  sshKeys?: HetznerSSHKey[];
   groups: UserGroup[];
 }) {
-  const form = useFormContext<SimpleServerSetupSchemaType>();
-  const location = form.watch("server.location");
-  const typeId = form.watch("server.serverType");
+  const form = useFormContext<CloudServerSetupSchemaType>();
+  const location = form.watch("location");
+  const typeId = form.watch("serverType");
 
   // The selected type stays listed until it has been swapped for one sold here
   const typeOptions = serverTypes
     .filter(
       (type) =>
-        type.id.toString() === typeId ||
-        type.prices.some((p) => p.location === location),
+        type.id === typeId || type.prices.some((p) => p.location === location),
     )
     .map((type) => ({
-      value: type.id.toString(),
-      label: `${type.name} · ${type.cores} vCPU · ${type.memory} GB`,
+      value: type.id,
+      label: `${type.name} · ${type.cores} vCPU · ${type.memoryGb} GB`,
     }));
 
   return (
@@ -65,7 +63,7 @@ export default function CustomizeFields({
       <CollapsibleContent className="grid items-start gap-4 pt-3 sm:grid-cols-2">
         <div onChange={onNameEdit}>
           <FormElement
-            name="server.name"
+            name="name"
             label="Server name"
             placeholder="Enter server name"
             rootClassName="max-w-full"
@@ -73,38 +71,40 @@ export default function CustomizeFields({
         </div>
         <FormElement
           key={`type-${typeVersion}`}
-          name="server.serverType"
+          name="serverType"
           label="Server type"
-          tooltip="The Hetzner plan: sets vCPUs, memory, disk and price."
+          tooltip="The plan sets vCPUs, memory, disk and price."
           placeholder="Select server type"
           type="select"
           options={typeOptions}
           rootClassName="max-w-full"
         />
         <FormElement
-          name="server.location"
+          name="location"
           label="Location"
-          tooltip="The Hetzner datacenter where the server runs. Pick one close to your players."
+          tooltip="Where the server runs. Pick a location close to your players."
           placeholder="Select location"
           type="select"
           options={locations.map((l) => ({
-            value: l.name,
+            value: l.id,
             label: l.description,
           }))}
           rootClassName="max-w-full"
         />
-        <FormElement
-          name="server.sshKeys"
-          label="SSH keys"
-          tooltip="Keys from your Hetzner project that can log in to the server over SSH."
-          placeholder="Select SSH keys"
-          type="multi-select"
-          options={sshKeys.map((key) => ({
-            label: key.name,
-            value: key.id.toString(),
-          }))}
-          rootClassName="max-w-full min-w-0"
-        />
+        {sshKeys && (
+          <FormElement
+            name="sshKeyIds"
+            label="SSH keys"
+            tooltip="Keys from your Hetzner project that can log in to the server over SSH."
+            placeholder="Select SSH keys"
+            type="multi-select"
+            options={sshKeys.map((key) => ({
+              label: key.name,
+              value: key.id.toString(),
+            }))}
+            rootClassName="max-w-full min-w-0"
+          />
+        )}
         <GroupField groups={groups} />
       </CollapsibleContent>
     </Collapsible>

@@ -31,6 +31,7 @@ import {
 import { getClient } from "@/lib/dbclient";
 import { assertProvisioningChoices } from "@/lib/handlebars";
 import { controllerForProvisioning } from "@/lib/hetzner-controller";
+import { logger } from "@/lib/logger";
 import { dediTemplate, tmServerTemplate } from "@/lib/provisioning-templates";
 import { assertResourceId } from "@/lib/resource-id";
 import { requireServerCredentialsKey } from "@/lib/server-credentials";
@@ -189,6 +190,8 @@ export async function createCloudServerSetup(
           userData: (publicIp) =>
             dediTemplate({ ...dediData, public_ip: publicIp ?? undefined }),
           sshPublicKey: keys.publicKey,
+          extraSshKeyIds:
+            provider.kind === "hetzner" ? input.sshKeyIds : undefined,
           tags: {
             type: "dedi",
             ...stackTags(0, credentials, controller?.type),
@@ -224,6 +227,13 @@ export async function createCloudServerSetup(
         throw error;
       }
       await audit(undefined, server.id);
+      if (provider.kind === "hetzner") {
+        await keepHetznerRollbackKey(
+          server.id,
+          keys.publicKey,
+          record.privateKey,
+        );
+      }
 
       const panel = await savePanelServer(session, input, {
         id: server.id,
@@ -238,6 +248,28 @@ export async function createCloudServerSetup(
       return { server, ...panel };
     },
   );
+}
+
+// An older panel reads Hetzner keys from hetzner_servers; losing this row only affects rollbacks
+async function keepHetznerRollbackKey(
+  serverId: string,
+  publicKey: string,
+  privateKey: Uint8Array | null,
+): Promise<void> {
+  try {
+    await getClient().hetznerServers.create({
+      data: {
+        hetznerId: Number(serverId),
+        publicKey,
+        privateKey: privateKey && new Uint8Array(privateKey),
+      },
+    });
+  } catch (error) {
+    logger.warn(
+      { meta: { module: "cloud", serverId }, error },
+      "Could not keep the Hetzner key for rollbacks",
+    );
+  }
 }
 
 export async function addCloudStack(

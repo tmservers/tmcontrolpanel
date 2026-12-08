@@ -1,10 +1,11 @@
 "use client";
 
-import { addTrackmaniaServer } from "@/actions/hetzner/server-setup";
+import { addCloudStack } from "@/actions/cloud/setup";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
+import { queryKeys } from "@/lib/api-client/query";
+import type { CloudServer } from "@/lib/cloud/types";
 import { getErrorMessage } from "@/lib/utils";
-import type { HetznerDediServer } from "@/services/hetzner/servers";
 import { ServerError } from "@/types/responses";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -12,15 +13,16 @@ import {
   IconLoader2,
   IconPlus,
 } from "@tabler/icons-react";
+import { useQueryClient } from "@tanstack/react-query";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
+import type { LaunchedCloudServer } from "../setup-steps/cloud/cloud-launch-step";
 import {
   TMServerSchema,
   TMServerSchemaType,
 } from "../setup-steps/tm-server/tm-server-schema";
 import ControllerFields, { cleanServerController } from "./controller-fields";
 import CredentialFields from "./credential-fields";
-import { LaunchedServer } from "./launch-step";
 import PanelTargetFields, {
   GroupField,
   requireReplaceTarget,
@@ -36,10 +38,11 @@ export default function AddServerForm({
   onLaunched,
 }: {
   projectId: string;
-  machine: HetznerDediServer;
+  machine: CloudServer;
   onBack: () => void;
-  onLaunched: (server: LaunchedServer) => void;
+  onLaunched: (server: LaunchedCloudServer) => void;
 }) {
+  const queryClient = useQueryClient();
   const { groups, servers } = usePanelTargets();
 
   const form = useForm<TMServerSchemaType>({
@@ -57,13 +60,13 @@ export default function AddServerForm({
 
   async function onSubmit(values: TMServerSchemaType) {
     try {
-      const { data, error } = await addTrackmaniaServer(projectId, machine.id, {
+      const { data, error } = await addCloudStack(projectId, machine.id, {
         ...values,
         newGroup: true,
         serverController: cleanServerController(values.serverController),
       });
       if (error) {
-        throw new ServerError(error, "AddTrackmaniaServerError");
+        throw new ServerError(error, "AddCloudStackError");
       }
       toast.success("Server successfully added");
       // Also covers a panel server that was saved but couldn't be added to its group
@@ -73,7 +76,7 @@ export default function AddServerForm({
         });
       }
       onLaunched({
-        hetznerServerId: machine.id,
+        serverId: machine.id,
         panelServerId: data.panelServerId,
         panelServerError: data.panelServerError,
         name: data.name,
@@ -82,6 +85,10 @@ export default function AddServerForm({
     } catch (error) {
       toast.error("Failed to add server", {
         description: getErrorMessage(error),
+      });
+    } finally {
+      queryClient.invalidateQueries({
+        queryKey: queryKeys.cloud.servers(projectId),
       });
     }
   }
@@ -95,7 +102,7 @@ export default function AddServerForm({
         className="flex min-w-0 flex-col gap-4"
       >
         <p className="text-sm break-words text-muted-foreground">
-          Adding to {[machine.name, machine.ip].filter(Boolean).join(" · ")}
+          Adding to {[machine.name, machine.ipv4].filter(Boolean).join(" · ")}
         </p>
 
         <CredentialFields />

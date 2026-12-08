@@ -3,13 +3,14 @@
 import { Button } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  useHetznerLocations,
-  useHetznerServerTypes,
-  useHetznerSshKeys,
-} from "@/hooks/use-hetzner-queries";
+  useCloudLocations,
+  useCloudProject,
+  useCloudServerTypes,
+} from "@/hooks/use-cloud-queries";
+import { useHetznerSshKeys } from "@/hooks/use-hetzner-queries";
 import { getErrorMessage } from "@/lib/utils";
 import { IconArrowNarrowLeft } from "@tabler/icons-react";
-import { LaunchedServer } from "./launch-step";
+import type { LaunchedCloudServer } from "../setup-steps/cloud/cloud-launch-step";
 import ServerForm from "./server-form";
 
 export default function ServerStep({
@@ -19,26 +20,41 @@ export default function ServerStep({
 }: {
   projectId: string;
   onBack: () => void;
-  onLaunched: (server: LaunchedServer) => void;
+  onLaunched: (server: LaunchedCloudServer) => void;
 }) {
-  const locationsQuery = useHetznerLocations(projectId);
-  const serverTypesQuery = useHetznerServerTypes(projectId);
-  const sshKeysQuery = useHetznerSshKeys(projectId);
+  const projectQuery = useCloudProject(projectId);
+  const locationsQuery = useCloudLocations(projectId);
+  const serverTypesQuery = useCloudServerTypes(projectId);
+  const provider = projectQuery.data?.provider;
+  const isHetzner = provider === "hetzner";
+  // An empty id keeps the query off for other providers
+  const sshKeysQuery = useHetznerSshKeys(isHetzner ? projectId : "");
 
-  if (locationsQuery.data && serverTypesQuery.data && sshKeysQuery.data) {
+  if (
+    provider &&
+    locationsQuery.data &&
+    serverTypesQuery.data &&
+    (!isHetzner || sshKeysQuery.data)
+  ) {
     return (
       <ServerForm
         projectId={projectId}
+        provider={provider}
         locations={locationsQuery.data}
         serverTypes={serverTypesQuery.data}
-        sshKeys={sshKeysQuery.data}
+        sshKeys={isHetzner ? sshKeysQuery.data : undefined}
         onBack={onBack}
         onLaunched={onLaunched}
       />
     );
   }
 
-  const queries = [locationsQuery, serverTypesQuery, sshKeysQuery];
+  const queries = [
+    projectQuery,
+    locationsQuery,
+    serverTypesQuery,
+    sshKeysQuery,
+  ];
   const failed = queries.filter((q) => q.isError);
   const retrying = failed.some((q) => q.isFetching);
 
@@ -46,11 +62,11 @@ export default function ServerStep({
     <div className="flex flex-col gap-4">
       {failed.length > 0 ? (
         <p role="alert" className="text-sm text-destructive">
-          Failed to load Hetzner options: {getErrorMessage(failed[0].error)}
+          Failed to load server options: {getErrorMessage(failed[0].error)}
         </p>
       ) : (
         <div role="status" className="flex flex-col gap-3">
-          <span className="sr-only">Loading Hetzner options</span>
+          <span className="sr-only">Loading server options</span>
           <Skeleton className="h-7 w-full" />
           <Skeleton className="h-7 w-full" />
           <Skeleton className="h-12 w-full" />

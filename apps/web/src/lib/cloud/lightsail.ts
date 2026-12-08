@@ -27,6 +27,7 @@ import {
   UntagResourceCommand,
 } from "@aws-sdk/client-lightsail";
 import "server-only";
+import { MIN_SERVER_MEMORY_GB } from "./stacks";
 import type {
   CloudMetricPoint,
   CloudProvider,
@@ -390,7 +391,8 @@ export function createLightsailProvider(
             bundle.isActive !== false &&
             (bundle.supportedPlatforms ?? []).includes("LINUX_UNIX") &&
             // IPv6-only bundles have no public IPv4 for players or the panel
-            !bundle.bundleId.includes("ipv6"),
+            !bundle.bundleId.includes("ipv6") &&
+            (bundle.ramSizeInGb ?? 0) >= MIN_SERVER_MEMORY_GB,
         )
         .map(
           (bundle): CloudServerType => ({

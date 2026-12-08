@@ -315,19 +315,37 @@ describe("Lightsail cloud provider", () => {
           supportedPlatforms: ["LINUX_UNIX"],
           isActive: true,
         },
-        { bundleId: "small", price: 7.3, supportedPlatforms: ["LINUX_UNIX"] },
+        {
+          bundleId: "small",
+          price: 7.3,
+          ramSizeInGb: 2,
+          supportedPlatforms: ["LINUX_UNIX"],
+        },
+        {
+          bundleId: "nano",
+          price: 5,
+          ramSizeInGb: 0.5,
+          supportedPlatforms: ["LINUX_UNIX"],
+        },
         {
           bundleId: "ipv6_bundle",
+          ramSizeInGb: 2,
           price: 1,
           supportedPlatforms: ["LINUX_UNIX"],
         },
         {
           bundleId: "inactive",
           price: 2,
+          ramSizeInGb: 2,
           isActive: false,
           supportedPlatforms: ["LINUX_UNIX"],
         },
-        { bundleId: "windows", price: 3, supportedPlatforms: ["WINDOWS"] },
+        {
+          bundleId: "windows",
+          price: 3,
+          ramSizeInGb: 2,
+          supportedPlatforms: ["WINDOWS"],
+        },
       ],
     }));
     const types = await createLightsailProvider(

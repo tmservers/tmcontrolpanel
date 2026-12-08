@@ -105,6 +105,7 @@ beforeEach(() => {
   vi.clearAllMocks();
   m.provider = {
     kind: "lightsail",
+    listServerTypes: vi.fn().mockResolvedValue([{ id: "small" }]),
     createServer: vi.fn().mockResolvedValue({
       server: { id: "machine-id", name: "machine", ipv4: "1.2.3.4" },
       keyPairName: "key-pair",
@@ -170,6 +171,16 @@ describe("cloud server provisioning actions", () => {
     });
     expect(JSON.stringify(m.audit.mock.calls)).not.toContain("secret-pass");
     expect(JSON.stringify(m.audit.mock.calls)).toContain("*****");
+  });
+
+  it("rejects a server type the provider doesn't offer before creating anything", async () => {
+    (
+      m.provider.listServerTypes as ReturnType<typeof vi.fn>
+    ).mockResolvedValueOnce([{ id: "medium" }]);
+    const result = await createCloudServerSetup("project1", createInput);
+    expect(result.error).toMatch("unavailable");
+    expect(m.db.create).not.toHaveBeenCalled();
+    expect(m.provider.createServer).not.toHaveBeenCalled();
   });
 
   it("rejects a name already used in the project before creating anything", async () => {

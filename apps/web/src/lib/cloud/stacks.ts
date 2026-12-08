@@ -7,6 +7,9 @@ export const STACK_DIR_SHELL =
 // The provider firewall opens ports for stacks 0-9 only (see TRACKMANIA_PORTS)
 export const MAX_STACK_NUMBER = 9;
 
+// Pulling and running the dedicated server, MySQL and a controller OOMs below this
+export const MIN_SERVER_MEMORY_GB = 2;
+
 const STACK_KEY = /^(\d+)\./;
 
 export interface StackCredentials {

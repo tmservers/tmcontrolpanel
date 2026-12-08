@@ -11,6 +11,7 @@ import { doServerActionWithAuth } from "@/lib/actions";
 import { parseInput } from "@/lib/admin-inputs";
 import {
   MAX_STACK_NUMBER,
+  MIN_SERVER_MEMORY_GB,
   STACK_DIR_SHELL,
   dediCredentials,
   generateStackCredentials,
@@ -135,6 +136,14 @@ export async function createCloudServerSetup(
         );
 
       const provider = await getProvisioningProvider(projectId);
+      // The list already hides machines too small for a stack; don't trust the form on it
+      const serverTypes = await provider.listServerTypes();
+      if (!serverTypes.some((type) => type.id === input.serverType)) {
+        throw new ServerError(
+          `This server type is unavailable or has less than ${MIN_SERVER_MEMORY_GB} GB RAM`,
+          "CloudServerTypeUnavailable",
+        );
+      }
       const keys = generateSSHKeyPair();
       const credentials = generateStackCredentials();
       const ports = stackPorts(0);

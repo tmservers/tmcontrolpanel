@@ -105,7 +105,14 @@ export function executeSSHScript(
       stream
         .on("close", (code: number) => {
           if (code === 0) resolve({ stdout, stderr });
-          else reject(new Error(stderr));
+          // The script's stderr is merged into stdout, so stderr alone is usually empty
+          else
+            reject(
+              new Error(
+                (stderr || stdout).trim().slice(-2000) ||
+                  `Command exited with code ${code}`,
+              ),
+            );
         })
         .on("data", (data: Buffer) => {
           stdout += data.toString();

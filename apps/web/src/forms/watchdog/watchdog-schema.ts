@@ -4,11 +4,7 @@ import {
 } from "@tmcontrolpanel/shared";
 import { z } from "zod";
 
-type TargetField =
-  | "hetznerProjectId"
-  | "hetznerServerId"
-  | "cloudServerId"
-  | "tmServerNumber";
+type TargetField = "hetznerProjectId" | "cloudServerId" | "tmServerNumber";
 type NumberField = Exclude<
   keyof WatchdogSettings,
   "enabled" | "action" | TargetField
@@ -18,7 +14,6 @@ type NumberField = Exclude<
 export type WatchdogFormValues = Pick<WatchdogSettings, "enabled" | "action"> &
   Record<NumberField, number | ""> & {
     hetznerProjectId: string;
-    hetznerServerId: number | "";
     cloudServerId: string;
     tmServerNumber: number | "";
   };
@@ -28,7 +23,6 @@ const emptyTargetsAsNull = z.preprocess((input) => {
   return {
     ...values,
     hetznerProjectId: values.hetznerProjectId || null,
-    hetznerServerId: values.hetznerServerId || null,
     cloudServerId: values.cloudServerId?.trim() || null,
     // 0 is the first server on a machine
     tmServerNumber:
@@ -50,7 +44,6 @@ export const toFormValues = (
 ): WatchdogFormValues => ({
   ...settings,
   hetznerProjectId: settings.hetznerProjectId ?? "",
-  hetznerServerId: settings.hetznerServerId ?? "",
   cloudServerId: settings.cloudServerId ?? "",
   tmServerNumber: settings.tmServerNumber ?? "",
 });

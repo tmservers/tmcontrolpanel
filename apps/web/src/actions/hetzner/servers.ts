@@ -37,6 +37,8 @@ export async function deleteHetznerServer(
     ["hetzner:servers:delete", `hetzner:${projectId}:admin`],
     async (session) => {
       const token = await getApiToken(projectId);
+      // Read first: copying an old key record needs the machine to still exist
+      const dbServer = await getDBHetznerServer(projectId, serverId);
 
       const res = await axiosHetzner.delete(`/servers/${serverId}`, {
         headers: {
@@ -45,11 +47,10 @@ export async function deleteHetznerServer(
       });
 
       // The key must outlive provisioning (SSH, file managers, logs), so it goes with the server
-      const dbServer = await getDBHetznerServer(serverId);
       if (dbServer?.publicKey) {
         await deleteHetznerSSHKeyByPublicKey(projectId, dbServer.publicKey);
       }
-      await deleteDBHetznerServer(serverId);
+      await deleteDBHetznerServer(projectId, serverId);
 
       await logAudit(
         session.user.id,
@@ -134,7 +135,7 @@ export async function createHetznerDatabase(
         },
       });
 
-      await createDBHetznerServer({
+      await createDBHetznerServer(projectId, {
         hetznerId: res.data.server.id,
         publicKey: keys.publicKey,
         privateKey: keys.privateKey,

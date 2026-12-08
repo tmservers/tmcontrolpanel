@@ -6,6 +6,8 @@ const mocks = vi.hoisted(() => ({
   redisSet: vi.fn(),
   restartCloudStack: vi.fn(),
   rebootCloudMachine: vi.fn(),
+  resetHetznerServer: vi.fn(),
+  restartTrackmaniaStack: vi.fn(),
   logAudit: vi.fn(),
 }));
 
@@ -17,8 +19,8 @@ vi.mock("@/actions/database/server-only/audit-logs", () => ({
   logAudit: mocks.logAudit,
 }));
 vi.mock("@/actions/hetzner/server-only/recovery", () => ({
-  resetHetznerServer: vi.fn(),
-  restartTrackmaniaStack: vi.fn(),
+  resetHetznerServer: mocks.resetHetznerServer,
+  restartTrackmaniaStack: mocks.restartTrackmaniaStack,
 }));
 vi.mock("@/lib/dbclient", () => ({
   getClient: () => ({
@@ -41,8 +43,7 @@ const settings = {
   enabled: true,
   action: "restart",
   hetznerProjectId: "project-a",
-  hetznerServerId: null,
-  cloudServerId: "machine-a",
+  cloudServerId: "42",
   tmServerNumber: 0,
 };
 
@@ -75,11 +76,7 @@ beforeEach(() => {
 it("restarts cloud stack zero", async () => {
   const response = await POST(request("restart"));
   expect(response.status).toBe(200);
-  expect(mocks.restartCloudStack).toHaveBeenCalledWith(
-    "project-a",
-    "machine-a",
-    0,
-  );
+  expect(mocks.restartCloudStack).toHaveBeenCalledWith("project-a", "42", 0);
 });
 
 it("reboots a cloud machine for powercycle", async () => {
@@ -89,10 +86,7 @@ it("reboots a cloud machine for powercycle", async () => {
   });
   const response = await POST(request("powercycle"));
   expect(response.status).toBe(200);
-  expect(mocks.rebootCloudMachine).toHaveBeenCalledWith(
-    "project-a",
-    "machine-a",
-  );
+  expect(mocks.rebootCloudMachine).toHaveBeenCalledWith("project-a", "42");
 });
 
 it("returns 409 when a cloud machine is not linked", async () => {
@@ -106,4 +100,31 @@ it("returns 409 when a cloud machine is not linked", async () => {
     error: "No machine is linked",
   });
   expect(mocks.restartCloudStack).not.toHaveBeenCalled();
+});
+
+it("restarts a Hetzner stack using the numeric cloud target", async () => {
+  mocks.findProject.mockResolvedValue({ id: "project-a", provider: "hetzner" });
+  const response = await POST(request("restart"));
+  expect(response.status).toBe(200);
+  expect(mocks.restartTrackmaniaStack).toHaveBeenCalledWith("project-a", 42, 0);
+  expect(mocks.logAudit).toHaveBeenCalledWith(
+    null,
+    "server-a",
+    "server.watchdog.recover",
+    expect.objectContaining({ cloudServerId: "42" }),
+  );
+});
+
+it("returns 409 for a non-numeric Hetzner target", async () => {
+  mocks.findProject.mockResolvedValue({ id: "project-a", provider: "hetzner" });
+  mocks.findServer.mockResolvedValue({
+    id: "server-a",
+    watchdog: { ...settings, cloudServerId: "machine-a" },
+  });
+  const response = await POST(request("restart"));
+  expect(response.status).toBe(409);
+  expect(await response.json()).toMatchObject({
+    error: "No machine is linked",
+  });
+  expect(mocks.restartTrackmaniaStack).not.toHaveBeenCalled();
 });

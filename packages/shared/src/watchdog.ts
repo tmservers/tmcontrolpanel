@@ -50,8 +50,7 @@ export const watchdogSettingsSchema = z
     maxAttempts: seconds(1, 10),
     backoffSec: seconds(30, 3600),
     hetznerProjectId: z.string().min(1).max(64).nullable(),
-    // Target machine: hetznerServerId for Hetzner projects, cloudServerId for the others
-    hetznerServerId: z.coerce.number().int().positive().nullable(),
+    // Target machine: the Hetzner server id as text, or the Lightsail or own-VPS machine name
     cloudServerId: z.string().trim().min(1).max(128).nullable(),
     tmServerNumber: z.coerce.number().int().min(0).max(64).nullable(),
   })
@@ -64,15 +63,12 @@ export const watchdogSettingsSchema = z
         message: "Select the cloud project of the machine",
       });
     }
-    if (!value.hetznerServerId && !value.cloudServerId) {
-      // The form shows one of the two fields, depending on the provider
-      for (const path of ["hetznerServerId", "cloudServerId"]) {
-        ctx.addIssue({
-          code: z.ZodIssueCode.custom,
-          path: [path],
-          message: "Enter the machine this server runs on",
-        });
-      }
+    if (!value.cloudServerId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["cloudServerId"],
+        message: "Enter the machine this server runs on",
+      });
     }
     if (value.action === "restart" && value.tmServerNumber === null) {
       ctx.addIssue({
@@ -96,7 +92,6 @@ export const DEFAULT_WATCHDOG_SETTINGS: WatchdogSettings = {
   maxAttempts: 3,
   backoffSec: 120,
   hetznerProjectId: null,
-  hetznerServerId: null,
   cloudServerId: null,
   tmServerNumber: null,
 };

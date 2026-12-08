@@ -38,7 +38,6 @@ export const watchdogSelect = Prisma.validator<Prisma.ServerWatchdogsSelect>()({
   maxAttempts: true,
   backoffSec: true,
   hetznerProjectId: true,
-  hetznerServerId: true,
   cloudServerId: true,
   tmServerNumber: true,
 });

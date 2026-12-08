@@ -22,14 +22,14 @@ import type { Session } from "next-auth";
 import { withAudit } from "./server-only/audit-logs";
 
 // A recovery action controls a cloud machine, so server admin rights alone don't grant it.
-// Returns the settings with only the target field of the project's provider kept.
+// Returns the old hetznerServerId column value, still written so a rollback keeps Hetzner targets.
 async function requireCloudTarget(
   session: Session,
   serverId: string,
-  next: WatchdogSettings,
-): Promise<WatchdogSettings> {
-  if (next.action === "notify") return next;
-  const projectId = next.hetznerProjectId;
+  target: WatchdogSettings,
+): Promise<number | null> {
+  if (target.action === "notify") return null;
+  const projectId = target.hetznerProjectId;
   assertResourceId(projectId);
   const db = getClient();
   const project = await db.cloudProjects.findFirst({
@@ -41,15 +41,15 @@ async function requireCloudTarget(
   }
 
   const hetzner = (project.provider ?? "hetzner") === "hetzner";
-  const target: WatchdogSettings = hetzner
-    ? { ...next, cloudServerId: null }
-    : { ...next, hetznerServerId: null };
-  if (hetzner ? !target.hetznerServerId : !target.cloudServerId) {
+  const machineId = target.cloudServerId ?? "";
+  if (hetzner && !/^[1-9]\d{0,15}$/.test(machineId)) {
     throw new ServerError(
-      "Enter the machine this server runs on",
+      "Enter the numeric ID of the Hetzner server",
       "ValidationError",
     );
   }
+  assertCloudServerId(machineId);
+  const hetznerServerId = hetzner ? Number(machineId) : null;
 
   const current = await db.serverWatchdogs.findUnique({
     where: { serverId },
@@ -59,27 +59,24 @@ async function requireCloudTarget(
   const approved =
     current?.action === target.action &&
     current.hetznerProjectId === target.hetznerProjectId &&
-    current.hetznerServerId === target.hetznerServerId &&
     current.cloudServerId === target.cloudServerId &&
     current.tmServerNumber === target.tmServerNumber;
-  if (approved) return target;
+  if (approved) return hetznerServerId;
   if (!hasPermissionSync(session, watchdogHetznerPermissions(projectId))) {
     throw new ServerError(
       "You need admin rights on the cloud project to set up this recovery action",
       "Unauthorized",
     );
   }
-  if (!hetzner) {
-    const provider = await getCloudProvider(projectId);
-    assertCloudServerId(target.cloudServerId!);
-    if (!(await provider.getServer(target.cloudServerId!))) {
-      throw new ServerError(
-        "That machine is not in the cloud project",
-        "NotFound",
-      );
-    }
+  // Hetzner ids are global, so this also stops linking another project's machine
+  const provider = await getCloudProvider(projectId);
+  if (!(await provider.getServer(machineId))) {
+    throw new ServerError(
+      "That machine is not in the cloud project",
+      "NotFound",
+    );
   }
-  return target;
+  return hetznerServerId;
 }
 
 export async function saveServerWatchdog(
@@ -97,20 +94,24 @@ export async function saveServerWatchdog(
           "ValidationError",
         );
       }
-      let values = parsed.data;
+      const values = parsed.data;
       const server = await getClient().servers.findFirst({
         where: { id: serverId, deletedAt: null },
         select: { id: true },
       });
       if (!server) throw new ServerError("Server not found", "NotFound");
-      values = await requireCloudTarget(session, serverId, values);
+      const hetznerServerId = await requireCloudTarget(
+        session,
+        serverId,
+        values,
+      );
 
       const saved = await withAudit(
         (tx) =>
           tx.serverWatchdogs.upsert({
             where: { serverId },
-            create: { serverId, ...values },
-            update: values,
+            create: { serverId, ...values, hetznerServerId },
+            update: { ...values, hetznerServerId },
             select: watchdogSelect,
           }),
         () => [session.user.id, serverId, "server.watchdog.update", values],

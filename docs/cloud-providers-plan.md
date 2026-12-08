@@ -4,7 +4,7 @@ Goal: provision and manage Trackmania machines on more than one cloud. Hetzner C
 
 ## Status (2026-12-08)
 
-Phases 1-6 are done on `feat/cloud-providers`; phase 7 (Hetzner migration) is next. Not merged yet.
+Phases 1-6 and the first two steps of phase 7 (Hetzner key records, watchdog target) are done on `feat/cloud-providers`. Not merged yet.
 
 | Phase                        | State | Commit     |
 | ---------------------------- | ----- | ---------- |
@@ -15,7 +15,7 @@ Phases 1-6 are done on `feat/cloud-providers`; phase 7 (Hetzner migration) is ne
 | 4. Provisioning              | Done  | `4d4d3d6c` |
 | 5. Own VPS                   | Done  | `899639ef` |
 | 6. Watchdog and dashboard    | Done  | `00af01f4` |
-| 7. Hetzner migration         | Next  |            |
+| 7. Hetzner migration         | Part  |            |
 | 8. EC2 On-Demand             | Open  |            |
 | 9. Docs                      | Open  |            |
 
@@ -53,7 +53,21 @@ Phase 6 added:
 - Watchdog recovery for every provider: restart runs the stack's `restart.sh` over SSH; reboot is a Hetzner reset, a Lightsail reboot, or an SSH reboot on an own VPS. The target is `hetznerServerId` for Hetzner projects and `cloudServerId` otherwise; stack 0 is accepted, also by the Hetzner restart.
 - A Lightsail machine whose setup script failed shows "failed" with the end of the cloud-init log instead of "installing" forever. The log is only shown to users who may read stack credentials.
 
-Next: phase 7 (Hetzner migration), see Phases below.
+Phase 7, step 1 (key records):
+
+- Hetzner SSH keys and host-key pins live in `cloud_servers` (`provider` "hetzner", `externalId` the numeric id). `hetzner_servers` has no project, so no SQL migration can fill `projectId`: a row is copied on first use instead, after the project's token confirms it can see the machine.
+- New Hetzner machines are written to both tables, so rolling back to an older panel still reaches them. Pins are only saved in `cloud_servers`; after a rollback the old table pins again on first use.
+
+Phase 7, step 2 (watchdog target):
+
+- Every watchdog target is `cloudServerId`; for Hetzner it is the numeric id as text, matching the provider layer. Migration `20261209120000_watchdog_cloud_target` copies existing `hetznerServerId` values. The old column is still written for Hetzner targets so a rollback keeps them.
+- Saving a changed target now checks through the provider that the machine is in the project, Hetzner included.
+- The GBX service validates stored rows against the shared schema, so a Hetzner target without the migration would switch its watchdog off: run migrations before starting the new GBX service.
+
+Next (phase 7, remaining steps):
+
+1. Hetzner simple, advanced and quick setup through the layer; quick setup lists every provider.
+2. One release after these steps shipped: drop `server_watchdogs.hetznerServerId`, and stop writing `hetzner_servers`, then drop it. Machines never opened in between keep only the old row, so the drop needs a backfill script that lists each Hetzner project's servers and copies the matching rows.
 
 ## Requirements
 
@@ -151,7 +165,7 @@ Why: Lightsail bills a stopped instance at the full bundle price. EC2 bills per 
 4. **Provisioning (done):** non-Hetzner projects create machines through the layer (one machine, stack 0, optional controller with a local database) and add, delete, restart and stop Trackmania stacks via `CloudServers`; logs and provisioning status read through the layer. Host-key pinning works for both `hetzner_servers` and `cloud_servers`. Hetzner keeps its own simple, advanced and quick setup until phase 7, and quick setup lists Hetzner projects only; moving quick setup onto the layer follows with the Hetzner migration. Limits: stacks 0-9 (firewall ports) and, on Lightsail, the 50-tag limit (about 8 stacks).
 5. **Own VPS (done):** `custom` provider, manual machine registration, preflight check, SSH provisioning, unlink. Root login only; a sudo user and the `ufw` rule offer are left out.
 6. **Watchdog and dashboard (done):** recovery through the layer, dashboard lists all providers, stack 0 accepted by Hetzner restart, failed Lightsail setup detected.
-7. **Hetzner migration (next):** copy `HetznerServers` into `CloudServers`, switch Hetzner callers, then drop the old table and columns. Optionally rename the `hetzner_projects` tables and `hetzner:*` permissions.
+7. **Hetzner migration (in progress):** key records moved to `CloudServers` with a copy on first use (done); watchdog target, setup flows and quick setup through the layer; then drop the old table and columns. Optionally rename the `hetzner_projects` tables and `hetzner:*` permissions.
 8. **EC2 On-Demand:** `ec2` provider and project type, adapter over `@aws-sdk/client-ec2` (default VPC, per-machine security group, Elastic IP, gp3 disk), Pricing API prices, CloudWatch metrics, then schedules and idle auto-stop with watchdog awareness. Comes after phase 6 so the watchdog already works through the layer.
 9. **Docs:** README/user docs for Lightsail and EC2 setup, both IAM policies, cost notes (Lightsail transfer allowance and static IP; EC2 IPv4, egress, EBS while stopped, CPU credits) and own-VPS requirements.
 

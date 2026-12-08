@@ -49,7 +49,7 @@ const restart: WatchdogSettings = {
   enabled: true,
   action: "restart",
   hetznerProjectId: "project-a",
-  hetznerServerId: 42,
+  cloudServerId: "42",
   tmServerNumber: 1,
 };
 
@@ -112,7 +112,18 @@ describe("saveServerWatchdog Hetzner rule", () => {
     signIn([{ id: "project-a", role: "Admin" }]);
     const result = await saveServerWatchdog(serverId, restart);
     expect(result.error).toBeUndefined();
-    expect(mocks.upsert).toHaveBeenCalled();
+    expect(mocks.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          hetznerServerId: 42,
+          cloudServerId: "42",
+        }),
+        update: expect.objectContaining({
+          hetznerServerId: 42,
+          cloudServerId: "42",
+        }),
+      }),
+    );
   });
 
   it("rejects a missing or deleted project", async () => {
@@ -131,12 +142,18 @@ describe("saveServerWatchdog Hetzner rule", () => {
   });
 
   it.each([
-    { hetznerServerId: 43 },
+    { cloudServerId: "43" },
     { tmServerNumber: 2 },
     { action: "powercycle" as const },
   ])("requires Hetzner rights to change %o", async (change) => {
     mocks.findWatchdog.mockResolvedValue(restart);
     await expectRejected({ ...restart, ...change });
+  });
+
+  it("rejects a non-numeric Hetzner target", async () => {
+    signIn([{ id: "project-a", role: "Admin" }]);
+    await expectRejected({ ...restart, cloudServerId: "machine-a" });
+    expect(mocks.getServer).not.toHaveBeenCalled();
   });
 
   it("does not trust a target stored with notify", async () => {
@@ -147,7 +164,6 @@ describe("saveServerWatchdog Hetzner rule", () => {
   describe("cloud provider targets", () => {
     const cloudRestart: WatchdogSettings = {
       ...restart,
-      hetznerServerId: 42,
       cloudServerId: "machine-a",
       tmServerNumber: 0,
     };

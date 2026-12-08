@@ -63,7 +63,6 @@ export async function POST(request: Request) {
   }
   const {
     hetznerProjectId: projectId,
-    hetznerServerId,
     cloudServerId,
     tmServerNumber,
   } = settings;
@@ -80,7 +79,13 @@ export async function POST(request: Request) {
     return reply({ ok: false, error: "The cloud project is gone" }, 409);
   }
   const hetzner = (project.provider ?? "hetzner") === "hetzner";
-  if (hetzner ? !hetznerServerId : !cloudServerId) {
+  // Hetzner machines are stored by their numeric id as text
+  const hetznerServerId = hetzner ? Number(cloudServerId) : null;
+  if (
+    !cloudServerId ||
+    (hetzner &&
+      !(Number.isSafeInteger(hetznerServerId) && hetznerServerId! > 0))
+  ) {
     return reply({ ok: false, error: "No machine is linked" }, 409);
   }
 
@@ -101,7 +106,7 @@ export async function POST(request: Request) {
     reason,
     attempt,
     provider: project.provider ?? "hetzner",
-    ...(hetzner ? { hetznerServerId } : { cloudServerId }),
+    cloudServerId,
     tmServerNumber,
   };
   try {
@@ -114,9 +119,9 @@ export async function POST(request: Request) {
     } else if (hetzner) {
       await resetHetznerServer(project.id, hetznerServerId!);
     } else if (action === "restart") {
-      await restartCloudStack(project.id, cloudServerId!, tmServerNumber!);
+      await restartCloudStack(project.id, cloudServerId, tmServerNumber!);
     } else {
-      await rebootCloudMachine(project.id, cloudServerId!);
+      await rebootCloudMachine(project.id, cloudServerId);
     }
   } catch (error) {
     const message = getErrorMessage(error).slice(-500);

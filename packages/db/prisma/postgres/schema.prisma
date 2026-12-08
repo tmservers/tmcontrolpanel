@@ -769,7 +769,7 @@ model ServerSnapshots {
   @@map("server_snapshots")
 }
 
-// Health watchdog of one server; recovery targets a Hetzner machine and stack when one is linked
+// Health watchdog of one server; recovery targets a cloud machine and stack when one is linked
 model ServerWatchdogs {
   serverId          String   @id
   server            Servers  @relation(fields: [serverId], references: [id], onDelete: Cascade)
@@ -784,6 +784,7 @@ model ServerWatchdogs {
   maxAttempts       Int      @default(3)
   backoffSec        Int      @default(120)
   hetznerProjectId  String?
+  // Superseded by cloudServerId; still written for rollbacks until it is dropped
   hetznerServerId   Int?
   cloudServerId     String?  @db.VarChar(128)
   tmServerNumber    Int?

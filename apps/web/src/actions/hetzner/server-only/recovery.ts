@@ -37,7 +37,7 @@ export async function restartTrackmaniaStack(
     );
   }
 
-  const dbHetznerServer = await getDBHetznerServer(serverId);
+  const dbHetznerServer = await getDBHetznerServer(projectId, serverId);
   if (!dbHetznerServer) {
     throw new ServerError("DB Server not found", "DBHetznerServerNotFound");
   }

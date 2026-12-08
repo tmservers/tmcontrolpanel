@@ -61,11 +61,9 @@ export default function WatchdogForm({
     });
   }
 
-  // A project the user can't see keeps whichever target field it was saved with
+  // Hetzner machines are named by their numeric id; unknown projects get the generic label
   const selected = watchdog.cloudProjects.find((p) => p.id === projectId);
-  const hetznerTarget = selected
-    ? selected.provider === "hetzner"
-    : watchdog.settings.cloudServerId === null;
+  const hetznerTarget = selected?.provider === "hetzner";
 
   async function onSubmit(values: WatchdogSettings) {
     try {
@@ -179,25 +177,16 @@ export default function WatchdogForm({
               options={projectOptions}
               isRequired
             />
-            {hetznerTarget ? (
-              <FormElement
-                key="hetznerServerId"
-                name="hetznerServerId"
-                tooltip="The Hetzner Cloud server that runs this Trackmania server."
-                label="Hetzner server ID"
-                type="number"
-                min={1}
-                isRequired
-              />
-            ) : (
-              <FormElement
-                key="cloudServerId"
-                name="cloudServerId"
-                tooltip="The machine that runs this Trackmania server, as named on the cloud project page."
-                label="Machine name"
-                isRequired
-              />
-            )}
+            <FormElement
+              name="cloudServerId"
+              tooltip={
+                hetznerTarget
+                  ? "The numeric ID of the Hetzner Cloud server that runs this Trackmania server."
+                  : "The machine that runs this Trackmania server, as named on the cloud project page."
+              }
+              label={hetznerTarget ? "Hetzner server ID" : "Machine name"}
+              isRequired
+            />
             <FormElement
               name="tmServerNumber"
               label="Trackmania server number"

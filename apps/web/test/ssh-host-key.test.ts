@@ -6,7 +6,7 @@ import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 const updateMany = vi.hoisted(() => vi.fn());
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/dbclient", () => ({
-  getClient: () => ({ hetznerServers: { updateMany } }),
+  getClient: () => ({ cloudServers: { updateMany } }),
 }));
 
 import { connectToSSHServer } from "@/lib/ssh";
@@ -41,7 +41,7 @@ describe("SSH host key pinning", () => {
       "root",
       clientKey,
       {
-        hetznerId: 1,
+        cloudServerId: "cloud-1",
         hostKeyFingerprint: null,
       },
     );
@@ -55,7 +55,7 @@ describe("SSH host key pinning", () => {
       "root",
       clientKey,
       {
-        hetznerId: 1,
+        cloudServerId: "cloud-1",
         hostKeyFingerprint: pinned,
       },
     );
@@ -65,7 +65,7 @@ describe("SSH host key pinning", () => {
   it("refuses a different host key", async () => {
     await expect(
       connectToSSHServer("127.0.0.1", port, "root", clientKey, {
-        hetznerId: 1,
+        cloudServerId: "cloud-1",
         hostKeyFingerprint: "SHA256:somethingelse",
       }),
     ).rejects.toThrow(/host key changed/);

@@ -300,7 +300,7 @@ export async function createAdvancedServerSetup(
         },
       });
 
-      await createDBHetznerServer({
+      await createDBHetznerServer(projectId, {
         hetznerId: res.data.server.id,
         publicKey: keys.publicKey,
         privateKey: keys.privateKey,
@@ -619,7 +619,7 @@ export async function createSimpleServerSetup(
         },
       });
 
-      await createDBHetznerServer({
+      await createDBHetznerServer(projectId, {
         hetznerId: res.data.server.id,
         publicKey: keys.publicKey,
         privateKey: keys.privateKey,
@@ -813,7 +813,7 @@ export async function addTrackmaniaServer(
         throw new ServerError("Server not found", "HetznerServerNotFound");
       }
 
-      const dbHetznerServer = await getDBHetznerServer(serverId);
+      const dbHetznerServer = await getDBHetznerServer(projectId, serverId);
 
       if (!dbHetznerServer) {
         la("DB Server not found");
@@ -1045,7 +1045,7 @@ export async function deleteTrackmaniaServer(
         throw new ServerError("Server not found", "HetznerServerNotFound");
       }
 
-      const dbHetznerServer = await getDBHetznerServer(serverId);
+      const dbHetznerServer = await getDBHetznerServer(projectId, serverId);
 
       if (!dbHetznerServer) {
         la("DB Server not found");

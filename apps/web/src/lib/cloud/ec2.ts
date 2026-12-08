@@ -51,6 +51,8 @@ export const EC2_INSTANCE_TYPES = [
   "t3.medium",
   "t3.large",
   "t3.xlarge",
+  "c7i-flex.large",
+  "m7i-flex.large",
   "c6a.large",
   "c6a.xlarge",
   "c7a.large",
@@ -62,6 +64,14 @@ const ROOT_VOLUME_GB = 20;
 const POLL_INTERVAL_MS = 5_000;
 const ROOT_KEY = "tmcp:managed";
 const namePattern = /^[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}$/;
+// Accounts on the AWS free plan can only launch free-tier eligible types
+function freePlanError(error: unknown) {
+  const message = error instanceof Error ? error.message : "";
+  if (!/not eligible for Free Tier/i.test(message)) return null;
+  return new Error(
+    "This AWS account is on the free plan and can only launch free-tier types such as t3.small, c7i-flex.large or m7i-flex.large. Pick one of those or upgrade the account.",
+  );
+}
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
 
 export function ec2Status(state?: string): CloudServerStatus {
@@ -434,7 +444,7 @@ export function createEc2Provider(
           await bestEffort("deleteKeyAfterCreateFailure", () =>
             ec2.send(new DeleteKeyPairCommand({ KeyName: keyPairName })),
           );
-        throw error;
+        throw freePlanError(error) ?? error;
       }
     },
     async deleteServer(id, resources) {

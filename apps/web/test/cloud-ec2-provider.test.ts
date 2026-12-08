@@ -206,6 +206,29 @@ describe("EC2 cloud provider", () => {
     ]);
   });
 
+  it("explains free plan instance type rejections", async () => {
+    const { clients } = makeClients((name) => {
+      if (name === "DescribeImagesCommand")
+        return { Images: [{ ImageId: "ami-1" }] };
+      if (name === "DescribeVpcsCommand") return { Vpcs: [{ VpcId: "vpc-1" }] };
+      if (name === "DescribeSubnetsCommand")
+        return { Subnets: [{ SubnetId: "subnet-1" }] };
+      if (name === "CreateSecurityGroupCommand") return { GroupId: "sg-1" };
+      if (name === "AllocateAddressCommand")
+        return { AllocationId: "eipalloc-1", PublicIp: "203.0.113.4" };
+      if (name === "RunInstancesCommand")
+        throw new Error(
+          "The specified instance type is not eligible for Free Tier.",
+        );
+      return {};
+    });
+    await expect(
+      (
+        createEc2Provider(credentials, region, clients) as CloudProvider
+      ).createServer(input),
+    ).rejects.toThrow(/free plan.*t3\.small/);
+  });
+
   it("terminates before releasing and deleting attached resources", async () => {
     const { clients, calls } = makeClients((name) =>
       name === "DescribeInstancesCommand"

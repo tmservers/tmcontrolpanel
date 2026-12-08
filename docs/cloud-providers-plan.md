@@ -1,6 +1,6 @@
 # Cloud provider layer and Amazon Lightsail
 
-Goal: provision and manage Trackmania machines on more than one cloud. Hetzner Cloud stays the default; Amazon Lightsail is the second provider, and users can bring their own VPS. Branch: `feat/cloud-providers`.
+Goal: provision and manage Trackmania machines on more than one cloud. Hetzner Cloud stays the default; Amazon Lightsail is the second provider, EC2 On-Demand the third (pay per second, cheap while stopped), and users can bring their own VPS. Branch: `feat/cloud-providers`.
 
 ## Status (2026-12-07)
 
@@ -16,7 +16,8 @@ Phases 1-4 are done on `feat/cloud-providers`; phase 5 (own VPS) is next. Not me
 | 5. Own VPS                   | Next  |            |
 | 6. Watchdog and dashboard    | Open  |            |
 | 7. Hetzner migration         | Open  |            |
-| 8. Docs                      | Open  |            |
+| 8. EC2 On-Demand             | Open  |            |
+| 9. Docs                      | Open  |            |
 
 What works today:
 
@@ -52,12 +53,13 @@ Next (phase 5, own VPS):
 
 - Hetzner Cloud keeps working as it does today.
 - Amazon Lightsail: create, manage and delete machines from the panel with the user's own AWS credentials.
+- Amazon EC2 On-Demand: the same, plus scheduled and idle auto-stop, so a machine only costs its disk and IP while nobody plays.
 - **Own VPS:** users can deploy Trackmania servers to a machine they already have (any host, dedicated box or home server) by giving its address and SSH access. The panel installs and manages the stacks over SSH but never creates, powers off or deletes the machine itself.
-- All three share one provider layer, one project/membership model and the same provisioning scripts.
+- All of them share one provider layer, one project/membership model and the same provisioning scripts.
 
 ## Why Lightsail instead of EC2
 
-Lightsail is the closest match to the Hetzner model: fixed monthly bundles with prices in the API, included transfer, static IPs, a per-instance firewall and free metrics. EC2 needs VPCs, security groups, Elastic IPs, the Pricing API and CloudWatch for the same result. EC2 can be added later as another provider behind the same layer.
+Lightsail is the closest match to the Hetzner model: fixed monthly bundles with prices in the API, included transfer, static IPs, a per-instance firewall and free metrics. EC2 needs VPCs, security groups, Elastic IPs, the Pricing API and CloudWatch for the same result. EC2 is added later as its own provider (phase 8) for the case Lightsail can't cover: Lightsail bills stopped instances at the full bundle price, EC2 doesn't.
 
 ## What stays provider-agnostic
 
@@ -108,6 +110,29 @@ Lightsail is the closest match to the Hetzner model: fixed monthly bundles with 
 - `CloudServers` gains `host`, `sshPort` and `sshUser` (nullable; filled for custom machines, optional elsewhere).
 - The interface grows a `provisioning: "user-data" | "ssh"` capability and `power`/`create` flags so the UI and watchdog adapt.
 
+### EC2 On-Demand (`ec2` provider)
+
+Why: Lightsail bills a stopped instance at the full bundle price. EC2 bills per second while running; a stopped instance only costs its EBS volume and Elastic IP. That suits event and match servers that run a few hours a week. Lightsail stays the better pick for always-on servers because its bundles include 1-3 TB transfer.
+
+- A project with provider `ec2` is one AWS account + region, with the same encrypted `{ accessKeyId, secretAccessKey }` credentials as Lightsail, via `@aws-sdk/client-ec2` (metrics via `@aws-sdk/client-cloudwatch`).
+- Networking: the region's default VPC and a default subnet in the chosen availability zone; no VPC management in the panel. One security group per machine with the Lightsail port set (22, 2350-2359 TCP/UDP, 5000-5009 TCP, 3300-3309 TCP), deleted with the machine.
+- Image: latest Canonical Ubuntu 22.04 amd64 found with `DescribeImages` (owner `099720109477`), matching the other providers.
+- Instance types: a curated x86 list (`t3a`, `t3`, `c6a`, `c7a`, `m6a`), filtered by `DescribeInstanceTypeOfferings` for the zone. Graviton is excluded (amd64-only Trackmania image), and so are Spot (2-minute reclaim drops players) and Savings Plans (commitment).
+- Burstable types launch with `CreditSpecification: standard` so a busy server throttles instead of running up "unlimited" charges; the create dialog warns about CPU credits and suggests `c6a`/`c7a` for busy servers.
+- Prices: EC2 has no prices on the instance APIs. Read hourly Linux on-demand prices from the Pricing API (`pricing:GetProducts`, us-east-1 endpoint), cache them for a day, and show "price unknown" if that fails. Show the monthly IPv4 and EBS cost next to the instance price.
+- Public IP: an Elastic IP is allocated before launch and passed as `public_ip`, like Lightsail's static IP, so `TM_SYSTEM_FORCE_IP_ADDRESS` stays right across stop/start. It costs $0.005/h, including while the machine is stopped.
+- Disk: gp3 root volume, size chosen at create (default 20 GB), `DeleteOnTermination`.
+- Access: key pair imported as on Lightsail; Ubuntu logs in as `ubuntu`, and the same launch-script step copies the key to root. User data is the same `server-init.sh.hbs` output (well under the 16 KB limit).
+- Power: start, stop, reboot; hard reset maps to force stop + start. Metrics: CloudWatch `CPUUtilization`, `NetworkIn`, `NetworkOut` at 5-minute periods (basic monitoring, free).
+- Delete: terminate the instance, wait until it's gone, then release the Elastic IP and delete the key pair and security group. `CloudServers` stores `securityGroupId` and `allocationId` for this cleanup, next to `keyPairName`.
+- Tags: 50 per resource, same stack-tag scheme and limit as Lightsail.
+- **Schedules and auto-stop** (the reason to use EC2): per machine, an optional weekly start/stop schedule and an optional "stop after N minutes with no players" (player counts the GBX service already reports). This runs next to the watchdog. A machine stopped on purpose is marked so the watchdog doesn't try to recover it, and stacks come back with the machine on start (Docker restart policies). Stopping only applies to providers with the capability; Lightsail could use the schedule too, but it saves nothing there.
+- Costs to document: IPv4 $0.005/h, egress about $0.09/GB after the account-wide free 100 GB/month, EBS while stopped.
+
+### Minimal IAM policy (EC2 project)
+
+`ec2:RunInstances`, `TerminateInstances`, `DescribeInstances`, `StartInstances`, `StopInstances`, `RebootInstances`, `DescribeImages`, `DescribeInstanceTypes`, `DescribeInstanceTypeOfferings`, `DescribeAvailabilityZones`, `DescribeVpcs`, `DescribeSubnets`, `CreateSecurityGroup`, `DeleteSecurityGroup`, `AuthorizeSecurityGroupIngress`, `DescribeSecurityGroups`, `ImportKeyPair`, `DeleteKeyPair`, `AllocateAddress`, `AssociateAddress`, `ReleaseAddress`, `DescribeAddresses`, `CreateTags`, `DeleteTags`, plus `cloudwatch:GetMetricStatistics` and `pricing:GetProducts`. Scope `TerminateInstances`/`StopInstances` to instances tagged by the panel where possible.
+
 ### Minimal IAM policy (Lightsail project)
 
 `lightsail:CreateInstances`, `DeleteInstance`, `GetInstance`, `GetInstances`, `StartInstance`, `StopInstance`, `RebootInstance`, `GetBundles`, `GetBlueprints`, `GetRegions`, `ImportKeyPair`, `DeleteKeyPair`, `AllocateStaticIp`, `AttachStaticIp`, `ReleaseStaticIp`, `GetStaticIp`, `PutInstancePublicPorts`, `TagResource`, `UntagResource`, `GetInstanceMetricData`.
@@ -121,11 +146,15 @@ Lightsail is the closest match to the Hetzner model: fixed monthly bundles with 
 5. **Own VPS (next):** `custom` provider, manual machine registration, preflight check, SSH provisioning, unlink.
 6. **Watchdog and dashboard:** recovery through the layer, dashboard lists all providers.
 7. **Hetzner migration:** copy `HetznerServers` into `CloudServers`, switch Hetzner callers, then drop the old table and columns. Optionally rename the `hetzner_projects` tables and `hetzner:*` permissions.
-8. **Docs:** README/user docs for Lightsail setup, the IAM policy, cost notes (transfer allowance, static IP) and own-VPS requirements.
+8. **EC2 On-Demand:** `ec2` provider and project type, adapter over `@aws-sdk/client-ec2` (default VPC, per-machine security group, Elastic IP, gp3 disk), Pricing API prices, CloudWatch metrics, then schedules and idle auto-stop with watchdog awareness. Comes after phase 6 so the watchdog already works through the layer.
+9. **Docs:** README/user docs for Lightsail and EC2 setup, both IAM policies, cost notes (Lightsail transfer allowance and static IP; EC2 IPv4, egress, EBS while stopped, CPU credits) and own-VPS requirements.
 
 ## Risks and open points
 
 - Bandwidth: Lightsail bundles include a transfer allowance, overage costs about $0.09/GB. Per-player Trackmania bandwidth is not published; measure on an existing server.
 - `@aws-sdk/client-lightsail` under Bun is not officially documented; a signed request with fake credentials reached AWS (UnrecognizedClientException), so signing and transport work. Real calls are still unverified.
 - Own VPS: hosts vary widely (other OSes, existing Docker installs, port clashes); the preflight check must catch these before anything is installed.
+- EC2 egress: without Lightsail's bundled transfer, a busy always-on server can cost more on EC2 than on Lightsail; the create dialog should say so.
+- EC2 auto-stop relies on accurate player counts; a stuck count keeps a machine running (costly), a false zero stops a live server (worse). Require a grace period and never stop with players connected.
+- The Pricing API only lives in a few regions and returns large documents; cache aggressively and degrade to no price.
 - Creating a Lightsail machine is asynchronous: the create action waits up to 3 minutes for the instance, then attaches the static IP and opens ports; failures after launch delete the instance.

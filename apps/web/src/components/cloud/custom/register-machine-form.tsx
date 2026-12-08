@@ -86,7 +86,6 @@ export default function RegisterMachineForm({
             name="host"
             label="Host"
             placeholder="IPv4 address or host name"
-            description="For the machine this panel runs on, use host.docker.internal. With GBX workers on several hosts, use an address all of them reach, such as a WireGuard or other private network IP."
             rootClassName="max-w-full"
             isRequired
           />
@@ -99,6 +98,12 @@ export default function RegisterMachineForm({
             rootClassName="max-w-full"
             isRequired
           />
+          {/* Below both inputs so they stay aligned */}
+          <p className="-mt-2 text-sm text-muted-foreground sm:col-span-2">
+            For the machine this panel runs on, use host.docker.internal. With
+            GBX workers on several hosts, use an address all of them reach, such
+            as a WireGuard or other private network IP.
+          </p>
         </div>
         <FormElement
           name="rootPassword"

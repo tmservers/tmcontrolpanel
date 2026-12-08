@@ -2,9 +2,9 @@
 
 Goal: provision and manage Trackmania machines on more than one cloud. Hetzner Cloud stays the default; Amazon Lightsail is the second provider, EC2 On-Demand the third (pay per second, cheap while stopped), and users can bring their own VPS. Branch: `feat/cloud-providers`.
 
-## Status (2026-12-08)
+## Status (2026-12-09)
 
-Phases 1-6, the first three steps of phase 7 (Hetzner key records, watchdog target, quick setup) and phase 8 (EC2 provider, schedules and idle auto-stop) are done on `feat/cloud-providers`. Not merged yet.
+Phases 1-6, the first three steps of phase 7 (Hetzner key records, watchdog target, quick setup) phase 8 (EC2 provider, schedules and idle auto-stop) and phase 9 (docs) are done on `feat/cloud-providers`. Not merged yet.
 
 | Phase                        | State | Commit     |
 | ---------------------------- | ----- | ---------- |
@@ -16,8 +16,8 @@ Phases 1-6, the first three steps of phase 7 (Hetzner key records, watchdog targ
 | 5. Own VPS                   | Done  | `899639ef` |
 | 6. Watchdog and dashboard    | Done  | `00af01f4` |
 | 7. Hetzner migration         | Part  |            |
-| 8. EC2 On-Demand             | Done  |            |
-| 9. Docs                      | Open  |            |
+| 8. EC2 On-Demand             | Done  | `946c8c42` |
+| 9. Docs                      | Done  |            |
 
 What works today:
 
@@ -32,7 +32,8 @@ What works today:
 
 Not verified yet:
 
-- Nothing has run against a real AWS account: static IP attach, the root key copy in the launch script, the IAM policy and Lightsail quotas are untested live.
+- Lightsail quotas, and a full setup with the real launch script on Lightsail or EC2 (the live tests used a stub script).
+- EC2 CloudWatch metrics on a machine older than a few minutes, and a schedule or idle stop acting on a real machine.
 - No browser check of the new pages (create dialog, Trackmania servers dialog, project forms).
 - The migrations were applied to a local MariaDB only, never to PostgreSQL or production.
 - Own VPS has not run against a real machine, and its UI has had no browser check. Only root SSH login is supported; a sudo user is not.
@@ -76,7 +77,6 @@ Phase 8a (EC2 provider):
 - `ec2` projects: one AWS access key and region (Lightsail regions plus us-west-1, sa-east-1, eu-south-1, ap-northeast-3), checked against EC2 on save. The adapter (`lib/cloud/ec2.ts`) creates a key pair, a `tmcp-*` security group with the Trackmania ports, an Elastic IP passed as `public_ip`, and a gp3 20 GB instance from the latest Ubuntu 22.04 amd64 image in the zone's default subnet; failures after launch clean up in reverse. Burstable types launch with standard CPU credits.
 - Panel instances carry `Name` and `tmcp:managed` tags, which are hidden from stack tags; the stack limit is 48 tags. Deleting terminates the instance, waits, then releases the Elastic IP (`staticIpName` holds the allocation id) and deletes the security group and key pair.
 - Locations are availability zones; prices come from the Pricing API per type and are listed only for zones that sell the type. Metrics are CloudWatch basic monitoring.
-- Nothing has run against a real AWS account yet.
 
 Phase 8b (schedules and idle auto-stop, EC2 only via the `schedules` capability):
 
@@ -85,6 +85,12 @@ Phase 8b (schedules and idle auto-stop, EC2 only via the `schedules` capability)
 - The GBX service calls `POST /api/internal/cloud-power/tick` once a minute from one process (a `SingletonJob` on the fronts); the panel holds a 55-second Redis lock so runs stay a minute apart.
 - Stopping (schedule, idle or the power menu) disconnects the linked panel servers first, so the watchdog stands down, and sets `cloud_servers.stoppedOnPurposeAt`; the watchdog recovery route refuses such machines. Starting clears the mark and reconnects the panel servers, whose supervisor keeps retrying while the machine boots.
 - Limits: the disconnect is in-memory in the GBX service, so a GBX restart while the machine is stopped lets the watchdog report it offline (recovery is still refused). A panel server disconnected by an admin counts as empty even if players are on the dedicated server.
+
+Live AWS tests (2026-12-09, eu-central-1, one IAM user with both policies from `docs/cloud-providers.md`):
+
+- Lightsail: create with the static IP attached (13 s), root SSH with the panel key about 30 s after boot, user data saw the static IP, tags added and removed, delete left no instance or static IP.
+- EC2: every read and dry-run call allowed; create in a zone with the Elastic IP attached, root SSH and user data as on Lightsail, security group ports as documented, tags added and removed with the hidden tags kept, stop and start kept the Elastic IP, delete terminated the instance and removed the Elastic IP and security group. A failed create also cleaned up.
+- Found: AWS free plan accounts can only launch free-tier types, and dry-run does not catch it. The type list now includes `c7i-flex.large` and `m7i-flex.large`, and the launch error names the allowed types (`ecb064b5`).
 
 Next (phase 7, remaining step):
 

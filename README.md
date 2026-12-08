@@ -12,7 +12,7 @@ A Dockerized management panel for dedicated Trackmania servers. Works both stand
 
 - [Overview](#overview)
   - [Features](#features)
-    - [Own VPS](#own-vps)
+    - [Cloud servers](#cloud-servers)
 - [Architecture](#architecture)
   - [Expose the GBX service](#expose-the-gbx-service)
 - [Docker Setup](#docker-setup)
@@ -40,39 +40,11 @@ You can use the free hosted panel at [tmcontrolpanel.com](https://tmcontrolpanel
 
 Manage all your dedicated servers from one panel and switch between them in a click. Group servers together, for example for a league or a team, and give people access per server or per group.
 
-#### Hetzner Cloud
+#### Cloud servers
 
-Create and delete Trackmania servers on Hetzner Cloud straight from the panel, together with databases, networks and volumes, and keep an eye on their metrics.
+Create Trackmania servers on Hetzner Cloud, Amazon Lightsail or Amazon EC2 straight from the panel, or set one up on a VPS you already have. Start, stop and reboot machines, watch their CPU and network use, and add or remove servers on them. EC2 machines can start and stop on a weekly schedule and stop by themselves when nobody is playing, so you only pay for the hours they run.
 
-#### Own VPS
-
-Use an existing Debian or Ubuntu VPS with apt, x86_64, systemd, root SSH key login, outbound internet, at least 2 GB RAM and about 1.5 GB free memory. Keep 10 GB of free disk space. Existing Docker is reused; otherwise the panel installs it.
-
-In **Admin > Cloud**, create a project with provider **Own VPS**. On the project page, choose **Register machine** and enter its name, host and SSH port. A root password is optional and is used once to install the panel's SSH key; it is never stored. Without a password, add the displayed key using the shown `authorized_keys` command. You can also provide the expected SSH host-key fingerprint from `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`. Without it, the first host key is trusted.
-
-Run the preflight check and review each requirement. Setup installs a Trackmania server in the background and shows its log. You can retry after a failure and add more servers later. Each server uses a slot from 0 to 9: game ports 2350–2359 TCP/UDP, XML-RPC ports 5000–5009 TCP and file manager ports 3300–3309 TCP. The panel chooses the lowest slot with free ports, so the bundled `dedicated` service can keep using port 2350.
-
-Open ports 2350–2359 TCP/UDP to players. Ports 5000–5009 and 3300–3309 only need to be reachable from the panel. **Unlink** removes the machine from the panel and can stop its servers first; it never wipes the host. Reboot is available over SSH. Power on/off and metrics are not available.
-
-Admins of an Own VPS project can make the panel connect to any host and port they enter. Give this role only to trusted people.
-
-##### Panel on the same VPS
-
-1. Use the current compose files, which map `host.docker.internal` to the host for `tmcontrolpanel` and `gbx-service`. With an existing compose file, add this to both services and recreate the containers:
-
-   ```yaml
-   extra_hosts:
-     - "host.docker.internal:host-gateway"
-   ```
-
-2. Register the machine with host `host.docker.internal` and port `22`.
-3. Ensure sshd accepts connections from the Docker network. It listens on all interfaces by default; if UFW blocks Docker's subnet, allow it, for example: `ufw allow from 172.16.0.0/12 to any port 22`.
-
-The panel reaches SSH, XML-RPC and the file manager through the Docker gateway. Those ports do not need to be public. Setup detects the public IP for players and does not advertise a private host address.
-
-##### GBX workers on several hosts
-
-`host.docker.internal` means a different machine on every node, so the panel refuses it when GBX workers run on more than one host. Register the machine by an address that every node reaches and that always points to the same machine: a private network IP shared by the nodes (WireGuard, a Hetzner private network) or its public IP. With a private address, ports 5000–5009 and 3300–3309 only need to be open on that network, and setup still detects the public IP for players.
+Setup, IAM policies for AWS, costs and own VPS requirements: [Cloud providers](docs/cloud-providers.md).
 
 #### Server settings
 
@@ -132,7 +104,7 @@ TMControlPanel runs as two containers next to your database and Redis:
 
 | Container        | Image                                          | What it does                                                                                                                                                       |
 | ---------------- | ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `tmcontrolpanel` | `marijnregterschot/tmcontrolpanel`             | The web panel: UI, sign in, database, Nadeo, Trackmania Exchange, Hetzner and file manager. Runs the database migrations on start. Port `3000`.                    |
+| `tmcontrolpanel` | `marijnregterschot/tmcontrolpanel`             | The web panel: UI, sign in, database, Nadeo, Trackmania Exchange, cloud providers and file manager. Runs the database migrations on start. Port `3000`.            |
 | `gbx-service`    | `marijnregterschot/tmcontrolpanel-gbx-service` | Holds the connections to your dedicated servers, runs the in-game plugins and widgets, records matches and serves the live WebSockets to the browser. Port `3100`. |
 
 Both images come in a MariaDB/MySQL and a PostgreSQL (`-postgres` suffix) flavour. The two containers share the database and Redis, and authenticate to each other with `GBX_SERVICE_TOKEN` and `WS_TICKET_SECRET`.
@@ -221,7 +193,7 @@ Make sure to update or add the environment variables for the services in your `d
   - `DEFAULT_ADMINS`: Comma-separated list of default admin logins. Probably your own login, e.g., `v8vgGbx_TuKkBabAyn7nsQ`.
   - `DEFAULT_PERMISSIONS`: Comma-separated list of default permissions for new users. You can find a list of available permissions in the [Permissions](#permissions) section.
   - **NADEO Configuration**: Make sure to update `NADEO_CLIENT_ID`, `NADEO_CLIENT_SECRET`, `NADEO_REDIRECT_URI`, `NADEO_SERVER_LOGIN`, `NADEO_SERVER_PASSWORD` and `NADEO_CONTACT` with your valid NADEO API credentials. Nadeo API credentials can be obtained from the [Nadeo API manager](https://api.trackmania.com/manager). The server login and password can be obtained from the [Dedicated Server Manager](https://www.trackmania.com/player/dedicated-servers).
-  - `HETZNER_KEY`: Required for the Hetzner Cloud integration. Encrypts API tokens and SSH keys before they are stored in the database. Use a random string of at least 32 characters, for example from `openssl rand -hex 32`. When you change it, set the old value as `HETZNER_KEY_PREVIOUS` so stored values can still be decrypted.
+  - `HETZNER_KEY`: Required for cloud projects (Hetzner, AWS and own VPS). Encrypts API tokens, AWS keys and SSH keys before they are stored in the database. Use a random string of at least 32 characters, for example from `openssl rand -hex 32`. When you change it, set the old value as `HETZNER_KEY_PREVIOUS` so stored values can still be decrypted.
   - **GBX service connection**: `GBX_SERVICE_URL` is the address of the `gbx-service` container (`http://gbx-service:3100`). `GBX_SERVICE_WS_URL` is the address the browser uses to open the live WebSockets, so it must be reachable from your users (for example `ws://<your-host>:3100`, or `wss://...` behind HTTPS). `GBX_SERVICE_TOKEN` and `WS_TICKET_SECRET` are secrets of at least 32 characters (`openssl rand -base64 32`) and must be identical in both containers. The panel refuses to start without them.
   - **Codriver AI assistant (optional)**: the panel operator enables Codriver and stores the Anthropic API keys on the Codriver admin page. `SECRETS_KEY` (at least 32 characters, shared with the GBX service) encrypts those keys and all stored dedicated/file-manager credentials; keep it stable, because changing it makes stored keys unreadable. `ANTHROPIC_API_KEY` is only a fallback for the shared key while none is stored. Optional Jev routing sends request text to TypeSafe and needs its own key, stored on the same page; `TYPESAFE_API_KEY` is its fallback while none is stored, like `ANTHROPIC_API_KEY`. `PANEL_INTERNAL_TOKEN` (at least 32 characters, the same in both containers) authenticates the GBX service when it forwards `/co` chat commands. Leave it empty to turn `/co` off. The server Codriver page provides chat, usage and request history; operator-wide usage is under Admin → Codriver. Apply pending database migrations during upgrades, including the phase 5 model-call tracking column.
   - `TMEVENTS_CLIENT_ID`, `TMEVENTS_CLIENT_SECRET`, `TMEVENTS_REDIRECT_URI` (optional): Trackmania Events OAuth app credentials for plugin imports; register the app at [Trackmania Events](https://trackmania.events/account/apps). Register `<panel URL>/api/auth/callback/tmevents` as the app's redirect URI (`http://localhost:3000/api/auth/callback/tmevents` locally). The Coolify compose files build it from the panel domain, so there you only set the client ID and secret; the other compose files read `TMEVENTS_REDIRECT_URI`. Without credentials the import stays off.
@@ -416,7 +388,7 @@ Make sure to update or add the environment variables for the added services in y
   - `DEFAULT_ADMINS`: Comma-separated list of default admin logins.
   - `DEFAULT_PERMISSIONS`: Comma-separated list of default permissions for new users. You can find a list of available permissions in the [Permissions](#permissions) section.
   - **NADEO Configuration**: Make sure to update `NADEO_CLIENT_ID`, `NADEO_CLIENT_SECRET`, `NADEO_REDIRECT_URI`, `NADEO_SERVER_LOGIN`, `NADEO_SERVER_PASSWORD` and `NADEO_CONTACT` with your valid NADEO API credentials. Nadeo API credentials can be obtained from the [Nadeo API manager](https://api.trackmania.com/manager). The server login and password can be found in your existing stack configuration under the `dedicated` or `trackmania` service.
-  - `HETZNER_KEY`: Required for the Hetzner Cloud integration. Encrypts API tokens and SSH keys before they are stored in the database. Use a random string of at least 32 characters, for example from `openssl rand -hex 32`. When you change it, set the old value as `HETZNER_KEY_PREVIOUS` so stored values can still be decrypted.
+  - `HETZNER_KEY`: Required for cloud projects (Hetzner, AWS and own VPS). Encrypts API tokens, AWS keys and SSH keys before they are stored in the database. Use a random string of at least 32 characters, for example from `openssl rand -hex 32`. When you change it, set the old value as `HETZNER_KEY_PREVIOUS` so stored values can still be decrypted.
   - **GBX service connection**: `GBX_SERVICE_URL` is the address of the `gbx-service` container (`http://gbx-service:3100`). `GBX_SERVICE_WS_URL` is the address the browser uses to open the live WebSockets, so it must be reachable from your users (for example `ws://<your-host>:3100`, or `wss://...` behind HTTPS). `GBX_SERVICE_TOKEN` and `WS_TICKET_SECRET` are secrets of at least 32 characters (`openssl rand -base64 32`) and must be identical in both containers. The panel refuses to start without them.
   - `TMEVENTS_CLIENT_ID`, `TMEVENTS_CLIENT_SECRET`, `TMEVENTS_REDIRECT_URI` (optional): Trackmania Events OAuth app credentials for plugin imports; register the app at [Trackmania Events](https://trackmania.events/account/apps). Register `<panel URL>/api/auth/callback/tmevents` as the app's redirect URI (`http://localhost:3000/api/auth/callback/tmevents` locally). The Coolify compose files build it from the panel domain, so there you only set the client ID and secret; the other compose files read `TMEVENTS_REDIRECT_URI`. Without credentials the import stays off.
   - `MARKETPLACE_INDEX_URL` (optional): The plugin marketplace the panel browses. Defaults to the official marketplace; set it to an empty value to turn browsing off. Uploading private plugins works either way.
@@ -583,6 +555,7 @@ Admins of a server can install plugins from the marketplace on the **Plugins** p
 - [Event archive](docs/event-archive.md): record and read raw dedicated server callbacks in Cloudflare R2.
 - [Chat log](docs/chat-log.md): opt in to storing and searching player chat messages.
 - [Outbound webhooks](docs/webhooks.md): configure event deliveries and verify signed requests.
+- [Cloud providers](docs/cloud-providers.md): create servers on Hetzner, Lightsail, EC2 or your own VPS, IAM policies, costs and schedules.
 - [Health watchdog](docs/health-watchdog.md): configure per-server health checks and recovery actions.
 - [Server configuration snapshots](docs/server-snapshots.md): compare, restore, and clone server configurations.
 - [Shared ban lists](docs/group-bans.md): manage and enforce bans across a server group.

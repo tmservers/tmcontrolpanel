@@ -1,0 +1,213 @@
+# Cloud providers
+
+The panel creates and manages the machines that run your Trackmania servers. A **cloud project** is one account at one provider. Create projects in **Admin > Cloud**. Each project has its own members and roles, and the project page lists its machines.
+
+| Provider             | Create machines | Power and metrics | Schedules and idle stop | Best for                                       |
+| -------------------- | --------------- | ----------------- | ----------------------- | ---------------------------------------------- |
+| **Hetzner Cloud**    | Yes             | Yes               | No                      | Cheap always-on servers in Europe and the US   |
+| **Amazon Lightsail** | Yes             | Yes               | No                      | Always-on servers with bundled traffic         |
+| **Amazon EC2**       | Yes             | Yes               | Yes                     | Servers that only run for events or match days |
+| **Own VPS**          | No (register)   | Reboot over SSH   | No                      | A machine you already rent elsewhere           |
+
+Every machine runs Ubuntu 22.04 on x86_64 and needs at least 2 GB of RAM. Smaller plans are hidden, because a 512 MB machine was killed for running out of memory while it pulled the server images. ARM plans are hidden too, because the Trackmania server image is amd64 only.
+
+## Servers on a machine
+
+A machine holds up to ten Trackmania servers, in slots 0 to 9. Each slot uses one port from each range:
+
+| Ports     | Protocol | Purpose                                                |
+| --------- | -------- | ------------------------------------------------------ |
+| 2350–2359 | TCP, UDP | Game traffic. Must be open to players.                 |
+| 5000–5009 | TCP      | XML-RPC. Only the panel and GBX service connect to it. |
+| 3300–3309 | TCP      | File manager. Only the panel connects to it.           |
+| 22        | TCP      | SSH from the panel.                                    |
+
+On Hetzner, Lightsail and EC2 the panel opens these ports itself. On an own VPS, opening them is up to you.
+
+On Lightsail and EC2 the panel stores each server's details in resource tags, so the 50-tag limit allows about 8 servers per machine. Deleting a server does not free its slot for reuse.
+
+The panel logs in as root over SSH, with a key it generates and stores encrypted with `HETZNER_KEY`. On Lightsail and EC2, Ubuntu's default user is `ubuntu`, so the launch script copies the panel's key to root. Root login works about 30 seconds after the machine boots.
+
+## Hetzner Cloud
+
+Create an API token with read and write access in the Hetzner Cloud console under **Security > API tokens**. In **Admin > Cloud**, add a project with provider **Hetzner Cloud** and paste the token. Quick setup can also create the project from a token.
+
+Hetzner projects also manage separate database servers, networks and volumes from the project page.
+
+## Amazon Lightsail and EC2
+
+Both use an AWS access key for an IAM user, checked against AWS when you save the project. The secret is stored encrypted and never reaches the browser.
+
+### Which one to pick
+
+- **Lightsail** bills a fixed monthly price per plan, from the moment the machine is created, whether it runs or not. Each plan includes 1–3 TB of traffic and a public IPv4 address. Pick it for servers that run all the time.
+- **EC2** bills per second while the machine runs. A stopped machine only costs its disk and Elastic IP. Pick it for servers that run a few hours a week, and use a schedule or idle stop to turn them off.
+
+A busy server that runs all the time can cost more on EC2 than on Lightsail, because EC2 bills every gigabyte of traffic beyond the free allowance.
+
+### Create the access key
+
+1. In the AWS console, open **IAM > Policies > Create policy**, switch to **JSON** and paste the policy for your provider (below). Name it, for example `tmcontrolpanel-ec2`.
+2. Open **IAM > Users > Create user**. Leave console access off. Choose **Attach policies directly** and select the policy.
+3. Open the user, then **Security credentials > Create access key**, and choose **Application running outside AWS**. Copy the access key ID and the secret.
+4. In **Admin > Cloud**, add a project with provider **Amazon Lightsail** or **Amazon EC2**, paste both values and pick a region.
+
+If the check fails with an authorization error, the policy is missing an action or is not attached to the user yet. Use one project per region.
+
+### Lightsail IAM policy
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "lightsail:GetRegions",
+        "lightsail:GetBundles",
+        "lightsail:GetInstance",
+        "lightsail:GetInstances",
+        "lightsail:CreateInstances",
+        "lightsail:DeleteInstance",
+        "lightsail:StartInstance",
+        "lightsail:StopInstance",
+        "lightsail:RebootInstance",
+        "lightsail:ImportKeyPair",
+        "lightsail:DeleteKeyPair",
+        "lightsail:AllocateStaticIp",
+        "lightsail:AttachStaticIp",
+        "lightsail:GetStaticIp",
+        "lightsail:ReleaseStaticIp",
+        "lightsail:PutInstancePublicPorts",
+        "lightsail:TagResource",
+        "lightsail:UntagResource",
+        "lightsail:GetInstanceMetricData"
+      ],
+      "Resource": "*"
+    }
+  ]
+}
+```
+
+### EC2 IAM policy
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Effect": "Allow",
+      "Action": [
+        "ec2:DescribeInstances",
+        "ec2:RunInstances",
+        "ec2:TerminateInstances",
+        "ec2:StartInstances",
+        "ec2:StopInstances",
+        "ec2:RebootInstances",
+        "ec2:DescribeImages",
+        "ec2:DescribeInstanceTypes",
+        "ec2:DescribeInstanceTypeOfferings",
+        "ec2:DescribeAvailabilityZones",
+        "ec2:DescribeVpcs",
+        "ec2:DescribeSubnets",
+        "ec2:CreateSecurityGroup",
+        "ec2:DeleteSecurityGroup",
+        "ec2:AuthorizeSecurityGroupIngress",
+        "ec2:DescribeSecurityGroups",
+        "ec2:ImportKeyPair",
+        "ec2:DeleteKeyPair",
+        "ec2:AllocateAddress",
+        "ec2:AssociateAddress",
+        "ec2:ReleaseAddress",
+        "ec2:DescribeAddresses",
+        "ec2:CreateTags",
+        "ec2:DeleteTags",
+        "cloudwatch:GetMetricStatistics",
+        "pricing:GetProducts"
+      ],
+      "Resource": "*"
+    }
+  ]
+}
+```
+
+The panel only lists and acts on EC2 instances it tagged `tmcp:managed`, but the key itself can stop or terminate any instance in the region. If the AWS account runs other workloads, use a separate account for the panel.
+
+### What the panel creates
+
+- **Lightsail:** an instance, a key pair and a static IP. The static IP is allocated before the instance, so the server advertises the right address from the first boot and keeps it across stop and start.
+- **EC2:** an instance in the region's default VPC, a key pair, a `tmcp-*` security group with the ports above, an Elastic IP and a 20 GB gp3 disk. The account needs a default VPC with a subnet in the chosen zone.
+
+If setup fails after launch, the panel removes what it created. Deleting a machine removes everything above. On EC2, deleting takes about a minute, because the instance must terminate before the Elastic IP and security group can be removed.
+
+### Costs
+
+Prices are for us-east-1 and eu-central-1 and change over time. The create dialog shows the plan price per month.
+
+**Lightsail**
+
+- The plan price covers the machine, its disk, a public IPv4 address and a traffic allowance of 1–3 TB a month, depending on the plan.
+- A stopped instance costs the full plan price. Delete machines you no longer need.
+- The static IP is free while it is attached to a machine.
+- Traffic beyond the allowance costs about $0.09 per GB.
+
+**EC2**
+
+- The instance is billed per second while it runs, at the on-demand price shown in the create dialog.
+- The Elastic IP costs about $3.65 a month ($0.005 an hour), also while the machine is stopped.
+- The 20 GB disk costs about $1.60 a month, also while the machine is stopped.
+- Traffic out to the internet beyond 100 GB a month (shared across the whole AWS account) costs about $0.09 per GB.
+- `t3` and `t3a` plans are burstable. The panel launches them with **standard** CPU credits, so a server that stays busy is slowed down instead of charged extra. Pick `c6a`, `c7a` or a `flex` plan for servers that are busy all the time.
+
+### EC2 free plan accounts
+
+New AWS accounts on the free plan can only launch free-tier types. Of the panel's plans, those are `t3.small`, `c7i-flex.large` (2 vCPU, 4 GB) and `m7i-flex.large` (2 vCPU, 8 GB). Other plans fail with a message saying the account is on the free plan. Upgrade the account to a paid plan to use them.
+
+### Schedules and idle stop (EC2)
+
+Open the machine's menu on the project page and choose **Schedule**.
+
+- **Windows:** the days and times the machine should run, in a time zone you pick. A stop time at or before the start time ends the next day. The panel starts the machine when a window opens and stops it when the window closes.
+- **Idle auto-stop:** stops the machine after 15 to 1440 minutes without players. Spectators count as players. 0 turns it off.
+
+A schedule acts only when a window opens or closes. If you start or stop the machine by hand in between, that holds until the next window boundary. A newly saved schedule also acts from the next boundary on.
+
+Idle stop looks at every panel server that points at the machine's IP. It never stops a machine while the player count is unknown. A server the panel can't reach counts as empty. A machine that was just started gets the full idle period before idle stop applies.
+
+Before stopping, the panel disconnects the machine's servers, so the [health watchdog](health-watchdog.md) does not try to recover them. Starting the machine reconnects them. The servers come back by themselves while the machine boots.
+
+The GBX service checks schedules once a minute, so starts and stops can be up to a minute late. A server an admin disconnected in the panel counts as empty, even if players are on it.
+
+## Own VPS
+
+Use an existing Debian or Ubuntu VPS with apt, x86_64, systemd, root SSH key login, outbound internet, at least 2 GB RAM and about 1.5 GB free memory. Keep 10 GB of free disk space. Existing Docker is reused; otherwise the panel installs it.
+
+In **Admin > Cloud**, create a project with provider **Own VPS**. On the project page, choose **Register machine** and enter its name, host and SSH port. A root password is optional and is used once to install the panel's SSH key; it is never stored. Without a password, add the displayed key using the shown `authorized_keys` command. You can also provide the expected SSH host-key fingerprint from `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`. Without it, the first host key is trusted.
+
+Run the preflight check and review each requirement. Setup installs a Trackmania server in the background and shows its log. You can retry after a failure and add more servers later. The panel chooses the lowest slot with free ports, so the bundled `dedicated` service can keep using port 2350.
+
+Open ports 2350–2359 TCP/UDP to players. Ports 5000–5009 and 3300–3309 only need to be reachable from the panel. **Unlink** removes the machine from the panel and can stop its servers first; it never wipes the host. Reboot is available over SSH. Power on/off and metrics are not available.
+
+Admins of an Own VPS project can make the panel connect to any host and port they enter. Give this role only to trusted people.
+
+### Panel on the same VPS
+
+1. Use the current compose files, which map `host.docker.internal` to the host for `tmcontrolpanel` and `gbx-service`. With an existing compose file, add this to both services and recreate the containers:
+
+   ```yaml
+   extra_hosts:
+     - "host.docker.internal:host-gateway"
+   ```
+
+2. Register the machine with host `host.docker.internal` and port `22`.
+3. Ensure sshd accepts connections from the Docker network. It listens on all interfaces by default; if UFW blocks Docker's subnet, allow it, for example: `ufw allow from 172.16.0.0/12 to any port 22`.
+
+The panel reaches SSH, XML-RPC and the file manager through the Docker gateway. Those ports do not need to be public. Setup detects the public IP for players and does not advertise a private host address.
+
+### GBX workers on several hosts
+
+`host.docker.internal` means a different machine on every node, so the panel refuses it when GBX workers run on more than one host. Register the machine by an address that every node reaches and that always points to the same machine: a private network IP shared by the nodes (WireGuard, a Hetzner private network) or its public IP. With a private address, ports 5000–5009 and 3300–3309 only need to be open on that network, and setup still detects the public IP for players.
+
+## Health watchdog
+
+The [health watchdog](health-watchdog.md) can restart a server's stack over SSH or reboot its machine, for every provider. Enter the machine as the watchdog's target: the numeric server ID on Hetzner, the instance ID (`i-…`) on EC2, or the machine name on Lightsail and own VPS projects. On an own VPS, a reboot runs `reboot` over SSH.

@@ -21,7 +21,7 @@ Choose one action for an unhealthy server:
 - **Restart:** restart the Trackmania container using the stack's `restart.sh` over SSH.
 - **Reboot or reset:** a hard reset on Hetzner, a reboot on Lightsail, and a reboot over SSH on an own VPS.
 
-Restart and reboot need a linked cloud project and machine: the numeric server ID for Hetzner projects, the machine name for Lightsail and own-VPS projects. Restart also needs the Trackmania server number on that machine; the first server is 0. Only admins of that project can link it.
+Restart and reboot need a linked cloud project and machine: the numeric server ID for Hetzner projects, the instance ID (`i-…`) for EC2 projects, and the machine name for Lightsail and own-VPS projects. A machine stopped by an EC2 schedule or idle stop is never recovered. Restart also needs the Trackmania server number on that machine; the first server is 0. Only admins of that project can link it.
 
 When the panel stops a cloud machine on purpose (the power menu, a schedule or idle auto-stop), it disconnects the machine's panel servers so the watchdog stands down, and refuses recovery until the machine is started again.
 

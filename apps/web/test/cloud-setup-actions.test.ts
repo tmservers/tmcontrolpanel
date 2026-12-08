@@ -23,6 +23,7 @@ const m = vi.hoisted(() => ({
   keys: vi.fn(),
   dediTemplate: vi.fn(),
   tmServerTemplate: vi.fn(),
+  freeSlots: "FREESLOTS|0,2,3",
 }));
 
 vi.mock("server-only", () => ({}));
@@ -52,6 +53,15 @@ vi.mock("@/actions/database/server-only/audit-logs", () => ({
 vi.mock("@/lib/ssh", () => ({
   executeSSHScript: m.ssh,
   generateSSHKeyPair: m.keys,
+}));
+vi.mock("@/lib/cloud/preflight", () => ({
+  FREE_SLOTS_SCRIPT: "free-slots-script",
+  parseFreeSlots: (output: string) => {
+    const line = output
+      .split(/\r?\n/)
+      .find((item) => item.startsWith("FREESLOTS|"));
+    return line?.slice("FREESLOTS|".length).split(",").map(Number) ?? [];
+  },
 }));
 vi.mock("@/lib/server-credentials", () => ({
   requireServerCredentialsKey: vi.fn(),
@@ -131,7 +141,10 @@ beforeEach(() => {
   m.audit.mockResolvedValue(undefined);
   m.authorize.mockResolvedValue(undefined);
   m.savePanel.mockResolvedValue({});
-  m.ssh.mockResolvedValue({ stdout: "", stderr: "" });
+  m.ssh.mockImplementation(async (_conn: unknown, script: string) => ({
+    stdout: script === "free-slots-script" ? m.freeSlots : "",
+    stderr: "",
+  }));
   m.keys.mockReturnValue({
     publicKey: "public-key",
     privateKey: "private-key",
@@ -236,6 +249,36 @@ describe("cloud stack actions", () => {
         "2.version": "1",
       }),
     );
+  });
+
+  it("uses the lowest available SSH slot after excluding slots in tags", async () => {
+    m.provider.capabilities = { provisioning: "ssh" };
+    m.provider.kind = "custom";
+    setMachine(tags(0, 1));
+    const result = await addCloudStack("project1", "machine-id", stackInput);
+    expect(result.data).toMatchObject({ serverNumber: 2, name: "machine 3" });
+    expect(m.ssh.mock.calls[0][1]).toBe("free-slots-script");
+    expect(m.ssh.mock.calls[1][1]).toBe("install-stack");
+    expect(m.tmServerTemplate).toHaveBeenCalledWith(
+      expect.objectContaining({
+        stack_name: "stack-2",
+        port: 2352,
+        xmlrpc_port: 5002,
+        fm_port: 3302,
+      }),
+    );
+    expect(m.provider.setTags).toHaveBeenCalledWith(
+      "machine-id",
+      expect.objectContaining({ "2.version": "1" }),
+    );
+  });
+
+  it("uses sequential tags for user-data providers without running the slot script", async () => {
+    setMachine(tags(0, 1));
+    const result = await addCloudStack("project1", "machine-id", stackInput);
+    expect(result.data).toMatchObject({ serverNumber: 2, name: "machine 3" });
+    expect(m.ssh).toHaveBeenCalledOnce();
+    expect(m.ssh.mock.calls[0][1]).toBe("install-stack");
   });
 
   it("rejects stack numbers over nine without SSH", async () => {

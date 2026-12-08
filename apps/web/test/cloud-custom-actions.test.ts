@@ -28,6 +28,8 @@ const m = vi.hoisted(() => ({
   credsKey: vi.fn(),
   template: vi.fn(),
   lookup: vi.fn(),
+  freeSlots: [0] as number[],
+  cluster: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
@@ -54,6 +56,15 @@ vi.mock("@/lib/cloud/machine-ssh", () => ({
 }));
 vi.mock("@/lib/cloud/preflight", () => ({
   PREFLIGHT_SCRIPT: "preflight",
+  parseFreeSlots: (output: string) => {
+    const line = output
+      .split(/\r?\n/)
+      .find((item) => item.startsWith("FREESLOTS|"));
+    return (
+      line?.slice("FREESLOTS|".length).split(",").filter(Boolean).map(Number) ??
+      []
+    );
+  },
   parsePreflight: () => [
     { id: "disk", label: "Disk", status: "ok", detail: "Enough" },
   ],
@@ -62,6 +73,15 @@ vi.mock("@/lib/cloud/preflight", () => ({
 }));
 vi.mock("@/lib/cloud/ssh-provisioning", () => ({
   PROVISION_STATE_SCRIPT: "state",
+  isNodeLocalHost: (host: string) =>
+    host === "host.docker.internal" || host.startsWith("127."),
+  isPrivateIpv4: (ip: string) =>
+    ip.startsWith("10.") ||
+    ip.startsWith("127.") ||
+    ip.startsWith("172.17.") ||
+    ip.startsWith("192.168.") ||
+    ip.startsWith("169.254.") ||
+    ip.startsWith("100.64."),
   parseProvisionState: (output: string) => ({ state: output }),
   startProvisioningScript: (script: string) => `start:${script}`,
 }));
@@ -85,6 +105,9 @@ vi.mock("@/lib/server-credentials", () => ({
 vi.mock("@/lib/provisioning-templates", () => ({ dediTemplate: m.template }));
 vi.mock("@/lib/hetzner-controller", () => ({
   controllerForProvisioning: () => undefined,
+}));
+vi.mock("@/lib/gbx-service", () => ({
+  gbxService: { clusterOverview: m.cluster },
 }));
 vi.mock("dns/promises", () => ({ default: { lookup: m.lookup } }));
 
@@ -126,7 +149,9 @@ beforeEach(() => {
   m.machines.connectToCloudMachine.mockResolvedValue(conn);
   m.connectSSH.mockResolvedValue(conn);
   m.execute.mockResolvedValue({ stdout: "", stderr: "" });
-  m.run.mockResolvedValue({ output: "none" });
+  m.run.mockImplementation(async (_conn: unknown, script: string) => ({
+    output: script === "state" ? "none" : `FREESLOTS|${m.freeSlots.join(",")}`,
+  }));
   m.keys.mockReturnValue({
     publicKey: "ssh-ed25519 AAAAB3NzaC1yc2E=",
     privateKey: "private-key",
@@ -137,9 +162,52 @@ beforeEach(() => {
   m.savePanel.mockResolvedValue({ panelServerId: "panel-id" });
   m.template.mockReturnValue("rendered-script");
   m.credsKey.mockReturnValue(undefined);
+  m.freeSlots = [0];
 });
 
 describe("registerCustomMachine", () => {
+  const workers = (...nodeIds: string[]) => ({
+    workers: nodeIds.map((nodeId) => ({ nodeId })),
+  });
+
+  it("refuses a host-local address when GBX workers run on several nodes", async () => {
+    m.cluster.mockResolvedValueOnce(workers("contabo", "hetzner", "hetzner"));
+    const result = await registerCustomMachine("project", {
+      ...registerInput,
+      host: "host.docker.internal",
+    });
+    expect(result.code).toBe("CloudHostNodeLocal");
+    expect(m.db.create).not.toHaveBeenCalled();
+  });
+
+  it("allows a host-local address on one node or when the cluster is unknown", async () => {
+    m.cluster.mockResolvedValueOnce(workers("a", "a"));
+    const one = await registerCustomMachine("project", {
+      ...registerInput,
+      name: "one",
+      host: "host.docker.internal",
+      rootPassword: undefined,
+    });
+    expect(one.error).toBeUndefined();
+    m.cluster.mockRejectedValueOnce(new Error("down"));
+    const unknown = await registerCustomMachine("project", {
+      ...registerInput,
+      name: "two",
+      host: "127.0.0.1",
+      rootPassword: undefined,
+    });
+    expect(unknown.error).toBeUndefined();
+  });
+
+  it("doesn't ask the cluster about shared addresses", async () => {
+    await registerCustomMachine("project", {
+      ...registerInput,
+      host: "10.20.0.1",
+      rootPassword: undefined,
+    });
+    expect(m.cluster).not.toHaveBeenCalled();
+  });
+
   it("rejects non-custom projects and names already taken before creating", async () => {
     m.machines.getProvisioningProvider.mockResolvedValueOnce({
       kind: "lightsail",
@@ -239,6 +307,44 @@ describe("provisionCustomMachine", () => {
     expect(m.provider.setTags).not.toHaveBeenCalled();
   });
 
+  it("uses the first free slot when slot 0 is busy", async () => {
+    m.freeSlots = [2, 3];
+    const result = await provisionCustomMachine(
+      "project",
+      "own-vps",
+      provisionInput,
+    );
+    expect(result.data).toEqual({ panelServerId: "panel-id" });
+    expect(m.template).toHaveBeenCalledWith(
+      expect.objectContaining({
+        stack_name: "stack-2",
+        port: 2352,
+        xmlrpc_port: 5002,
+        fm_port: 3302,
+      }),
+    );
+    expect(m.provider.setTags).toHaveBeenCalledWith(
+      "row-id",
+      expect.objectContaining({ "2.version": expect.any(String) }),
+    );
+    expect(m.savePanel).toHaveBeenCalledWith(
+      m.session,
+      expect.anything(),
+      expect.objectContaining({ name: "own-vps 3", port: 5002, fm_port: 3302 }),
+    );
+  });
+
+  it("returns CloudNoFreeSlot when preflight found no free slots", async () => {
+    m.freeSlots = [];
+    const result = await provisionCustomMachine(
+      "project",
+      "own-vps",
+      provisionInput,
+    );
+    expect(result.code).toBe("CloudNoFreeSlot");
+    expect(m.provider.setTags).not.toHaveBeenCalled();
+  });
+
   it("sets stack tags before starting, resolves hostnames to IPv4 and returns panel save result", async () => {
     m.machines.getCloudMachine.mockResolvedValueOnce({
       ...machine,
@@ -280,5 +386,32 @@ describe("provisionCustomMachine", () => {
       expect.objectContaining({ public_ip: "192.0.2.5" }),
     );
     expect(m.provider.setTags).toHaveBeenCalled();
+  });
+
+  it.each([
+    ["private IPv4 literal", "172.17.0.1"],
+    ["hostname resolving to private IPv4", "machine.example.com"],
+  ])("omits public_ip for a %s", async (_label, host) => {
+    m.machines.getCloudMachine.mockResolvedValueOnce({
+      ...machine,
+      ipv4: host,
+    });
+    if (host === "machine.example.com")
+      m.lookup.mockResolvedValueOnce({ address: "172.17.0.1" });
+    await provisionCustomMachine("project", "own-vps", provisionInput);
+    expect(m.template).toHaveBeenCalledWith(
+      expect.objectContaining({ public_ip: undefined }),
+    );
+  });
+
+  it("sets public_ip for a public IPv4 literal", async () => {
+    m.machines.getCloudMachine.mockResolvedValueOnce({
+      ...machine,
+      ipv4: "198.51.100.8",
+    });
+    await provisionCustomMachine("project", "own-vps", provisionInput);
+    expect(m.template).toHaveBeenCalledWith(
+      expect.objectContaining({ public_ip: "198.51.100.8" }),
+    );
   });
 });

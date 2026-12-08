@@ -12,12 +12,15 @@ import { parseInput } from "@/lib/admin-inputs";
 import { encryptPrivateKey } from "@/lib/cloud/machine-ssh";
 import {
   PREFLIGHT_SCRIPT,
+  parseFreeSlots,
   parsePreflight,
   preflightPassed,
   type PreflightCheck,
 } from "@/lib/cloud/preflight";
 import {
   PROVISION_STATE_SCRIPT,
+  isNodeLocalHost,
+  isPrivateIpv4,
   parseProvisionState,
   startProvisioningScript,
 } from "@/lib/cloud/ssh-provisioning";
@@ -31,6 +34,7 @@ import {
 } from "@/lib/cloud/stacks";
 import type { CloudServer } from "@/lib/cloud/types";
 import { getClient } from "@/lib/dbclient";
+import { gbxService } from "@/lib/gbx-service";
 import { assertProvisioningChoices } from "@/lib/handlebars";
 import { controllerForProvisioning } from "@/lib/hetzner-controller";
 import { dediTemplate } from "@/lib/provisioning-templates";
@@ -101,6 +105,19 @@ touch /root/.ssh/authorized_keys && chmod 600 /root/.ssh/authorized_keys
 grep -qxF '${publicKey}' /root/.ssh/authorized_keys || echo '${publicKey}' >> /root/.ssh/authorized_keys`;
 }
 
+// With GBX workers on several hosts, "this host" points at a different machine per node
+async function assertReachableFromEveryNode(host: string): Promise<void> {
+  if (!isNodeLocalHost(host)) return;
+  const overview = await gbxService.clusterOverview().catch(() => null);
+  const nodes = new Set(overview?.workers.map((w) => w.nodeId));
+  if (nodes.size > 1) {
+    throw new ServerError(
+      `${host} means a different machine on each of the ${nodes.size} GBX nodes. Use an address every node reaches, such as a private network (WireGuard) IP or the public IP.`,
+      "CloudHostNodeLocal",
+    );
+  }
+}
+
 export async function registerCustomMachine(
   projectId: string,
   data: RegisterMachineSchemaType,
@@ -115,6 +132,7 @@ export async function registerCustomMachine(
         "CloudProviderMismatch",
       );
     }
+    await assertReachableFromEveryNode(input.host);
     const audit = (error?: string) =>
       logAudit(
         session.user.id,
@@ -193,29 +211,31 @@ export async function registerCustomMachine(
   });
 }
 
+type Preflight = { checks: PreflightCheck[]; freeSlots: number[] };
+
 async function preflight(
   projectId: string,
   server: CloudServer,
-): Promise<PreflightCheck[]> {
+): Promise<Preflight> {
   let conn;
   try {
     conn = await connectToCloudMachine(projectId, server);
   } catch (error) {
-    return [
-      {
-        id: "ssh",
-        label: "SSH access",
-        status: "fail",
-        detail: getErrorMessage(error),
-      },
-    ];
+    const detail = getErrorMessage(error);
+    return {
+      checks: [{ id: "ssh", label: "SSH access", status: "fail", detail }],
+      freeSlots: [],
+    };
   }
   try {
     const { output } = await runSSHScript(conn, PREFLIGHT_SCRIPT);
-    return [
-      { id: "ssh", label: "SSH access", status: "ok", detail: "Connected" },
-      ...parsePreflight(output),
-    ];
+    return {
+      checks: [
+        { id: "ssh", label: "SSH access", status: "ok", detail: "Connected" },
+        ...parsePreflight(output),
+      ],
+      freeSlots: parseFreeSlots(output),
+    };
   } finally {
     conn.end();
   }
@@ -229,21 +249,25 @@ export async function runCustomPreflight(
   assertCloudServerId(serverId);
   return doServerActionWithAuth(CREATE_ROLES(projectId), async () => {
     const server = await getCustomMachine(projectId, serverId);
-    return preflight(projectId, server);
+    return (await preflight(projectId, server)).checks;
   });
 }
 
-// Trackmania advertises this address to players, so it must be IPv4
-async function resolvePublicIp(host: string): Promise<string> {
-  if (net.isIPv4(host)) return host;
-  try {
-    return (await dns.lookup(host, { family: 4 })).address;
-  } catch {
-    throw new ServerError(
-      `Could not resolve ${host} to an IPv4 address`,
-      "CloudHostUnresolved",
-    );
+// The address Trackmania advertises to players. A private one (the Docker gateway when the
+// panel runs on the same machine) would be unreachable, so the setup script detects it instead.
+async function advertisedIp(host: string): Promise<string | undefined> {
+  let ip = host;
+  if (!net.isIPv4(host)) {
+    try {
+      ip = (await dns.lookup(host, { family: 4 })).address;
+    } catch {
+      throw new ServerError(
+        `Could not resolve ${host} to an IPv4 address`,
+        "CloudHostUnresolved",
+      );
+    }
   }
+  return isPrivateIpv4(ip) ? undefined : ip;
 }
 
 export async function provisionCustomMachine(
@@ -294,7 +318,7 @@ export async function provisionCustomMachine(
         );
       }
 
-      const checks = await preflight(projectId, server);
+      const { checks, freeSlots } = await preflight(projectId, server);
       const failed = checks.filter((c) => c.status === "fail");
       if (!preflightPassed(checks)) {
         throw new ServerError(
@@ -303,14 +327,22 @@ export async function provisionCustomMachine(
         );
       }
 
-      const publicIp = await resolvePublicIp(server.ipv4 ?? "");
+      // Something else (like the panel's own dedicated server) may hold slot 0's ports
+      const n = freeSlots[0];
+      if (n === undefined) {
+        throw new ServerError(
+          "No free Trackmania ports on this machine",
+          "CloudNoFreeSlot",
+        );
+      }
+      const publicIp = await advertisedIp(server.ipv4 ?? "");
       const credentials = generateStackCredentials();
-      const ports = stackPorts(0);
+      const ports = stackPorts(n);
       const script = dediTemplate({
         ...dediCredentials(input),
         ...credentials,
         ...ports,
-        stack_name: "stack-0",
+        stack_name: `stack-${n}`,
         server_controller: controller,
         db: controller ? localControllerDatabase() : undefined,
         public_ip: publicIp,
@@ -319,7 +351,7 @@ export async function provisionCustomMachine(
       // Tags first: the stack's passwords must be stored before anything runs
       await provider.setTags(server.id, {
         type: "dedi",
-        ...stackTags(0, credentials, controller?.type),
+        ...stackTags(n, credentials, controller?.type),
       });
       await executeSSHScript(conn, startProvisioningScript(script));
       await audit();
@@ -327,7 +359,7 @@ export async function provisionCustomMachine(
       return savePanelServer(session, input, {
         id: server.id,
         projectId,
-        name: server.name,
+        name: n === 0 ? server.name : `${server.name} ${n + 1}`,
         ip: server.ipv4 ?? undefined,
         port: ports.xmlrpc_port,
         fm_port: ports.fm_port,

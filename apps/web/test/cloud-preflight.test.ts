@@ -2,6 +2,7 @@ import { execFileSync } from "node:child_process";
 import { describe, expect, it } from "vitest";
 import {
   PREFLIGHT_SCRIPT,
+  parseFreeSlots,
   parsePreflight,
   preflightPassed,
 } from "../src/lib/cloud/preflight";
@@ -21,6 +22,15 @@ const ids = [
 const allOk = ids.map((id) => `PREFLIGHT|${id}|ok|ready`).join("\n");
 
 describe("cloud preflight parsing", () => {
+  it.each([
+    ["FREESLOTS|1,2,9", [1, 2, 9]],
+    ["noise\nFREESLOTS|0,10,-1,3x,4\n", [0, 3, 4]],
+    ["PREFLIGHT|ports|ok|ready", []],
+    ["FREESLOTS|", []],
+  ])("parses free slots from %s", (output, expected) => {
+    expect(parseFreeSlots(output)).toEqual(expected);
+  });
+
   it("parses all expected checks", () => {
     const checks = parsePreflight(allOk);
     expect(checks).toHaveLength(ids.length);
@@ -87,6 +97,7 @@ describe("cloud preflight parsing", () => {
         .filter((line) => line.startsWith("PREFLIGHT|"))
         .map((line) => line.split("|")[1]);
       expect(emittedIds.sort()).toEqual([...ids].sort());
+      expect(output).toMatch(/^FREESLOTS\|/m);
     },
   );
 });

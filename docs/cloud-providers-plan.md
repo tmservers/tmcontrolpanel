@@ -27,6 +27,7 @@ What works today:
 - Lightsail provisioning: create a machine (stack 0, optional controller with a local database) with live status, then add, delete, restart and stop Trackmania servers and read their logs over SSH. Keys are stored in `cloud_servers` before the machine is created; a machine whose setup fails after launch is torn down.
 - Hetzner works as before through its own code; host-key pinning covers both `hetzner_servers` and `cloud_servers`.
 - Own VPS (`custom` provider): register a machine (host, SSH port; the panel generates the key, an optional root password installs it once and is never stored, optional expected host-key fingerprint), SSH preflight with per-check results, setup by running `server-init.sh.hbs` over SSH in the background (log, pid and exit code stay on the host and feed the status view; retry only after a failed run), extra stacks, reboot over SSH, and unlink with an optional `down.sh` per stack. Machines live only in `cloud_servers` (`host`, `sshPort`, `tags`); status is "running" when the SSH port answers. Capabilities `create`, `power`, `metrics` and `provisioning` hide what a custom machine can't do.
+- Own VPS works when the panel runs on the same machine: register it as `host.docker.internal`, choose the lowest free server slot, and private addresses are never advertised to players. Setup warns when available memory is low.
 - Cloud machines need at least 2 GB RAM (`MIN_SERVER_MEMORY_GB`): a 512 MB Lightsail bundle was OOM-killed while pulling images.
 
 Not verified yet:

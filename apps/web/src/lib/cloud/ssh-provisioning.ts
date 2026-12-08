@@ -64,3 +64,27 @@ export function parseProvisionState(output: string): ProvisionProgress {
   if (kind === "interrupted") return { state: "failed", exitCode: null, log };
   return { state: "none", exitCode: null, log };
 }
+
+// 10/8, 172.16/12, 192.168/16, 127/8, 169.254/16 and CGNAT 100.64/10
+export function isPrivateIpv4(ip: string): boolean {
+  const [a, b] = ip.split(".").map(Number);
+  return (
+    a === 10 ||
+    a === 127 ||
+    (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) ||
+    (a === 169 && b === 254) ||
+    (a === 100 && b >= 64 && b <= 127)
+  );
+}
+
+// Addresses that mean "this host" and so differ per node: loopback, Docker's gateway names
+export function isNodeLocalHost(host: string): boolean {
+  const h = host.toLowerCase();
+  return (
+    h === "localhost" ||
+    h === "host.docker.internal" ||
+    h.startsWith("127.") ||
+    h.startsWith("172.17.")
+  );
+}

@@ -6,6 +6,8 @@ services:
   tmcontrolpanel:
     image: marijnregterschot/tmcontrolpanel${IMAGE_SUFFIX:-}:${IMAGE_TAG:-latest}
     restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # Lets an own-VPS machine be this host
     environment:
       - SERVICE_URL_TMCONTROLPANEL_3000
       - DATABASE_URL=${SHARED_DATABASE_URL:?Set SHARED_DATABASE_URL}
@@ -56,6 +58,8 @@ services:
   gbx-service:
     image: marijnregterschot/tmcontrolpanel-gbx-service${IMAGE_SUFFIX:-}:${IMAGE_TAG:-latest}
     restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # Lets an own-VPS machine be this host
     stop_grace_period: 20s
     environment:
       - SERVICE_URL_GBX_SERVICE_3100

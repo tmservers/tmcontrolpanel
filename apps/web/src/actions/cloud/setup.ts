@@ -9,6 +9,7 @@ import {
 } from "@/forms/admin/cloud/setup-steps/tm-server/tm-server-schema";
 import { doServerActionWithAuth } from "@/lib/actions";
 import { parseInput } from "@/lib/admin-inputs";
+import { FREE_SLOTS_SCRIPT, parseFreeSlots } from "@/lib/cloud/preflight";
 import {
   MAX_STACK_NUMBER,
   MIN_SERVER_MEMORY_GB,
@@ -276,7 +277,10 @@ export async function addCloudStack(
           "CloudNotProvisioned",
         );
       }
-      const n = nextStackNumber(server.tags);
+      const n =
+        provider.capabilities.provisioning === "ssh"
+          ? await freeStackSlot(projectId, server)
+          : nextStackNumber(server.tags);
       const credentials = generateStackCredentials();
       const newTags = stackTags(n, credentials, controller?.type);
       assertRoomForStack(provider, server, n, newTags);
@@ -314,6 +318,26 @@ export async function addCloudStack(
       return { serverNumber: n, name, ...panel };
     },
   );
+}
+
+// Own VPS: the lowest slot that has no stack and whose ports nothing else holds
+async function freeStackSlot(
+  projectId: string,
+  server: CloudServer,
+): Promise<number> {
+  const taken = new Set(
+    listStacks(server.name, server.tags).map((s) => s.number),
+  );
+  const free = parseFreeSlots(
+    await runOnMachine(projectId, server, FREE_SLOTS_SCRIPT),
+  ).filter((n) => !taken.has(n));
+  if (!free.length) {
+    throw new ServerError(
+      "No free Trackmania ports left on this machine",
+      "CloudStackLimit",
+    );
+  }
+  return free[0];
 }
 
 function assertRoomForStack(

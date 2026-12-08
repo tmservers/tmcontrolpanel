@@ -12,6 +12,7 @@ A Dockerized management panel for dedicated Trackmania servers. Works both stand
 
 - [Overview](#overview)
   - [Features](#features)
+    - [Own VPS](#own-vps)
 - [Architecture](#architecture)
   - [Expose the GBX service](#expose-the-gbx-service)
 - [Docker Setup](#docker-setup)
@@ -42,6 +43,36 @@ Manage all your dedicated servers from one panel and switch between them in a cl
 #### Hetzner Cloud
 
 Create and delete Trackmania servers on Hetzner Cloud straight from the panel, together with databases, networks and volumes, and keep an eye on their metrics.
+
+#### Own VPS
+
+Use an existing Debian or Ubuntu VPS with apt, x86_64, systemd, root SSH key login, outbound internet, at least 2 GB RAM and about 1.5 GB free memory. Keep 10 GB of free disk space. Existing Docker is reused; otherwise the panel installs it.
+
+In **Admin > Cloud**, create a project with provider **Own VPS**. On the project page, choose **Register machine** and enter its name, host and SSH port. A root password is optional and is used once to install the panel's SSH key; it is never stored. Without a password, add the displayed key using the shown `authorized_keys` command. You can also provide the expected SSH host-key fingerprint from `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`. Without it, the first host key is trusted.
+
+Run the preflight check and review each requirement. Setup installs a Trackmania server in the background and shows its log. You can retry after a failure and add more servers later. Each server uses a slot from 0 to 9: game ports 2350–2359 TCP/UDP, XML-RPC ports 5000–5009 TCP and file manager ports 3300–3309 TCP. The panel chooses the lowest slot with free ports, so the bundled `dedicated` service can keep using port 2350.
+
+Open ports 2350–2359 TCP/UDP to players. Ports 5000–5009 and 3300–3309 only need to be reachable from the panel. **Unlink** removes the machine from the panel and can stop its servers first; it never wipes the host. Reboot is available over SSH. Power on/off and metrics are not available.
+
+Admins of an Own VPS project can make the panel connect to any host and port they enter. Give this role only to trusted people.
+
+##### Panel on the same VPS
+
+1. Use the current compose files, which map `host.docker.internal` to the host for `tmcontrolpanel` and `gbx-service`. With an existing compose file, add this to both services and recreate the containers:
+
+   ```yaml
+   extra_hosts:
+     - "host.docker.internal:host-gateway"
+   ```
+
+2. Register the machine with host `host.docker.internal` and port `22`.
+3. Ensure sshd accepts connections from the Docker network. It listens on all interfaces by default; if UFW blocks Docker's subnet, allow it, for example: `ufw allow from 172.16.0.0/12 to any port 22`.
+
+The panel reaches SSH, XML-RPC and the file manager through the Docker gateway. Those ports do not need to be public. Setup detects the public IP for players and does not advertise a private host address.
+
+##### GBX workers on several hosts
+
+`host.docker.internal` means a different machine on every node, so the panel refuses it when GBX workers run on more than one host. Register the machine by an address that every node reaches and that always points to the same machine: a private network IP shared by the nodes (WireGuard, a Hetzner private network) or its public IP. With a private address, ports 5000–5009 and 3300–3309 only need to be open on that network, and setup still detects the public IP for players.
 
 #### Server settings
 

@@ -36,13 +36,12 @@ The branch is based on `dev` (21 commits ahead), so the pull request targets `de
 
 ### Before merging
 
-1. **Postgres migrations.** The four branch migrations (`20261207120000_cloud_providers`, `20261208120000_cloud_server_host`, `20261209120000_watchdog_cloud_target`, `20261210120000_cloud_power_schedules`) only ran on the local MariaDB. Run them on a fresh `bun run infra:up:postgres` database, generate the Postgres client and run the web typecheck against it.
-2. **Full live setup on EC2 and Lightsail through the UI.** The live tests used a stub launch script. Create a machine with the real script from the create dialog, check the Trackmania server comes online, the panel connects over XML-RPC, the file manager works and a player can join. Add a second stack and delete it. Delete the machine and check nothing is left in AWS. Costs cents.
-3. **Schedule and idle stop on a real EC2 machine.** A window a few minutes long, then idle stop at 15 minutes: check the start and stop happen within a minute, the watchdog stays quiet while the machine is stopped, and the panel servers reconnect after a start.
-4. **Browser pass over the new pages.** Project add and edit forms for every provider, create dialog with billing notes, quick setup, Trackmania servers dialog, schedule modal, own VPS registration and preflight, dashboard cloud card. Look at both themes and a phone width.
-5. **Own VPS against a real machine.** Registration with and without a root password, preflight failures, setup, a second stack, unlink with `down.sh`.
-6. **Changelog and upgrade note.** Write the release notes and `CHANGELOG.md` entry (the `changelog` skill). The upgrade note must say: run migrations before starting the new GBX service, because a Hetzner watchdog target without `20261209120000_watchdog_cloud_target` fails validation and turns that watchdog off.
-7. **Pull request** from `feat/cloud-providers` into `dev`.
+Items 1 to 3 of the earlier list (Postgres migrations, full live setup, schedule and idle stop) passed on 2026-12-09; see "Live tests before merging" below.
+
+1. **Browser pass over the new pages.** Project add and edit forms for every provider, create dialog with billing notes, quick setup, Trackmania servers dialog, schedule modal, own VPS registration and preflight, dashboard cloud card. Look at both themes and a phone width.
+2. **Own VPS against a real machine.** Registration with and without a root password, preflight failures, setup, a second stack, unlink with `down.sh`.
+3. **Changelog and upgrade note.** Write the release notes and `CHANGELOG.md` entry (the `changelog` skill). The upgrade note must say: run migrations before starting the new GBX service, because a Hetzner watchdog target without `20261209120000_watchdog_cloud_target` fails validation and turns that watchdog off.
+4. **Pull request** from `feat/cloud-providers` into `dev`.
 
 ### One release after shipping
 
@@ -110,6 +109,14 @@ Live AWS tests (2026-12-09, eu-central-1, one IAM user with both policies from `
 - Lightsail: create with the static IP attached (13 s), root SSH with the panel key about 30 s after boot, user data saw the static IP, tags added and removed, delete left no instance or static IP.
 - EC2: every read and dry-run call allowed; create in a zone with the Elastic IP attached, root SSH and user data as on Lightsail, security group ports as documented, tags added and removed with the hidden tags kept, stop and start kept the Elastic IP, delete terminated the instance and removed the Elastic IP and security group. A failed create also cleaned up.
 - Found: AWS free plan accounts can only launch free-tier types, and dry-run does not catch it. The type list now includes `c7i-flex.large` and `m7i-flex.large`, and the launch error names the allowed types (`ecb064b5`).
+
+Live tests before merging (2026-12-09, eu-central-1, through the panel UI with the real setup script):
+
+- Postgres: every migration applies to a fresh database, `migrate diff` finds no drift against the schema, and the web and GBX typechecks pass against the Postgres client.
+- EC2 (t3.small) and Lightsail (Small): create from the dialog, install in about 4 minutes, the panel connects over XML-RPC and reads settings, maps and players. The file manager serves files through the panel and answers 401 without its password. A second stack (2351/5001/3301) connects; deleting it closes its ports and leaves stack 0 running. Deleting the machine left no instance, Elastic or static IP, security group or key pair.
+- EC2 schedule: the stop fired 23 s after the window ended and the start 44 s after the next one began; the panel reconnected within a minute on the same Elastic IP and the watchdog stayed quiet. Idle stop at 15 minutes fired 15 min 4 s after the start. The dedicated server's own login is not counted as a player.
+- Not covered: a player joining (no game client), and a GBX restart while the machine is stopped (known gap 1).
+- Fixed after the run: EC2 plans are sorted by price, EC2 "created at" uses the root volume's attach time because `LaunchTime` resets on start, and a schedule that was never saved opens with "Enabled" on.
 
 The remaining phase 7 step is under "One release after shipping" in "What's next".
 

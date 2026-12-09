@@ -121,9 +121,16 @@ function mapInstance(i: any): CloudServer {
     privateIpv4: i.PrivateIpAddress ?? null,
     serverType: i.InstanceType ?? "",
     location: i.Placement?.AvailabilityZone ?? "",
-    createdAt: (i.LaunchTime ?? new Date(0)).toISOString(),
+    createdAt: createdAt(i).toISOString(),
     tags: visibleTags(tags),
   };
+}
+// LaunchTime resets on every start; the root volume keeps its first attach time
+function createdAt(i: any): Date {
+  const root = (i.BlockDeviceMappings ?? []).find(
+    (m: any) => m.DeviceName === i.RootDeviceName,
+  );
+  return root?.Ebs?.AttachTime ?? i.LaunchTime ?? new Date(0);
 }
 function managed(i: any): boolean {
   return (i.Tags ?? []).some((t: Tag) => t.Key === ROOT_KEY && t.Value === "1");
@@ -547,7 +554,7 @@ export function createEc2Provider(
           offered.has(t.InstanceType) &&
           (t.MemoryInfo?.SizeInMiB ?? 0) / 1024 >= MIN_SERVER_MEMORY_GB,
       );
-      return Promise.all(
+      const types = await Promise.all(
         filtered.map(async (t): Promise<CloudServerType> => {
           const id = t.InstanceType!;
           let prices: CloudServerType["prices"] = [];
@@ -596,6 +603,10 @@ export function createEc2Provider(
           };
         }),
       );
+      // Unpriced types go last
+      const monthly = (t: CloudServerType) =>
+        t.prices[0]?.monthly ?? Number.POSITIVE_INFINITY;
+      return types.sort((a, b) => monthly(a) - monthly(b));
     },
     async listLocations() {
       const res = await ec2.send(

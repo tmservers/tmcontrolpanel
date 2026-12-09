@@ -293,6 +293,95 @@ describe("EC2 cloud provider", () => {
     expect(mocks.warn).toHaveBeenCalled();
   });
 
+  it("sorts types by monthly price with unpriced types last", async () => {
+    const memory = { MemoryInfo: { SizeInMiB: 4096 } };
+    const priced: Record<string, string> = {
+      "c6a.large": "0.09",
+      "t3.medium": "0.04",
+    };
+    const { clients } = makeClients((name, input) => {
+      if (name === "DescribeInstanceTypesCommand")
+        return {
+          InstanceTypes: ["c6a.large", "t3.small", "t3.medium"].map((t) => ({
+            InstanceType: t,
+            ...memory,
+          })),
+        };
+      if (name === "DescribeInstanceTypeOfferingsCommand")
+        return {
+          InstanceTypeOfferings: ["c6a.large", "t3.small", "t3.medium"].map(
+            (t) => ({ InstanceType: t, Location: `${region}a` }),
+          ),
+        };
+      if (name === "GetProductsCommand") {
+        const type = input.Filters[0].Value;
+        const usd = priced[type];
+        return {
+          PriceList: usd
+            ? [
+                JSON.stringify({
+                  terms: {
+                    OnDemand: {
+                      a: {
+                        priceDimensions: { b: { pricePerUnit: { USD: usd } } },
+                      },
+                    },
+                  },
+                }),
+              ]
+            : [],
+        };
+      }
+      return {};
+    });
+    const types = await (
+      createEc2Provider(credentials, region, clients) as CloudProvider
+    ).listServerTypes();
+    expect(types.map((t) => t.id)).toEqual([
+      "t3.medium",
+      "c6a.large",
+      "t3.small",
+    ]);
+  });
+
+  it("uses the root volume attach time as the creation time", async () => {
+    const attached = new Date("2025-12-01T10:00:00Z");
+    const { clients } = makeClients((name) =>
+      name === "DescribeInstancesCommand"
+        ? {
+            Reservations: [
+              {
+                Instances: [
+                  {
+                    ...inst(),
+                    RootDeviceName: "/dev/sda1",
+                    BlockDeviceMappings: [
+                      {
+                        DeviceName: "/dev/sdf",
+                        Ebs: { AttachTime: new Date() },
+                      },
+                      {
+                        DeviceName: "/dev/sda1",
+                        Ebs: { AttachTime: attached },
+                      },
+                    ],
+                  },
+                ],
+              },
+            ],
+          }
+        : {},
+    );
+    const provider = createEc2Provider(
+      credentials,
+      region,
+      clients,
+    ) as CloudProvider;
+    expect((await provider.getServer("i-123"))?.createdAt).toBe(
+      attached.toISOString(),
+    );
+  });
+
   it("maps EC2 states", () => {
     expect(
       [

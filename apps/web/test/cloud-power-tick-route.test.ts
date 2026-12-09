@@ -6,6 +6,10 @@ const m = vi.hoisted(() => ({
   set: vi.fn(),
   run: vi.fn(),
   warn: vi.fn(),
+  events: vi.fn(),
+}));
+vi.mock("@/actions/cloud/server-only/match-events", () => ({
+  runMatchEventTick: m.events,
 }));
 vi.mock("@/actions/cloud/server-only/power", () => ({ runPowerTick: m.run }));
 vi.mock("@/lib/internal-auth", () => ({
@@ -27,6 +31,7 @@ beforeEach(() => {
   m.valid.mockReturnValue(true);
   m.set.mockResolvedValue("OK");
   m.run.mockResolvedValue(2);
+  m.events.mockResolvedValue(undefined);
 });
 it("rejects missing token configuration and invalid credentials", async () => {
   m.configured.mockReturnValue(false);
@@ -58,4 +63,12 @@ it("reports runner failures", async () => {
     error: "Runner failed",
   });
   expect(m.warn).toHaveBeenCalled();
+});
+
+it("starts match events without waiting for them and survives their failure", async () => {
+  m.events.mockReturnValueOnce(new Promise(() => undefined));
+  expect((await POST(request())).status).toBe(200);
+  m.events.mockRejectedValueOnce(new Error("down"));
+  expect((await POST(request())).status).toBe(200);
+  expect(m.events).toHaveBeenCalledTimes(2);
 });

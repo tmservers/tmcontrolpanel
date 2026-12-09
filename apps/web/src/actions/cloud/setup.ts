@@ -12,7 +12,6 @@ import { parseInput } from "@/lib/admin-inputs";
 import { FREE_SLOTS_SCRIPT, parseFreeSlots } from "@/lib/cloud/preflight";
 import {
   MAX_STACK_NUMBER,
-  MIN_SERVER_MEMORY_GB,
   STACK_DIR_SHELL,
   dediCredentials,
   generateStackCredentials,
@@ -23,26 +22,19 @@ import {
   stackTags,
   withoutStackTags,
 } from "@/lib/cloud/stacks";
-import {
-  TRACKMANIA_PORTS,
-  type CloudProvider,
-  type CloudServer,
-} from "@/lib/cloud/types";
-import { getClient } from "@/lib/dbclient";
+import type { CloudProvider, CloudServer } from "@/lib/cloud/types";
 import { assertProvisioningChoices } from "@/lib/handlebars";
 import { controllerForProvisioning } from "@/lib/hetzner-controller";
-import { logger } from "@/lib/logger";
-import { dediTemplate, tmServerTemplate } from "@/lib/provisioning-templates";
+import { tmServerTemplate } from "@/lib/provisioning-templates";
 import { assertResourceId } from "@/lib/resource-id";
 import { requireServerCredentialsKey } from "@/lib/server-credentials";
-import { executeSSHScript, generateSSHKeyPair } from "@/lib/ssh";
+import { executeSSHScript } from "@/lib/ssh";
 import { getErrorMessage } from "@/lib/utils";
 import { assertCloudServerId } from "@/services/cloud/servers";
 import { ServerError, type ServerResponse } from "@/types/responses";
 import { logAudit } from "../database/server-only/audit-logs";
 import {
   connectToCloudMachine,
-  encryptPrivateKey,
   getCloudMachine,
   getProvisioningProvider,
 } from "./server-only/machines";
@@ -50,6 +42,7 @@ import {
   authorizePanelTarget,
   savePanelServer,
 } from "./server-only/panel-target";
+import { provisionMachine } from "./server-only/provision";
 
 // AWS allows 50 tags per resource and every stack needs up to six; EC2 keeps Name and tmcp:managed
 const AWS_MAX_TAGS: Partial<Record<CloudProvider["kind"], number>> = {
@@ -141,102 +134,20 @@ export async function createCloudServerSetup(
         );
 
       const provider = await getProvisioningProvider(projectId);
-      // The list already hides machines too small for a stack; don't trust the form on it
-      const serverTypes = await provider.listServerTypes();
-      if (!serverTypes.some((type) => type.id === input.serverType)) {
-        throw new ServerError(
-          `This server type is unavailable or has less than ${MIN_SERVER_MEMORY_GB} GB RAM`,
-          "CloudServerTypeUnavailable",
-        );
-      }
-      const keys = generateSSHKeyPair();
-      const credentials = generateStackCredentials();
-      const ports = stackPorts(0);
-      const dediData = {
-        ...dediCredentials(input),
-        ...credentials,
-        ...ports,
-        stack_name: "stack-0",
-        server_controller: controller,
-        db: controller ? localControllerDatabase() : undefined,
-      };
-
-      // Saved before the slow create so a crash mid-way never leaves a machine without its key;
-      // providers on this path use the requested name as the server id
-      const db = getClient();
-      const existing = await db.cloudServers.findUnique({
-        where: { projectId_externalId: { projectId, externalId: input.name } },
-        select: { id: true },
-      });
-      if (existing) {
-        throw new ServerError(
-          "A server with this name already exists in this project",
-          "CloudServerNameTaken",
-        );
-      }
-      const record = await db.cloudServers.create({
-        data: {
-          projectId,
-          provider: provider.kind,
-          externalId: input.name,
-          publicKey: keys.publicKey,
-          privateKey: encryptPrivateKey(keys.privateKey),
-        },
-      });
-
-      let created;
+      let machine;
       try {
-        created = await provider.createServer({
-          name: input.name,
-          serverType: input.serverType,
-          location: input.location,
-          userData: (publicIp) =>
-            dediTemplate({ ...dediData, public_ip: publicIp ?? undefined }),
-          sshPublicKey: keys.publicKey,
-          extraSshKeyIds:
-            provider.kind === "hetzner" ? input.sshKeyIds : undefined,
-          tags: {
-            type: "dedi",
-            ...stackTags(0, credentials, controller?.type),
-          },
-          ports: TRACKMANIA_PORTS,
-        });
+        machine = await provisionMachine(
+          projectId,
+          provider,
+          input,
+          controller,
+        );
       } catch (error) {
-        await db.cloudServers.deleteMany({ where: { id: record.id } });
         await audit(getErrorMessage(error).slice(-100));
         throw error;
       }
-      const { server } = created;
-
-      try {
-        await db.cloudServers.update({
-          where: { id: record.id },
-          data: {
-            externalId: server.id,
-            keyPairName: created.keyPairName,
-            staticIpName: created.staticIpName,
-          },
-        });
-      } catch (error) {
-        // Without its key the machine is unmanageable; don't leave it running on the bill
-        await provider
-          .deleteServer(server.id, {
-            keyPairName: created.keyPairName,
-            staticIpName: created.staticIpName,
-          })
-          .catch(() => undefined);
-        await db.cloudServers.deleteMany({ where: { id: record.id } });
-        await audit(getErrorMessage(error).slice(-100), server.id);
-        throw error;
-      }
+      const { server, ports, credentials } = machine;
       await audit(undefined, server.id);
-      if (provider.kind === "hetzner") {
-        await keepHetznerRollbackKey(
-          server.id,
-          keys.publicKey,
-          record.privateKey,
-        );
-      }
 
       const panel = await savePanelServer(session, input, {
         id: server.id,
@@ -251,28 +162,6 @@ export async function createCloudServerSetup(
       return { server, ...panel };
     },
   );
-}
-
-// An older panel reads Hetzner keys from hetzner_servers; losing this row only affects rollbacks
-async function keepHetznerRollbackKey(
-  serverId: string,
-  publicKey: string,
-  privateKey: Uint8Array | null,
-): Promise<void> {
-  try {
-    await getClient().hetznerServers.create({
-      data: {
-        hetznerId: Number(serverId),
-        publicKey,
-        privateKey: privateKey && new Uint8Array(privateKey),
-      },
-    });
-  } catch (error) {
-    logger.warn(
-      { meta: { module: "cloud", serverId }, error },
-      "Could not keep the Hetzner key for rollbacks",
-    );
-  }
 }
 
 export async function addCloudStack(

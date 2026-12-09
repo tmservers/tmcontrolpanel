@@ -10,6 +10,7 @@ import {
   updateProjectInput,
 } from "@/lib/admin-inputs";
 import type { LightsailCredentials } from "@/lib/cloud/lightsail";
+import { ACTIVE_MATCH_EVENT_STATUSES } from "@/lib/cloud/match-events";
 import {
   apiTokensForClient,
   awsAccessKeyIdForClient,
@@ -214,6 +215,19 @@ export async function deleteCloudProject(
   return doServerActionWithAuth(
     ["hetzner:delete", `hetzner:${hetznerProjectId}:admin`],
     async (session) => {
+      // Without the project's key the panel could no longer delete their machines
+      const events = await getClient().matchEvents.count({
+        where: {
+          projectId: hetznerProjectId,
+          status: { in: [...ACTIVE_MATCH_EVENT_STATUSES] },
+        },
+      });
+      if (events > 0) {
+        throw new ServerError(
+          "Cancel or end the project's match events first",
+          "MatchEventsActive",
+        );
+      }
       await withAudit(
         (tx) =>
           tx.cloudProjects.update({

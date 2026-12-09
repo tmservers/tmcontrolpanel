@@ -30,6 +30,7 @@ export const routes = {
     roles: "/admin/roles",
     cloud: "/admin/cloud",
     cloudProject: "/admin/cloud/:id",
+    cloudMatchEvents: "/admin/cloud/:id/match-events",
     auditLogs: "/admin/audit-logs",
     codriver: "/admin/codriver",
     apiKeys: "/admin/api-keys",
@@ -533,6 +534,21 @@ export const breadCrumbs: {
       },
       {
         label: "Project",
+      },
+    ],
+  },
+  {
+    path: routes.admin.cloudMatchEvents,
+    breadCrumbs: [
+      {
+        label: "Admin",
+      },
+      {
+        label: "Cloud",
+        path: routes.admin.cloud,
+      },
+      {
+        label: "Match events",
       },
     ],
   },

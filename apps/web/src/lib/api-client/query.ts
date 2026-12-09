@@ -96,6 +96,8 @@ export const queryKeys = {
   hetzner: (projectId: string, what: string) =>
     ["hetzner", projectId, what] as const,
   cloud: {
+    matchEvents: (projectId: string) =>
+      ["cloud", projectId, "match-events"] as const,
     project: (projectId: string) => ["cloud", projectId, "project"] as const,
     servers: (projectId: string) => ["cloud", projectId, "servers"] as const,
     metrics: (

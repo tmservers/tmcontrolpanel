@@ -65,6 +65,8 @@ model Users {
   webhooks            Webhooks[]
   groupBans           GroupBans[]
   serverSnapshots     ServerSnapshots[]
+  matchSetups       MatchSetups[]
+  matchEvents       MatchEvents[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -153,6 +155,9 @@ model CloudProjects {
   region              String?              @db.VarChar(32)
   cloudProjectUsers CloudProjectUser[]
   cloudServers        CloudServers[]
+  matchLogins       MatchServerLogins[]
+  matchSetups       MatchSetups[]
+  matchEvents       MatchEvents[]
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -185,8 +190,8 @@ model CloudServers {
   updatedAt DateTime  @updatedAt
   deletedAt DateTime?
 
-  @@index([deletedAt])
   @@unique([projectId, externalId])
+  @@index([deletedAt])
   @@index([projectId])
   @@map("cloud_servers")
 }
@@ -208,6 +213,105 @@ model CloudPowerSchedules {
   updatedAt DateTime @updatedAt
 
   @@map("cloud_power_schedules")
+}
+
+// Trackmania dedicated server logins that match events take turns using
+model MatchServerLogins {
+  id        String        @id @default(uuid())
+  projectId String
+  project   CloudProjects @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  login     String        @db.VarChar(100)
+  password  String        @db.Text
+  events    MatchEvents[]
+
+  createdAt DateTime @default(now())
+
+  @@unique([projectId, login])
+  @@map("match_server_logins")
+}
+
+// A server's configuration with its map and script files, so a new machine can be set up without it
+model MatchSetups {
+  id          String            @id @default(uuid())
+  projectId   String
+  project     CloudProjects     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name        String            @db.VarChar(100)
+  sourceName  String            @db.VarChar(191)
+  // ServerSnapshotData in @tmcontrolpanel/shared
+  data        Json
+  createdById String?
+  createdBy   Users?            @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  files       MatchSetupFiles[]
+  events      MatchEvents[]
+
+  createdAt DateTime @default(now())
+
+  @@index([projectId])
+  @@index([createdById])
+  @@map("match_setups")
+}
+
+model MatchSetupFiles {
+  id      String      @id @default(uuid())
+  setupId String
+  setup   MatchSetups @relation(fields: [setupId], references: [id], onDelete: Cascade)
+  // Absolute file manager path, such as /UserData/Maps/a.Map.Gbx
+  path    String      @db.VarChar(1000)
+  size    Int
+  data    Bytes
+
+  @@index([setupId])
+  @@map("match_setup_files")
+}
+
+// A planned match server: the machine is created before the start and deleted after the end
+model MatchEvents {
+  id                 String             @id @default(uuid())
+  projectId          String
+  project            CloudProjects      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name               String             @db.VarChar(100)
+  setupId            String?
+  setup              MatchSetups?       @relation(fields: [setupId], references: [id], onDelete: SetNull)
+  loginId            String?
+  login              MatchServerLogins? @relation(fields: [loginId], references: [id], onDelete: SetNull)
+  groupId            String?
+  serverType         String             @db.VarChar(64)
+  location           String             @db.VarChar(64)
+  joinPassword       String?            @db.Text
+  includePlugins     Boolean            @default(false)
+  startsAt           DateTime
+  endsAt             DateTime
+  leadMinutes        Int                @default(20)
+  idleMinutes        Int                @default(15)
+  maxOvertimeMinutes Int                @default(180)
+
+  // One of MATCH_EVENT_STATUSES in the web app
+  status           String    @default("scheduled") @db.VarChar(16)
+  endRequested     Boolean   @default(false)
+  attempts         Int       @default(0)
+  note             String?   @db.Text
+  // Held by the web host working on the event; renewed while it works
+  leaseUntil       DateTime?
+  // Name of the machine being created, saved first so a crash can't leave an unknown machine
+  machineName      String?   @db.VarChar(64)
+  cloudServerId    String?
+  panelServerId    String?
+  machineCreatedAt DateTime?
+  readyAt          DateTime?
+  lastActiveAt     DateTime?
+  finishedAt       DateTime?
+  createdById      String?
+  createdBy        Users?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([projectId, startsAt])
+  @@index([status])
+  @@index([setupId])
+  @@index([loginId])
+  @@index([createdById])
+  @@map("match_events")
 }
 
 model CloudProjectUser {

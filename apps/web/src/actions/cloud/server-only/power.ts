@@ -23,12 +23,13 @@ async function linkedPanelServers(server: CloudServer): Promise<string[]> {
   return rows.map((row) => row.id);
 }
 
+export const machineActivity = async (server: CloudServer) =>
+  serversActivity(await linkedPanelServers(server));
+
 // "unknown" (GBX unreachable) counts as busy, so a machine is never stopped on a guess
-export async function machineActivity(
-  server: CloudServer,
-): Promise<PlayerActivity> {
+export async function serversActivity(ids: string[]): Promise<PlayerActivity> {
   let unknown = false;
-  for (const id of await linkedPanelServers(server)) {
+  for (const id of ids) {
     try {
       const status = await gbxService.serverStatus(id);
       // Nobody can play on a server the panel can't reach

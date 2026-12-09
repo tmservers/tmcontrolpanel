@@ -6,10 +6,11 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCloudProject } from "@/hooks/use-cloud-queries";
 import { EC2_REGIONS, PROVIDER_LABELS } from "@/lib/cloud/types";
-import { getErrorMessage, hasPermissionSync } from "@/lib/utils";
-import { routePermissions } from "@/routes";
-import { IconPlus } from "@tabler/icons-react";
+import { generatePath, getErrorMessage, hasPermissionSync } from "@/lib/utils";
+import { routePermissions, routes } from "@/routes";
+import { IconCalendarEvent, IconPlus } from "@tabler/icons-react";
 import { useSession } from "next-auth/react";
+import Link from "next/link";
 import CloudPricing from "./cloud-pricing";
 import CloudServers from "./cloud-servers";
 import CreateCloudServerModal from "./create-cloud-server";
@@ -43,19 +44,34 @@ export default function CloudProjectView({ projectId }: { projectId: string }) {
             .join(" · ")
         }
         actions={
-          canCreate &&
           project && (
-            <Modal closeOnBackdropClick={false}>
-              {ownMachines ? (
-                <CustomMachineModal data={{ projectId }} />
-              ) : (
-                <CreateCloudServerModal data={{ projectId }} />
+            <div className="flex flex-wrap gap-2">
+              {canProvision && (
+                <Button variant="outline" asChild>
+                  <Link
+                    href={generatePath(routes.admin.cloudMatchEvents, {
+                      id: projectId,
+                    })}
+                  >
+                    <IconCalendarEvent />
+                    Match events
+                  </Link>
+                </Button>
               )}
-              <Button>
-                <IconPlus />
-                {ownMachines ? "Register machine" : "Create server"}
-              </Button>
-            </Modal>
+              {canCreate && (
+                <Modal closeOnBackdropClick={false}>
+                  {ownMachines ? (
+                    <CustomMachineModal data={{ projectId }} />
+                  ) : (
+                    <CreateCloudServerModal data={{ projectId }} />
+                  )}
+                  <Button>
+                    <IconPlus />
+                    {ownMachines ? "Register machine" : "Create server"}
+                  </Button>
+                </Modal>
+              )}
+            </div>
           )
         }
       />

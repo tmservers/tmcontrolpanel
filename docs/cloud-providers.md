@@ -184,6 +184,35 @@ Before stopping, the panel disconnects the machine's servers, so the [health wat
 
 The GBX service checks schedules once a minute, so starts and stops can be up to a minute late. A server an admin disconnected in the panel counts as empty, even if players are on it.
 
+## Match events
+
+A match event is a Trackmania server that exists only for a match. The panel creates its machine shortly before the start, loads your maps and mode, and deletes the machine after the end, so you pay only for those hours. Match events work in Hetzner, Lightsail and EC2 projects, but not with your own VPS. Open a cloud project and choose **Match events**. Planning needs permission to create servers in the project.
+
+### Prepare once
+
+1. Under **Server logins**, add your dedicated server logins. A login can be online only once, so you need one for every match server that runs at the same time. Passwords are stored encrypted.
+2. Configure a normal server the way you want it, then choose **Save setup** under **Setups**. The panel copies its map files, custom scripts, server settings, mode settings and plugin settings. Passwords are not copied. The server must be online and have a file manager. Afterwards you don't need it any more. A setup holds up to 500 files, 12 MB per file and 300 MB in total.
+
+### Plan an event
+
+Choose a setup, plan, location, start and end. Optionally choose a group whose members get access, a join password, and whether to install the setup's plugins. Under **Timing** you can change:
+
+- **Lead time** (20 minutes): how long before the start the machine is created.
+- **Empty time** (15 minutes): after the end, the machine is deleted once nobody has played or spectated for this long. An empty server is deleted right at the end.
+- **Overtime limit** (180 minutes): the machine is deleted this long after the end, even with players on it.
+
+The panel picks a free login and refuses the event when every login is in use around that time, including overtime.
+
+### During and after the event
+
+You get a notification when the server is ready, when something needs attention and when the event is over. You can move the end while the event runs, or end it at once. If the setup can't be applied, the server stays online so you can fix it by hand.
+
+When the event ends, the panel deletes the machine, its SSH key and its IP address, and removes the server from the panel. **Everything on the machine is lost**, including replays. Recorded matches stay in the panel: choose **Download results** in the event's menu for a CSV file.
+
+If the provider refuses a deletion, the panel notifies you and tries again every minute. Until it succeeds the machine still costs money, so check your provider's console.
+
+The panel and the GBX service must run during the event. The GBX service starts each step once a minute and needs `GBX_SERVICE_TOKEN`. An event that could not start before its end time is marked as failed. The permissions of the person who planned the event are checked again when the machine is created.
+
 ## Own VPS
 
 Use an existing Debian or Ubuntu VPS with apt, x86_64, systemd, root SSH key login, outbound internet, at least 2 GB RAM and about 1.5 GB free memory. Keep 10 GB of free disk space. Existing Docker is reused; otherwise the panel installs it.

@@ -1,3 +1,4 @@
+import { runMatchEventTick } from "@/actions/cloud/server-only/match-events";
 import { runPowerTick } from "@/actions/cloud/server-only/power";
 import {
   internalTokenConfigured,
@@ -30,6 +31,13 @@ export async function POST(request: Request) {
   if ((await redis.set(LOCK_KEY, "1", "EX", LOCK_SECONDS, "NX")) !== "OK") {
     return reply({ ok: true, skipped: true });
   }
+  // Not awaited: creating a machine takes minutes, and each event holds its own lease
+  void runMatchEventTick().catch((error) =>
+    logger.warn(
+      { meta: { module: "match-events" }, error },
+      "Match event tick failed",
+    ),
+  );
   try {
     return reply({ ok: true, actions: await runPowerTick() });
   } catch (error) {

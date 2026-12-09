@@ -120,26 +120,8 @@ export async function getMatchesPaginated(
 export async function exportMatchToCSV(
   serverId: string,
   matchId: string,
-  headers: string[] = [
-    "Time",
-    "Track",
-    "PlayerID",
-    "PlayerName",
-    "Record",
-    "RoundNumber",
-    "Points",
-    "CP",
-  ],
-  values: string[] = [
-    "createdAt",
-    "map.name",
-    "accountId",
-    "user.nickName",
-    "time",
-    "round",
-    "points",
-    "checkpoints",
-  ],
+  headers: string[] = RESULT_HEADERS,
+  values: string[] = RESULT_VALUES,
 ): Promise<ServerResponse<string>> {
   return doServerActionWithAuth(
     [
@@ -181,43 +163,90 @@ export async function exportMatchToCSV(
         throw new ServerError("Match not found", "MatchNotFound");
       }
 
-      const csvRows = [];
-      csvRows.push(csvRow(headers));
-
-      for (const record of match.records) {
-        const row = values.map((value) => {
-          switch (value) {
-            case "createdAt":
-              return record.createdAt.getTime();
-            case "map.name":
-              return match.map.name;
-            case "accountId":
-              return record.login ? slugid.decode(record.login) : "";
-            case "user.nickName":
-              return record.user ? record.user.nickName : "";
-            case "time":
-              return record.time;
-            case "round":
-              return record.round;
-            case "points":
-              return record.points;
-            case "checkpoints":
-              return getList<number>(record.checkpoints).join(" ");
-            default:
-              return "";
-          }
-        });
-
-        csvRows.push(csvRow(row));
-      }
-
-      return csvRows.join("\n");
+      return matchesCsv([match], headers, values);
     },
   );
 }
 
+const RESULT_HEADERS = [
+  "Time",
+  "Track",
+  "PlayerID",
+  "PlayerName",
+  "Record",
+  "RoundNumber",
+  "Points",
+  "CP",
+];
+const RESULT_VALUES = [
+  "createdAt",
+  "map.name",
+  "accountId",
+  "user.nickName",
+  "time",
+  "round",
+  "points",
+  "checkpoints",
+];
+
+// Every recorded match of a server in one file, also after the server was deleted; callers check permissions
+export async function exportServerMatches(serverId: string): Promise<string> {
+  const matches = await getClient().matches.findMany({
+    where: recordedMatches(serverId),
+    include: {
+      records: {
+        where: { deletedAt: null },
+        include: { user: { select: { nickName: true } } },
+        orderBy: { createdAt: "asc" },
+      },
+      map: true,
+    },
+    orderBy: { createdAt: "asc" },
+  });
+  return matchesCsv(matches, RESULT_HEADERS, RESULT_VALUES);
+}
+
+function matchesCsv(
+  matches: (Prisma.MatchesGetPayload<{ include: { map: true } }> & {
+    records: RecordsWithUser[];
+  })[],
+  headers: string[],
+  values: string[],
+): string {
+  const csvRows = [csvRow(headers)];
+  for (const match of matches) {
+    for (const record of match.records) {
+      const row = values.map((value) => {
+        switch (value) {
+          case "createdAt":
+            return record.createdAt.getTime();
+          case "map.name":
+            return match.map.name;
+          case "accountId":
+            return record.login ? slugid.decode(record.login) : "";
+          case "user.nickName":
+            return record.user ? record.user.nickName : "";
+          case "time":
+            return record.time;
+          case "round":
+            return record.round;
+          case "points":
+            return record.points;
+          case "checkpoints":
+            return getList<number>(record.checkpoints).join(" ");
+          default:
+            return "";
+        }
+      });
+
+      csvRows.push(csvRow(row));
+    }
+  }
+  return csvRows.join("\n");
+}
+
 // Same filter as the matches table: matches with at least one finished record
-const recordedMatches = (serverId: string) => ({
+export const recordedMatches = (serverId: string | { in: string[] }) => ({
   deletedAt: null,
   serverId,
   records: { some: { deletedAt: null, time: { not: -1 } } },

@@ -9,6 +9,7 @@ import {
   getCloudStackLogs,
   getCloudStacks,
   getCustomMachineAccess,
+  getMatchEvents,
 } from "@/lib/api-client/cloud";
 import { queryKeys, unwrap } from "@/lib/api-client/query";
 import type { CloudLogTarget } from "@/services/cloud/stacks";
@@ -149,4 +150,14 @@ export const useCloudStackLogs = (
       ),
     enabled: enabled && !!projectId && !!serverId,
     staleTime: 0,
+  });
+
+// The scheduler moves events along every minute
+export const useMatchEvents = (projectId: string) =>
+  useQuery({
+    queryKey: queryKeys.cloud.matchEvents(projectId),
+    queryFn: ({ signal }) =>
+      unwrap(getMatchEvents(projectId, signal), "GetMatchEventsError"),
+    enabled: !!projectId,
+    refetchInterval: 20_000,
   });

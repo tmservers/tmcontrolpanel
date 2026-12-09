@@ -5,6 +5,7 @@ import type {
   CloudServer,
   CloudServerType,
 } from "@/lib/cloud/types";
+import type { MatchEventsOverview } from "@/services/cloud/match-events";
 import type { CloudPowerSchedule } from "@/services/cloud/power";
 import type {
   CloudProjectInfo,
@@ -99,4 +100,14 @@ export const getCloudStackLogs = (
     `${project(projectId)}/servers/${encodeURIComponent(serverId)}/stacks/${encodeURIComponent(String(serverNumber))}/logs`,
     { target },
     { signal },
+  );
+
+export const getMatchEvents = (projectId: string, signal?: AbortSignal) =>
+  apiGet<MatchEventsOverview>(`${project(projectId)}/match-events`, undefined, {
+    signal,
+    dates: true,
+  });
+export const getMatchEventResults = (projectId: string, eventId: string) =>
+  apiGet<string>(
+    `${project(projectId)}/match-events/${encodeURIComponent(eventId)}/results`,
   );

@@ -2,15 +2,18 @@ import CloudProjectView from "@/components/cloud/cloud-project-view";
 import ServerTypesPricing from "@/components/hetzner/pricing/server-types";
 import { PageHeader } from "@/components/shell/page-header";
 import { PaginationTable } from "@/components/table/pagination-table";
+import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { hasPermission } from "@/lib/auth";
 import { getClient } from "@/lib/dbclient";
+import { generatePath } from "@/lib/utils";
 import { routePermissions, routes } from "@/routes";
 import { getHetznerLocations } from "@/services/hetzner/locations";
 import { getHetznerPricing } from "@/services/hetzner/pricing";
 import { getServerTypes } from "@/services/hetzner/server-types";
 import { getRateLimit } from "@/services/hetzner/servers";
+import { IconCalendarEvent } from "@tabler/icons-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createNetworkActions } from "./networks-actions";
@@ -60,6 +63,14 @@ export default async function ProjectPage({
       <PageHeader
         title="Hetzner Project"
         description="Servers, networks and volumes in this Hetzner Cloud project, with current pricing."
+        actions={
+          <Button variant="outline" asChild>
+            <Link href={generatePath(routes.admin.cloudMatchEvents, { id })}>
+              <IconCalendarEvent />
+              Match events
+            </Link>
+          </Button>
+        }
       />
       {rateLimit && (
         <div className="flex justify-end">

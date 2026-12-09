@@ -3,7 +3,6 @@ import { doServerActionWithAuth } from "@/lib/actions";
 import { getCloudProvider } from "@/lib/cloud/registry";
 import { STACK_DIR_SHELL, listStacks } from "@/lib/cloud/stacks";
 import type { CloudServer } from "@/lib/cloud/types";
-import { getClient } from "@/lib/dbclient";
 import { assertResourceId } from "@/lib/resource-id";
 import { executeSSHScript } from "@/lib/ssh";
 import { getErrorMessage } from "@/lib/utils";
@@ -11,8 +10,8 @@ import { assertCloudServerId } from "@/services/cloud/servers";
 import { ServerError, type ServerResponse } from "@/types/responses";
 import { logAudit } from "../database/server-only/audit-logs";
 import { connectToCloudMachine } from "./server-only/machines";
-import { forgetRecentlyCreated } from "./server-only/panel-target";
 import { startMachine, stopMachineOnPurpose } from "./server-only/power";
+import { destroyMachine } from "./server-only/provision";
 
 export type CloudPowerAction = "on" | "off" | "reboot";
 const POWER_ACTIONS: CloudPowerAction[] = ["on", "off", "reboot"];
@@ -78,21 +77,7 @@ export async function deleteCloudServer(
       if (provider.kind === "custom" && options.stopStacks === true) {
         await stopAllStacks(projectId, server);
       }
-      const db = getClient();
-      const record = await db.cloudServers.findUnique({
-        where: { projectId_externalId: { projectId, externalId: serverId } },
-        select: { keyPairName: true, staticIpName: true },
-      });
-
-      await provider.deleteServer(serverId, {
-        keyPairName: record?.keyPairName ?? null,
-        staticIpName: record?.staticIpName ?? null,
-      });
-      // Hard delete: the SSH key is useless without the machine, and names can be reused
-      await db.cloudServers.deleteMany({
-        where: { projectId, externalId: serverId },
-      });
-      await forgetRecentlyCreated(projectId, serverId).catch(() => undefined);
+      await destroyMachine(projectId, provider, serverId);
 
       await logAudit(session.user.id, projectId, "cloud.server.delete", {
         id: serverId,

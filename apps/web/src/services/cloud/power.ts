@@ -12,6 +12,8 @@ import { assertCloudServerId, viewPermissions } from "./servers";
 export interface CloudPowerSchedule extends CloudPowerScheduleInput {
   // When the panel last stopped the machine on purpose, if it is still marked
   stoppedOnPurposeAt: string | null;
+  // False until the schedule is saved for the first time
+  configured: boolean;
 }
 
 export const DEFAULT_POWER_SCHEDULE: CloudPowerScheduleInput = {
@@ -50,6 +52,7 @@ export async function getCloudPowerSchedule(
           }
         : DEFAULT_POWER_SCHEDULE),
       stoppedOnPurposeAt: machine.stoppedOnPurposeAt?.toISOString() ?? null,
+      configured: !!row,
     };
   });
 }

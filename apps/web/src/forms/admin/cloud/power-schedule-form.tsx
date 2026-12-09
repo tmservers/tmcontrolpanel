@@ -52,10 +52,10 @@ const DAYS = [
 const MAX_WINDOWS = 28;
 
 // A never-configured schedule starts in the browser's time zone
-function initialTimezone({ enabled, timezone }: CloudPowerSchedule) {
-  return !enabled && timezone === "UTC"
-    ? Intl.DateTimeFormat().resolvedOptions().timeZone
-    : timezone;
+function initialTimezone({ configured, timezone }: CloudPowerSchedule) {
+  return configured
+    ? timezone
+    : Intl.DateTimeFormat().resolvedOptions().timeZone;
 }
 
 // UTC and the current value are not always part of the supported list
@@ -85,7 +85,8 @@ export default function PowerScheduleForm({
   const form = useForm<CloudPowerScheduleInput>({
     resolver: zodResolver(cloudPowerScheduleSchema),
     defaultValues: {
-      enabled: schedule.enabled,
+      // Opening the form for a new schedule means the admin wants one
+      enabled: schedule.configured ? schedule.enabled : true,
       timezone,
       windows: schedule.windows,
       idleStopMinutes: schedule.idleStopMinutes,

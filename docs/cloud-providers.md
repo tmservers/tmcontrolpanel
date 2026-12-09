@@ -54,6 +54,12 @@ A busy server that runs all the time can cost more on EC2 than on Lightsail, bec
 
 If the check fails with an authorization error, the policy is missing an action or is not attached to the user yet. Use one project per region.
 
+### Reuse the key for another region or service
+
+In **Admin > Cloud**, open a project's menu and choose **Duplicate project**. The copy gets the same key and members, so you don't have to enter the secret again. For an AWS project you can also pick another region, or switch between Lightsail and EC2. The key is checked against the chosen service first, so its IAM user needs the policy of every service you use it for.
+
+Duplicating needs permission to create projects and admin rights on the original. It works for every provider, but it doesn't copy machines or the panel's SSH keys for them. A copy with the same key, service and region lists the same machines, but manage and delete them from the original project: only that one has their SSH keys and knows which extra resources to clean up.
+
 ### Lightsail IAM policy
 
 ```json

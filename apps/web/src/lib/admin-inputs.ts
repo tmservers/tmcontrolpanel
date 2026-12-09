@@ -1,6 +1,7 @@
 import { chatConfigSchema } from "@tmcontrolpanel/shared";
 import { z } from "zod";
 import {
+  AWS_PROVIDERS,
   AWS_REGION_IDS,
   isAwsProvider,
   PROJECT_PROVIDERS,
@@ -187,6 +188,30 @@ export const createProjectInput = z
 export const updateProjectInput = z
   .object({ ...projectFields, name: name.optional() })
   .strict();
+
+// Provider and region are only for copies of AWS projects
+export const duplicateProjectInput = z
+  .object({
+    name,
+    provider: z.enum(AWS_PROVIDERS).optional(),
+    region: z.enum(AWS_REGION_IDS).optional(),
+  })
+  .strict()
+  .superRefine(({ provider, region }, ctx) => {
+    if (!provider && !region) return;
+    if (
+      !provider ||
+      !region ||
+      !regionsFor(provider).some((r) => r.id === region)
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["region"],
+        message: "Choose a region this provider offers",
+      });
+  });
+
+export type DuplicateProjectInput = z.infer<typeof duplicateProjectInput>;
 
 // Parses an action's input; a bad request becomes a ValidationError for the caller
 export function parseInput<S extends z.ZodType>(

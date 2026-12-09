@@ -3,6 +3,7 @@
 import { deleteCloudProject } from "@/actions/database/cloud-projects";
 import ConfirmModal from "@/components/modals/confirm-modal";
 import Modal from "@/components/modals/modal";
+import DuplicateProjectModal from "@/components/modals/projects/duplicate-project";
 import EditProjectModal from "@/components/modals/projects/edit-project";
 import { DataTableColumnHeader } from "@/components/table/data-table-column-header";
 import {
@@ -100,6 +101,7 @@ export const createColumns = (
       const [_, startTransition] = useTransition();
       const [isOpen, setIsOpen] = useState(false);
       const [isEditOpen, setIsEditOpen] = useState(false);
+      const [isDuplicateOpen, setIsDuplicateOpen] = useState(false);
 
       const canView = hasPermissionSync(
         session,
@@ -111,6 +113,9 @@ export const createColumns = (
         routePermissions.admin.cloud.edit,
         project.id,
       );
+      const canDuplicate =
+        canEdit &&
+        hasPermissionSync(session, routePermissions.admin.cloud.create);
       const canDelete = hasPermissionSync(
         session,
         routePermissions.admin.cloud.delete,
@@ -181,6 +186,11 @@ export const createColumns = (
                   <DropdownMenuItem onClick={() => setIsEditOpen(true)}>
                     Edit project
                   </DropdownMenuItem>
+                  {canDuplicate && (
+                    <DropdownMenuItem onClick={() => setIsDuplicateOpen(true)}>
+                      Duplicate project
+                    </DropdownMenuItem>
+                  )}
                 </>
               )}
 
@@ -221,6 +231,16 @@ export const createColumns = (
               closeOnBackdropClick={false}
             >
               <EditProjectModal data={project} onSubmit={refetch} />
+            </Modal>
+          )}
+
+          {canDuplicate && (
+            <Modal
+              isOpen={isDuplicateOpen}
+              setIsOpen={setIsDuplicateOpen}
+              closeOnBackdropClick={false}
+            >
+              <DuplicateProjectModal data={project} onSubmit={refetch} />
             </Modal>
           )}
         </div>

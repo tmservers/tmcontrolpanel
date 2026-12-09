@@ -4,6 +4,8 @@ import { assertResourceId } from "@/lib/resource-id";
 import { doServerActionWithAuth } from "@/lib/actions";
 import {
   createProjectInput,
+  type DuplicateProjectInput,
+  duplicateProjectInput,
   parseInput,
   updateProjectInput,
 } from "@/lib/admin-inputs";
@@ -12,16 +14,19 @@ import {
   apiTokensForClient,
   awsAccessKeyIdForClient,
   encryptLightsailCredentials,
+  readAwsCredentials,
   verifyAwsCredentials,
 } from "@/lib/cloud/project-secrets";
 import type { ProjectProvider } from "@/lib/cloud/types";
 import { isAwsProvider } from "@/lib/cloud/types";
 import { getClient } from "@/lib/dbclient";
 import { encryptHetznerToken } from "@/lib/hetzner";
+import { getList, hasPermissionSync } from "@/lib/utils";
+import { routePermissions } from "@/routes";
 import {
   type ClientProject,
-  CloudProjectWithUsers,
   cloudProjectUsersInclude,
+  CloudProjectWithUsers,
 } from "@/services/database/cloud-projects";
 import type { ServerResponse } from "@/types/responses";
 import { ServerError } from "@/types/responses";
@@ -70,6 +75,70 @@ export async function createCloudProject(
         newProject.id,
         "hetzner.project.create",
         auditDetails(input),
+      ],
+    );
+
+    return toClientProject(newProject);
+  });
+}
+
+// Copies a project's credentials and members; the key itself never passes through the browser
+export async function duplicateCloudProject(
+  projectId: string,
+  copy: DuplicateProjectInput,
+): Promise<ServerResponse<ClientProject>> {
+  assertResourceId(projectId);
+  return doServerActionWithAuth(["hetzner:create"], async (session) => {
+    // Reusing a key takes the same rights as managing it on the source project
+    if (
+      !hasPermissionSync(session, routePermissions.admin.cloud.edit, projectId)
+    ) {
+      throw new ServerError("Unauthorized", "Unauthorized");
+    }
+    const input = parseInput(duplicateProjectInput, copy);
+    const source = await getClient().cloudProjects.findUnique({
+      where: { id: projectId, deletedAt: null },
+      include: { cloudProjectUsers: { select: { userId: true, role: true } } },
+    });
+    if (!source) {
+      throw new ServerError("Project not found", "CloudProjectNotFound");
+    }
+
+    let { provider, region } = source;
+    if (isAwsProvider(provider)) {
+      const target = input.provider ?? provider;
+      region = input.region ?? region;
+      // The key's IAM policy may cover only one of the two services
+      await verifyAwsCredentials(
+        target,
+        readAwsCredentials(source.apiTokens),
+        region ?? "",
+      );
+      provider = target;
+    } else if (input.provider) {
+      throw new ServerError(
+        "Only AWS projects can switch provider",
+        "CloudProviderInvalid",
+      );
+    }
+
+    const newProject = await withAudit(
+      (tx) =>
+        tx.cloudProjects.create({
+          data: {
+            name: input.name,
+            provider,
+            region,
+            apiTokens: getList<string>(source.apiTokens),
+            cloudProjectUsers: { create: source.cloudProjectUsers },
+          },
+          include: cloudProjectUsersInclude,
+        }),
+      (newProject) => [
+        session.user.id,
+        newProject.id,
+        "hetzner.project.duplicate",
+        { name: input.name, provider, region, sourceProjectId: projectId },
       ],
     );
 

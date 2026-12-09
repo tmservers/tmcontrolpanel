@@ -40,13 +40,23 @@ export function awsAccessKeyIdForClient(
   stored: unknown,
 ): string | null {
   if (!isAwsProvider(provider)) return null;
-  const [token] = getList<string>(stored);
-  if (!token) return null;
   try {
-    return parseLightsailCredentials(decryptHetznerToken(token)).accessKeyId;
+    return readAwsCredentials(stored).accessKeyId;
   } catch {
     return null;
   }
+}
+
+// Server-side only: the result holds the secret key
+export function readAwsCredentials(stored: unknown): LightsailCredentials {
+  const [token] = getList<string>(stored);
+  if (!token) {
+    throw new ServerError(
+      "No credentials found for the project",
+      "CloudCredentialsMissing",
+    );
+  }
+  return parseLightsailCredentials(decryptHetznerToken(token));
 }
 
 export function encryptLightsailCredentials(

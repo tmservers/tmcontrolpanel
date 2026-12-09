@@ -1,10 +1,20 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
-  session: { user: { id: "admin" } },
+  session: {
+    user: {
+      id: "admin",
+      admin: true,
+      permissions: [] as string[],
+      groups: [],
+      servers: [],
+      projects: [] as { id: string; role: string }[],
+    },
+  },
   project: { create: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
   audit: vi.fn(),
   verifyCredentials: vi.fn(),
+  verifyEc2: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
@@ -46,8 +56,13 @@ vi.mock("@/lib/cloud/lightsail", () => ({
   })),
 }));
 
+vi.mock("@/lib/cloud/ec2", () => ({
+  createEc2Provider: vi.fn(() => ({ verifyCredentials: mocks.verifyEc2 })),
+}));
+
 import {
   createCloudProject,
+  duplicateCloudProject,
   updateCloudProject,
 } from "@/actions/database/cloud-projects";
 import {
@@ -80,6 +95,12 @@ function returnedProject(overrides: Record<string, unknown> = {}) {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.verifyCredentials.mockResolvedValue(undefined);
+  mocks.verifyEc2.mockResolvedValue(undefined);
+  Object.assign(mocks.session.user, {
+    admin: true,
+    permissions: [],
+    projects: [],
+  });
   mocks.project.create.mockImplementation(
     async ({ data }: { data: Record<string, unknown> }) =>
       returnedProject(data),
@@ -246,6 +267,104 @@ describe("Lightsail project actions", () => {
     expect(mocks.project.update.mock.calls[0][0].data).not.toHaveProperty(
       "apiTokens",
     );
+  });
+});
+
+describe("duplicating a project", () => {
+  const members = [{ userId: "u1", role: "Admin" }];
+  const storedKey = [`enc:${JSON.stringify(credentials)}`];
+
+  beforeEach(() => {
+    mocks.project.findUnique.mockResolvedValue(
+      returnedProject({ cloudProjectUsers: members }),
+    );
+  });
+
+  it("switches Lightsail to EC2 with the stored key and never exposes the secret", async () => {
+    const result = await duplicateCloudProject("p1", {
+      name: "Copy",
+      provider: "ec2",
+      region: "sa-east-1",
+    });
+    expect(result.error).toBeUndefined();
+    const { createEc2Provider } = await import("@/lib/cloud/ec2");
+    expect(createEc2Provider).toHaveBeenCalledWith(credentials, "sa-east-1");
+    expect(mocks.verifyEc2).toHaveBeenCalledOnce();
+    expect(mocks.project.create.mock.calls[0][0].data).toEqual({
+      name: "Copy",
+      provider: "ec2",
+      region: "sa-east-1",
+      apiTokens: storedKey,
+      cloudProjectUsers: { create: members },
+    });
+    expect(JSON.stringify([result, mocks.audit.mock.calls])).not.toContain(
+      secretAccessKey,
+    );
+  });
+
+  it("writes nothing when the key may not use the new service", async () => {
+    mocks.verifyEc2.mockRejectedValue({ name: "UnauthorizedOperation" });
+    const result = await duplicateCloudProject("p1", {
+      name: "Copy",
+      provider: "ec2",
+      region,
+    });
+    expect(result.error).toMatch(/attach the EC2 policy/);
+    expect(mocks.project.create).not.toHaveBeenCalled();
+  });
+
+  it("rejects a region the new provider does not offer", async () => {
+    const result = await duplicateCloudProject("p1", {
+      name: "Copy",
+      provider: "lightsail",
+      region: "sa-east-1",
+    });
+    expect(result.error).toMatch(/region/);
+    expect(mocks.project.create).not.toHaveBeenCalled();
+  });
+
+  it("copies Hetzner tokens but does not turn the project into an AWS one", async () => {
+    mocks.project.findUnique.mockResolvedValue(
+      returnedProject({
+        provider: "hetzner",
+        region: null,
+        apiTokens: ["enc:a", "enc:b"],
+      }),
+    );
+    await duplicateCloudProject("p1", { name: "Copy" });
+    expect(mocks.project.create.mock.calls[0][0].data).toMatchObject({
+      provider: "hetzner",
+      region: null,
+      apiTokens: ["enc:a", "enc:b"],
+    });
+
+    mocks.project.create.mockClear();
+    const switched = await duplicateCloudProject("p1", {
+      name: "Copy",
+      provider: "ec2",
+      region,
+    });
+    expect(switched.error).toMatch(/Only AWS projects/);
+    expect(mocks.project.create).not.toHaveBeenCalled();
+  });
+
+  it("needs admin rights on the source project", async () => {
+    const copy = { name: "Copy" };
+    Object.assign(mocks.session.user, {
+      admin: false,
+      permissions: ["hetzner:create"],
+      projects: [
+        { id: "p1", role: "Moderator" },
+        { id: "p2", role: "Admin" },
+      ],
+    });
+    expect((await duplicateCloudProject("p1", copy)).error).toBe(
+      "Unauthorized",
+    );
+    expect(mocks.project.findUnique).not.toHaveBeenCalled();
+
+    mocks.session.user.projects = [{ id: "p1", role: "Admin" }];
+    expect((await duplicateCloudProject("p1", copy)).error).toBeUndefined();
   });
 });
 

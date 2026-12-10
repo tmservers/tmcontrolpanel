@@ -199,6 +199,15 @@ describe("registerCustomMachine", () => {
     expect(unknown.error).toBeUndefined();
   });
 
+  it("installs a key as the panel really generates them", async () => {
+    const ssh = await vi.importActual<typeof import("@/lib/ssh")>("@/lib/ssh");
+    const keys = ssh.generateSSHKeyPair();
+    m.keys.mockReturnValue(keys);
+    const result = await registerCustomMachine("project", registerInput);
+    expect(result.data).toMatchObject({ keyInstalled: true });
+    expect(m.execute.mock.calls[0][1]).toContain(`'${keys.publicKey}'`);
+  });
+
   it("doesn't ask the cluster about shared addresses", async () => {
     await registerCustomMachine("project", {
       ...registerInput,

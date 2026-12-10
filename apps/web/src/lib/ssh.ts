@@ -13,7 +13,13 @@ export function generateSSHKeyPair() {
   });
 
   // Convert public key to OpenSSH format (ssh-rsa AAAAB3...)
-  const pubKeySSH = sshpk.parseKey(publicKey, "pem").toString("ssh");
+  // without the "(unnamed)" comment that sshpk adds
+  const pubKeySSH = sshpk
+    .parseKey(publicKey, "pem")
+    .toString("ssh")
+    .split(" ")
+    .slice(0, 2)
+    .join(" ");
 
   return {
     publicKey: pubKeySSH,

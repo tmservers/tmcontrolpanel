@@ -235,7 +235,7 @@ The panel and the GBX service must run during the event. The GBX service starts 
 
 Use an existing Debian or Ubuntu VPS with apt, x86_64, systemd, root SSH key login, outbound internet, at least 2 GB RAM and about 1.5 GB free memory. Keep 10 GB of free disk space. Existing Docker is reused; otherwise the panel installs it.
 
-In **Admin > Cloud**, create a project with provider **Own VPS**. On the project page, choose **Register machine** and enter its name, host and SSH port. A root password is optional and is used once to install the panel's SSH key; it is never stored. Without a password, add the displayed key using the shown `authorized_keys` command. You can also provide the expected SSH host-key fingerprint from `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`. Without it, the first host key is trusted.
+In **Admin > Cloud**, create a project with provider **Own VPS**. On the project page, choose **Register machine** and enter its name, host and SSH port. A root password is optional and is used once to install the panel's SSH key; it is never stored. Some providers, such as Hetzner, let that password expire at once: log in over SSH and change it first. Without a password, add the displayed key using the shown `authorized_keys` command. You can also provide the expected SSH host-key fingerprint from `ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub`. Without it, the first host key is trusted.
 
 Run the preflight check and review each requirement. Setup installs a Trackmania server in the background and shows its log. You can retry after a failure and add more servers later. The panel chooses the lowest slot with free ports, so the bundled `dedicated` service can keep using port 2350.
 

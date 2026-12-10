@@ -107,6 +107,31 @@ async function authenticateUncached(audience: string): Promise<NadeoTokens> {
   return tokens;
 }
 
+// Whether Nadeo accepts a dedicated server login; "unknown" when Nadeo can't be asked
+export async function checkDedicatedLogin(
+  login: string,
+  password: string,
+): Promise<"accepted" | "rejected" | "unknown"> {
+  try {
+    const auth = Buffer.from(`${login}:${password}`).toString("base64");
+    const response = await fetch(`${PROD_URL}/v2/authentication/token/basic`, {
+      method: "POST",
+      headers: {
+        Authorization: `Basic ${auth}`,
+        "Content-Type": "application/json",
+        "User-Agent": config.NADEO.CONTACT,
+      },
+      body: JSON.stringify({ audience: "NadeoServices" }),
+      signal: AbortSignal.timeout(10_000),
+    });
+    await response.body?.cancel();
+    if (response.ok) return "accepted";
+    return response.status === 401 ? "rejected" : "unknown";
+  } catch {
+    return "unknown";
+  }
+}
+
 let authenticateCredentialsInFlight: Promise<string> | null = null;
 
 // This function is used to authenticate with the Trackmania API and store the credentials token in Redis.

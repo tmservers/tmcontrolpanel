@@ -404,3 +404,108 @@ describe("EC2 cloud provider", () => {
     ]);
   });
 });
+
+describe("EC2 releaseLeftovers", () => {
+  const tags = (name: string) => [
+    { Key: "Name", Value: name },
+    { Key: "tmcp:managed", Value: "1" },
+  ];
+  const addresses = [
+    { AllocationId: "eipalloc-1", Tags: tags("tm") },
+    { AllocationId: "eipalloc-3", Tags: tags("tm2") },
+    { AllocationId: "eipalloc-4", Tags: tags("tm-extra") },
+  ];
+  const run = (dispatch: (name: string, input: any) => any) => {
+    const { clients, calls } = makeClients(dispatch);
+    return {
+      calls,
+      promise: createEc2Provider(credentials, region, clients)
+        .releaseLeftovers!("tm"),
+    };
+  };
+
+  it("releases only exact-name IPs and matching groups and keys", async () => {
+    const { calls, promise } = run((name) =>
+      name === "DescribeAddressesCommand"
+        ? { Addresses: addresses }
+        : name === "DescribeSecurityGroupsCommand"
+          ? {
+              SecurityGroups: [
+                { GroupId: "sg-1", GroupName: "tmcp-tm-abcd1234" },
+                { GroupId: "sg-2", GroupName: "tmcp-tm-extra-abcd1234" },
+              ],
+            }
+          : name === "DescribeKeyPairsCommand"
+            ? {
+                KeyPairs: [
+                  { KeyName: "tmcp-tm-abcd1234" },
+                  { KeyName: "tmcp-tm2-abcd1234" },
+                ],
+              }
+            : {},
+    );
+    await promise;
+    const of = (n: string) => calls.filter((c) => c.name === n);
+    expect(
+      of("ReleaseAddressCommand").map((c) => c.input.AllocationId),
+    ).toEqual(["eipalloc-1"]);
+    expect(
+      of("DeleteSecurityGroupCommand").map((c) => c.input.GroupId),
+    ).toEqual(["sg-1"]);
+    expect(of("DeleteKeyPairCommand").map((c) => c.input.KeyName)).toEqual([
+      "tmcp-tm-abcd1234",
+    ]);
+  });
+
+  it("throws when listing or releasing an IP fails", async () => {
+    const release = run((name) => {
+      if (name === "DescribeAddressesCommand") return { Addresses: addresses };
+      if (name === "ReleaseAddressCommand") throw new Error("boom");
+      return {};
+    });
+    await expect(release.promise).rejects.toThrow("boom");
+    const list = run(() => {
+      throw new Error("denied");
+    });
+    await expect(list.promise).rejects.toThrow("denied");
+  });
+
+  it("fails while an IP is still attached, so the caller tries again", async () => {
+    const { calls, promise } = run((name) =>
+      name === "DescribeAddressesCommand"
+        ? {
+            Addresses: [
+              {
+                AllocationId: "eipalloc-2",
+                AssociationId: "assoc-1",
+                Tags: tags("tm"),
+              },
+            ],
+          }
+        : {},
+    );
+    await expect(promise).rejects.toThrow("still attached");
+    expect(calls.some((c) => c.name === "ReleaseAddressCommand")).toBe(false);
+  });
+
+  it("treats a missing IP as released and logs groups still in use", async () => {
+    const { promise } = run((name) => {
+      if (name === "DescribeAddressesCommand") return { Addresses: addresses };
+      if (name === "ReleaseAddressCommand")
+        throw Object.assign(new Error("gone"), {
+          name: "InvalidAllocationID.NotFound",
+        });
+      if (name === "DescribeSecurityGroupsCommand")
+        return {
+          SecurityGroups: [{ GroupId: "sg-1", GroupName: "tmcp-tm-abcd1234" }],
+        };
+      if (name === "DeleteSecurityGroupCommand")
+        throw Object.assign(new Error("in use"), {
+          name: "DependencyViolation",
+        });
+      return {};
+    });
+    await expect(promise).resolves.toBeUndefined();
+    expect(mocks.warn).toHaveBeenCalled();
+  });
+});

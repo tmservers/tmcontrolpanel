@@ -279,6 +279,7 @@ model MatchEvents {
   location           String             @db.VarChar(64)
   joinPassword       String?            @db.Text
   includePlugins     Boolean            @default(false)
+  allowFallback      Boolean            @default(true)
   startsAt           DateTime
   endsAt             DateTime
   leadMinutes        Int                @default(20)
@@ -289,9 +290,13 @@ model MatchEvents {
   status           String    @default("scheduled") @db.VarChar(16)
   endRequested     Boolean   @default(false)
   attempts         Int       @default(0)
+  // Machines that never came online and were replaced
+  replacements     Int       @default(0)
   note             String?   @db.Text
   // Held by the web host working on the event; renewed while it works
   leaseUntil       DateTime?
+  // Proves that a step still holds the event, so a step that hung can't overwrite newer work
+  leaseToken       String?   @db.VarChar(36)
   // Name of the machine being created, saved first so a crash can't leave an unknown machine
   machineName      String?   @db.VarChar(64)
   cloudServerId    String?
@@ -300,6 +305,13 @@ model MatchEvents {
   readyAt          DateTime?
   lastActiveAt     DateTime?
   finishedAt       DateTime?
+  checkedAt        DateTime?
+  unreachableSince DateTime?
+  // When the game server started, to notice a restart
+  bootedAt         DateTime?
+  // When the planner was told about the current outage
+  outageNoticeAt   DateTime?
+  warnedAt         DateTime?
   createdById      String?
   createdBy        Users?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
 

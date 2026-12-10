@@ -418,6 +418,98 @@ describe("Lightsail cloud provider", () => {
   });
 });
 
+describe("Lightsail releaseLeftovers", () => {
+  const ips = [
+    { name: "tm-ip-abcd1234", isAttached: false },
+    { name: "tm2-ip-abcd1234", isAttached: false },
+    { name: "tm-ip-abcd1234x", isAttached: false },
+    { name: "tm-extra-ip-abcd1234", isAttached: false },
+  ];
+  const keys = [
+    { name: "tm-abcd1234" },
+    { name: "tm2-abcd1234" },
+    { name: "tm-ip-abcd1234" },
+  ];
+
+  it("releases only exact-name IPs and matching key pairs", async () => {
+    const { client, calls } = makeClient((name) =>
+      name === "GetStaticIpsCommand"
+        ? { staticIps: ips }
+        : name === "GetKeyPairsCommand"
+          ? { keyPairs: keys }
+          : {},
+    );
+    await createLightsailProvider(credentials, region, client)
+      .releaseLeftovers!("tm");
+    expect(
+      calls
+        .filter((c) => c.name === "ReleaseStaticIpCommand")
+        .map((c) => c.input.staticIpName),
+    ).toEqual(["tm-ip-abcd1234"]);
+    expect(
+      calls
+        .filter((c) => c.name === "DeleteKeyPairCommand")
+        .map((c) => c.input.keyPairName),
+    ).toEqual(["tm-abcd1234"]);
+  });
+
+  it("throws when listing or releasing an IP fails", async () => {
+    const release = makeClient((name) => {
+      if (name === "GetStaticIpsCommand") return { staticIps: ips };
+      if (name === "ReleaseStaticIpCommand") throw new Error("boom");
+      return {};
+    });
+    await expect(
+      createLightsailProvider(credentials, region, release.client)
+        .releaseLeftovers!("tm"),
+    ).rejects.toThrow("boom");
+    const list = makeClient(() => {
+      throw new Error("denied");
+    });
+    await expect(
+      createLightsailProvider(credentials, region, list.client)
+        .releaseLeftovers!("tm"),
+    ).rejects.toThrow("denied");
+  });
+
+  it("treats a missing IP as released", async () => {
+    const { client } = makeClient((name) => {
+      if (name === "GetStaticIpsCommand") return { staticIps: ips };
+      if (name === "ReleaseStaticIpCommand")
+        throw Object.assign(new Error("gone"), { name: "NotFoundException" });
+      return {};
+    });
+    await expect(
+      createLightsailProvider(credentials, region, client).releaseLeftovers!(
+        "tm",
+      ),
+    ).resolves.toBeUndefined();
+  });
+
+  it("fails while an IP is still attached, so the caller tries again", async () => {
+    const { client, calls } = makeClient((name) =>
+      name === "GetStaticIpsCommand"
+        ? { staticIps: [{ name: "tm-ip-abcd1234", isAttached: true }] }
+        : {},
+    );
+    await expect(
+      createLightsailProvider(credentials, region, client).releaseLeftovers!(
+        "tm",
+      ),
+    ).rejects.toThrow("still attached");
+    expect(calls.some((c) => c.name === "ReleaseStaticIpCommand")).toBe(false);
+  });
+
+  it("rejects an invalid name", async () => {
+    const { client } = makeClient();
+    await expect(
+      createLightsailProvider(credentials, region, client).releaseLeftovers!(
+        "bad name",
+      ),
+    ).rejects.toThrow("Invalid");
+  });
+});
+
 describe("metricPeriod", () => {
   it("keeps 5 minutes for short ranges and stays under 1440 points", () => {
     const end = new Date("2026-01-08T00:00:00Z");

@@ -206,6 +206,15 @@ export async function exportServerMatches(serverId: string): Promise<string> {
   return matchesCsv(matches, RESULT_HEADERS, RESULT_VALUES);
 }
 
+// Bots have logins that aren't account ids; one of them must not break the whole file
+function accountIdOf(login: string): string {
+  try {
+    return slugid.decode(login);
+  } catch {
+    return login;
+  }
+}
+
 function matchesCsv(
   matches: (Prisma.MatchesGetPayload<{ include: { map: true } }> & {
     records: RecordsWithUser[];
@@ -223,7 +232,7 @@ function matchesCsv(
           case "map.name":
             return match.map.name;
           case "accountId":
-            return record.login ? slugid.decode(record.login) : "";
+            return record.login ? accountIdOf(record.login) : "";
           case "user.nickName":
             return record.user ? record.user.nickName : "";
           case "time":

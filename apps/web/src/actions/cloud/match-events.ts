@@ -2,21 +2,21 @@
 import { doServerActionWithAuth } from "@/lib/actions";
 import { actorFromSession } from "@/lib/actor";
 import { parseInput } from "@/lib/admin-inputs";
+import { checkDedicatedLogin } from "@/lib/api/nadeo";
 import {
   ACTIVE_MATCH_EVENT_STATUSES,
-  loginWindowsOverlap,
+  CHECK_AHEAD_MINUTES,
+  machineWindow,
   matchEventSchema,
   matchLoginSchema,
   matchSetupSchema,
   MAX_EVENT_HOURS,
-  type EventTimes,
   type MatchEventInput,
   type MatchLoginInput,
   type MatchSetupInput,
 } from "@/lib/cloud/match-events";
 import { getCloudProvider } from "@/lib/cloud/registry";
 import { getClient } from "@/lib/dbclient";
-import { getRedisClient } from "@/lib/redis";
 import { assertResourceId } from "@/lib/resource-id";
 import {
   encryptServerPassword,
@@ -24,6 +24,11 @@ import {
 } from "@/lib/server-credentials";
 import { ServerError, type ServerResponse } from "@/types/responses";
 import { logAudit } from "../database/server-only/audit-logs";
+import {
+  busyLogins,
+  findFreeLogin,
+  withLoginLock,
+} from "./server-only/match-logins";
 import { captureMatchSetup } from "./server-only/match-setups";
 import { authorizePanelTarget } from "./server-only/panel-target";
 
@@ -57,6 +62,15 @@ export async function addMatchLogin(
       requireServerCredentialsKey();
       const input = parseInput(matchLoginSchema, data);
       await assertProvisioningProject(projectId);
+      // Found now, not when the match should start
+      if (
+        (await checkDedicatedLogin(input.login, input.password)) === "rejected"
+      ) {
+        throw new ServerError(
+          "Nadeo rejects this login or password",
+          "MatchLoginRejected",
+        );
+      }
       const password = encryptServerPassword(input.password);
       // Adding a known login again replaces its password
       const login = await getClient().matchServerLogins.upsert({
@@ -158,49 +172,6 @@ export async function deleteMatchSetup(
   );
 }
 
-// Picking a login and saving the event must not interleave, or two events get the same login
-async function withLoginLock<T>(run: () => Promise<T>): Promise<T> {
-  const redis = await getRedisClient();
-  const key = "match-events:plan";
-  if ((await redis.set(key, "1", "EX", 15, "NX")) !== "OK") {
-    throw new ServerError(
-      "Another match event is being saved. Try again in a moment.",
-      "MatchEventBusy",
-    );
-  }
-  try {
-    return await run();
-  } finally {
-    await redis.del(key).catch(() => undefined);
-  }
-}
-
-// The same login may be stored in several projects, so conflicts are found by login name
-async function busyLogins(
-  times: EventTimes,
-  exceptEventId?: string,
-): Promise<Set<string>> {
-  const events = await getClient().matchEvents.findMany({
-    where: {
-      status: active,
-      ...(exceptEventId && { id: { not: exceptEventId } }),
-    },
-    select: {
-      startsAt: true,
-      endsAt: true,
-      leadMinutes: true,
-      idleMinutes: true,
-      maxOvertimeMinutes: true,
-      login: { select: { login: true } },
-    },
-  });
-  return new Set(
-    events
-      .filter((event) => event.login && loginWindowsOverlap(event, times))
-      .map((event) => event.login!.login),
-  );
-}
-
 export async function createMatchEvent(
   projectId: string,
   data: MatchEventInput,
@@ -249,16 +220,11 @@ export async function createMatchEvent(
       }
 
       const event = await withLoginLock(async () => {
-        const busy = await busyLogins(times);
-        const logins = await db.matchServerLogins.findMany({
-          where: { projectId },
-          orderBy: { createdAt: "asc" },
-        });
-        const login = logins.find((l) => !busy.has(l.login));
+        const { login, rejected } = await findFreeLogin(projectId, times);
         if (!login) {
           throw new ServerError(
-            logins.length === 0
-              ? "Add a dedicated server login first"
+            rejected.length > 0
+              ? `No login is free around that time, and Nadeo rejects ${rejected.join(", ")}. Add it again with the right password.`
               : "All dedicated server logins are in use around that time. Add another login or pick another time.",
             "MatchLoginsBusy",
           );
@@ -276,6 +242,13 @@ export async function createMatchEvent(
               ? encryptServerPassword(input.joinPassword)
               : null,
             includePlugins: input.includePlugins,
+            allowFallback: input.allowFallback,
+            // Everything was checked just now; a later event is checked again before its start
+            checkedAt:
+              machineWindow(times).from.getTime() - Date.now() <=
+              CHECK_AHEAD_MINUTES * 60_000
+                ? new Date()
+                : null,
             ...times,
             createdById: session.user.id,
           },
@@ -337,7 +310,8 @@ export async function changeMatchEventEnd(
             id: event.id,
             status: { in: ["scheduled", "creating", "configuring", "ready"] },
           },
-          data: { endsAt: end },
+          // The warning about the deletion belongs to the old end
+          data: { endsAt: end, warnedAt: null },
         });
         if (count === 0) {
           throw new ServerError("This event is already over", "MatchEventOver");
@@ -346,6 +320,39 @@ export async function changeMatchEventEnd(
       await logAudit(session.user.id, projectId, "cloud.match-event.end", {
         id: event.id,
         endsAt: end.toISOString(),
+      });
+    },
+  );
+}
+
+// Loads the setup on a ready server again, for example after its first try failed
+export async function reloadMatchSetup(
+  projectId: string,
+  eventId: string,
+): Promise<ServerResponse> {
+  assertResourceId(projectId);
+  assertResourceId(eventId);
+  return doServerActionWithAuth(
+    managePermissions(projectId),
+    async (session) => {
+      const { count } = await getClient().matchEvents.updateMany({
+        where: {
+          id: eventId,
+          projectId,
+          status: "ready",
+          endRequested: false,
+          setupId: { not: null },
+        },
+        data: { status: "configuring", attempts: 0 },
+      });
+      if (count === 0) {
+        throw new ServerError(
+          "The setup can only be loaded again while the server is ready",
+          "MatchEventNotReady",
+        );
+      }
+      await logAudit(session.user.id, projectId, "cloud.match-event.reload", {
+        id: eventId,
       });
     },
   );

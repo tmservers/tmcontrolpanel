@@ -85,6 +85,17 @@ export default function MatchEventsView({ projectId }: { projectId: string }) {
         </Card>
       )}
 
+      {data && !data.schedulerRunning && (
+        <Card
+          role="alert"
+          className="border-destructive/50 p-4 text-sm text-destructive"
+        >
+          The scheduler is not running, so no match server is created or
+          deleted. Check that the GBX service runs and that GBX_SERVICE_TOKEN is
+          the same for both.
+        </Card>
+      )}
+
       {error && !data ? (
         <div className="flex flex-col items-start gap-2">
           <p role="alert" className="text-sm text-destructive">

@@ -143,6 +143,9 @@ export interface CloudProvider {
 
   setTags(id: string, tags: Record<string, string>): Promise<void>;
 
+  // Removes the IP, key pair and firewall group of a machine that was never finished; never touches anything attached to a running machine
+  releaseLeftovers?(name: string): Promise<void>;
+
   listServerTypes(): Promise<CloudServerType[]>;
   listLocations(): Promise<CloudLocation[]>;
   getMetrics(id: string, start: Date, end: Date): Promise<CloudMetrics>;

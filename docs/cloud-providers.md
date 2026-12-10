@@ -83,6 +83,8 @@ Duplicating needs permission to create projects and admin rights on the original
         "lightsail:AllocateStaticIp",
         "lightsail:AttachStaticIp",
         "lightsail:GetStaticIp",
+        "lightsail:GetStaticIps",
+        "lightsail:GetKeyPairs",
         "lightsail:ReleaseStaticIp",
         "lightsail:PutInstancePublicPorts",
         "lightsail:TagResource",
@@ -121,6 +123,7 @@ Duplicating needs permission to create projects and admin rights on the original
         "ec2:AuthorizeSecurityGroupIngress",
         "ec2:DescribeSecurityGroups",
         "ec2:ImportKeyPair",
+        "ec2:DescribeKeyPairs",
         "ec2:DeleteKeyPair",
         "ec2:AllocateAddress",
         "ec2:AssociateAddress",
@@ -190,12 +193,12 @@ A match event is a Trackmania server that exists only for a match. The panel cre
 
 ### Prepare once
 
-1. Under **Server logins**, add your dedicated server logins. A login can be online only once, so you need one for every match server that runs at the same time. Passwords are stored encrypted.
+1. Under **Server logins**, add your dedicated server logins. A login can be online only once, so you need one for every match server that runs at the same time. Don't add a login that another server uses: the panel only knows about match events. The panel asks Nadeo whether a login works before it saves it. Passwords are stored encrypted.
 2. Configure a normal server the way you want it, then choose **Save setup** under **Setups**. The panel copies its map files, custom scripts, server settings, mode settings and plugin settings. Passwords are not copied. The server must be online and have a file manager. Afterwards you don't need it any more. A setup holds up to 500 files, 12 MB per file and 300 MB in total.
 
 ### Plan an event
 
-Choose a setup, plan, location, start and end. Optionally choose a group whose members get access, a join password, and whether to install the setup's plugins. Under **Timing** you can change:
+Choose a setup, plan, location, start and end. Optionally choose a group whose members get access, a join password, and whether to install the setup's plugins. By default the panel may use another machine when the planned one can't be created, for example because it is sold out: a plan at least as strong, at the same or a nearby location, for at most twice the price per hour. Under **Timing** you can change:
 
 - **Lead time** (20 minutes): how long before the start the machine is created.
 - **Empty time** (15 minutes): after the end, the machine is deleted once nobody has played or spectated for this long. An empty server is deleted right at the end.
@@ -205,13 +208,26 @@ The panel picks a free login and refuses the event when every login is in use ar
 
 ### During and after the event
 
-You get a notification when the server is ready, when something needs attention and when the event is over. You can move the end while the event runs, or end it at once. If the setup can't be applied, the server stays online so you can fix it by hand.
+After loading the setup, the panel reads back the mode script, the map list and its order. Only when they match the setup is the server ready, on the first map. Otherwise it tries again, up to five times, and then notifies you.
+
+You get a notification when the server is ready, when something needs attention and when the event is over. You can move the end while the event runs, or end it at once. If the setup can't be applied, the server stays online: choose **Load setup again** in the event's menu, or fix it by hand.
+
+### When something goes wrong
+
+- **Before the start:** three hours before the machine is created, the panel checks the login, the plan, the setup and the planner's permissions, and notifies you about a problem.
+- **The machine can't be created:** the panel tries again every minute until the event ends, and notifies you after three failures.
+- **The machine doesn't come online within 12 minutes:** it is deleted and replaced, at most twice.
+- **Nadeo rejects the login:** the panel uses another free login.
+- **The panel loses the connection to a ready server:** you get a notification after 5 minutes. The machine is kept until the overtime limit, because a match may still be running on it.
+- **The game server restarts:** it comes back with the maps, mode and mode settings of the setup, because the panel saves them as the file the server starts with (`MatchSettings/default.txt`). The panel then puts the name and other server options back and notifies you. Changes you made by hand after the setup was loaded are lost.
+- **The overtime limit comes close while players are on:** you and the players are warned 15 minutes ahead. Change the end time to keep the server longer.
+- **The panel restarts:** another pass continues within a few minutes and first removes whatever the interrupted step left behind.
 
 When the event ends, the panel deletes the machine, its SSH key and its IP address, and removes the server from the panel. **Everything on the machine is lost**, including replays. Recorded matches stay in the panel: choose **Download results** in the event's menu for a CSV file.
 
-If the provider refuses a deletion, the panel notifies you and tries again every minute. Until it succeeds the machine still costs money, so check your provider's console.
+If a deletion fails, the panel tries again every minute, and after three failures it notifies you and all panel admins. Until it succeeds the machine still costs money, so check your provider's console.
 
-The panel and the GBX service must run during the event. The GBX service starts each step once a minute and needs `GBX_SERVICE_TOKEN`. An event that could not start before its end time is marked as failed. The permissions of the person who planned the event are checked again when the machine is created.
+The panel and the GBX service must run during the event. The GBX service starts each step once a minute and needs `GBX_SERVICE_TOKEN`; the match events page shows a warning when it stops doing so. An event that could not start before its end time is marked as failed. The permissions of the person who planned the event are checked again when the machine is created.
 
 ## Own VPS
 

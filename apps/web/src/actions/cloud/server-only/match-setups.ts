@@ -4,12 +4,14 @@ import {
 } from "@/actions/filemanager/server-only/files";
 import { type Actor, requirePermission } from "@/lib/actor";
 import { getClient } from "@/lib/dbclient";
+import { getGbxClient } from "@/lib/gbx-service";
 import { getErrorMessage } from "@/lib/utils";
 import { listDirectoryAs } from "@/services/filemanager";
 import { ServerError } from "@/types/responses";
 import type { Prisma } from "@tmcontrolpanel/db";
 import {
   serverPermissions,
+  type ServerSnapshotData,
   type SnapshotSection,
 } from "@tmcontrolpanel/shared";
 import "server-only";
@@ -17,10 +19,15 @@ import {
   applySnapshotData,
   captureSnapshotData,
   parseSnapshotData,
+  readMapList,
 } from "../../database/server-only/snapshots";
 
 const MAPS_ROOT = "/UserData/Maps";
 const SCRIPTS_ROOT = "/UserData/Scripts";
+
+// The dedicated server image loads this file when it starts, relative to the Maps folder
+const BOOT_SETTINGS = "MatchSettings/default.txt";
+const MAP_CHANGE_TIMEOUT_MS = 60_000;
 
 const MEGABYTE = 1024 * 1024;
 // One row per file; databases commonly refuse packets above 16 MB
@@ -191,5 +198,120 @@ export async function applyMatchSetup(
 
   const sections: SnapshotSection[] = ["server", "maps", "game"];
   if (options.includePlugins) sections.push("plugins");
-  return applySnapshotData(actor, serverId, data, sections);
+  const warnings = await applySnapshotData(actor, serverId, data, sections);
+  const problem = await findMapOrScriptProblem(serverId, data);
+  if (problem) {
+    // The caller tries again: a match must not start on the wrong maps or mode
+    throw new ServerError(
+      [problem, ...warnings].join("; "),
+      "MatchSetupMismatch",
+    );
+  }
+  await startOnFirstMap(serverId, data);
+  warnings.push(...(await findSettingsProblem(serverId, data)));
+
+  try {
+    // Without this, a restarted server comes back with the maps and mode of the image
+    await getGbxClient(serverId).call("SaveMatchSettings", BOOT_SETTINGS);
+  } catch (error) {
+    warnings.push(
+      `The setup could not be saved on the server, so a restart loads other maps: ${getErrorMessage(error)}`,
+    );
+  }
+  return warnings;
+}
+
+const toSlashes = (path: string) => path.replace(/\\/g, "/");
+
+// Reads back what the server really has, instead of trusting that every change was applied
+async function findMapOrScriptProblem(
+  serverId: string,
+  data: ServerSnapshotData,
+): Promise<string | null> {
+  const script = await getGbxClient(serverId).call<{ CurrentValue: string }>(
+    "GetScriptName",
+  );
+  if (toSlashes(script.CurrentValue) !== toSlashes(data.game.script)) {
+    return `The server runs ${script.CurrentValue} instead of ${data.game.script}`;
+  }
+  const listed = (await readMapList(serverId)).map((map) => map.uid);
+  const wanted = data.maps.map((map) => map.uid);
+  const missing = wanted.filter((uid) => !listed.includes(uid)).length;
+  if (missing > 0) return `${missing} maps of the setup are not on the server`;
+  if (listed.length > wanted.length) {
+    return `${listed.length - wanted.length} maps on the server are not in the setup`;
+  }
+  if (listed.join() !== wanted.join()) return "The maps are in another order";
+  return null;
+}
+
+// The server keeps playing its old map after the list changes, even one that is no longer listed
+async function startOnFirstMap(
+  serverId: string,
+  data: ServerSnapshotData,
+): Promise<void> {
+  const client = getGbxClient(serverId);
+  const first = data.maps[0].uid;
+  const playing = async () =>
+    (
+      await client
+        .call<{ UId: string }>("GetCurrentMapInfo")
+        // Not available while the server changes maps
+        .catch(() => null)
+    )?.UId;
+  if ((await playing()) === first) return;
+  await client.call("JumpToMapIndex", 0);
+  const deadline = Date.now() + MAP_CHANGE_TIMEOUT_MS;
+  while (Date.now() < deadline) {
+    await new Promise((resolve) => setTimeout(resolve, 1000));
+    if ((await playing()) === first) return;
+  }
+  throw new ServerError(
+    `The server did not switch to ${data.maps[0].name}`,
+    "MatchSetupMismatch",
+  );
+}
+
+async function findSettingsProblem(
+  serverId: string,
+  data: ServerSnapshotData,
+): Promise<string[]> {
+  const current = await getGbxClient(serverId).call<Record<string, unknown>>(
+    "GetModeScriptSettings",
+  );
+  const same = (a: unknown, b: unknown) =>
+    typeof a === "number" && typeof b === "number"
+      ? // The server stores 32-bit floats
+        Math.abs(a - b) < 0.001
+      : a === b;
+  const different = Object.entries(data.game.settings)
+    .filter(([key, value]) => value !== null && key in current)
+    .filter(([key, value]) => !same(current[key], value))
+    .map(([key]) => key);
+  return different.length > 0
+    ? [`The server changed these mode settings: ${different.join(", ")}`]
+    : [];
+}
+
+// A restarted server loads the saved maps and mode itself, but takes its name and other options
+// from the image. Returns what is still wrong, without interrupting a match.
+export async function restoreAfterRestart(
+  actor: Actor,
+  setupId: string,
+  serverId: string,
+  serverName: string,
+): Promise<string[]> {
+  requirePermission(actor, serverPermissions.admin, serverId);
+  const setup = await getClient().matchSetups.findUnique({
+    where: { id: setupId },
+    select: { data: true },
+  });
+  if (!setup) throw new ServerError("The match setup was deleted", "NotFound");
+  const data = parseSnapshotData(setup.data);
+  data.server.Name = serverName;
+  const problem = await findMapOrScriptProblem(serverId, data);
+  return [
+    ...(problem ? [problem] : []),
+    ...(await applySnapshotData(actor, serverId, data, ["server"])),
+  ];
 }

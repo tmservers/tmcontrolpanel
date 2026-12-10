@@ -1,6 +1,6 @@
 "use client";
 
-import { endMatchEvent } from "@/actions/cloud/match-events";
+import { endMatchEvent, reloadMatchSetup } from "@/actions/cloud/match-events";
 import ConfirmModal from "@/components/modals/confirm-modal";
 import Modal from "@/components/modals/modal";
 import {
@@ -28,7 +28,7 @@ import ChangeEndModal from "./change-end-modal";
 import { CHANGEABLE_STATUSES, RUNNING_STATUSES } from "./helpers";
 import PlanEventModal from "./plan-event-modal";
 
-type Confirm = "cancel" | "end";
+type Confirm = "cancel" | "end" | "reload";
 
 export default function EventRowActions({
   projectId,
@@ -52,6 +52,11 @@ export default function EventRowActions({
     canManage &&
     CHANGEABLE_STATUSES.includes(event.status) &&
     !event.endRequested;
+  const canReload =
+    canManage &&
+    event.status === "ready" &&
+    !event.endRequested &&
+    !!event.setup;
   const canCancel = canManage && event.status === "scheduled";
   const canEnd =
     canManage && RUNNING_STATUSES.includes(event.status) && !event.endRequested;
@@ -95,7 +100,28 @@ export default function EventRowActions({
     }
   }
 
+  async function reload() {
+    try {
+      const { error } = await reloadMatchSetup(projectId, event.id);
+      if (error) throw new Error(error);
+      toast.success("The setup is loaded again within a few minutes");
+      await queryClient.invalidateQueries({
+        queryKey: queryKeys.cloud.matchEvents(projectId),
+      });
+    } catch (error) {
+      toast.error("Failed to load the setup again", {
+        description: getErrorMessage(error),
+      });
+    }
+  }
+
   const confirmations = {
+    reload: {
+      title: "Load setup again",
+      description: `Replace the maps and settings of ${event.name} with those of its setup? A match that is being played is interrupted.`,
+      confirmText: "Load setup",
+      onConfirm: reload,
+    },
     cancel: {
       title: "Cancel event",
       description: `Cancel ${event.name}? No server is created for it.`,
@@ -142,6 +168,11 @@ export default function EventRowActions({
           {event.hasResults && (
             <DropdownMenuItem onClick={download}>
               Download results
+            </DropdownMenuItem>
+          )}
+          {canReload && (
+            <DropdownMenuItem onClick={() => setConfirm("reload")}>
+              Load setup again
             </DropdownMenuItem>
           )}
           {canChangeEnd && (

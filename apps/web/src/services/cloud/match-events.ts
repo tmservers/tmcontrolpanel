@@ -1,5 +1,9 @@
+import { lastMatchEventPass } from "@/actions/cloud/server-only/match-events";
 import { doServerActionWithAuth } from "@/lib/actions";
-import type { MatchEventStatus } from "@/lib/cloud/match-events";
+import {
+  SCHEDULER_STALE_MINUTES,
+  type MatchEventStatus,
+} from "@/lib/cloud/match-events";
 import { getClient } from "@/lib/dbclient";
 import { assertResourceId } from "@/lib/resource-id";
 import {
@@ -27,6 +31,7 @@ export interface MatchEventRow {
   location: string;
   groupId: string | null;
   includePlugins: boolean;
+  allowFallback: boolean;
   hasJoinPassword: boolean;
   // Null when the setup or login was deleted after the event
   setup: { id: string; name: string } | null;
@@ -52,6 +57,8 @@ export interface MatchEventsOverview {
   events: MatchEventRow[];
   setups: MatchSetupRow[];
   logins: { id: string; login: string; inUse: boolean }[];
+  // False when the GBX service stopped starting the steps; no server is made or deleted then
+  schedulerRunning: boolean;
 }
 
 const RUNNING = ["creating", "configuring", "ready", "deleting"];
@@ -102,6 +109,7 @@ export async function getMatchEventsOverview(
       by: ["serverId"],
       where: recordedMatches({ in: serverIds }),
     });
+    const lastPass = await lastMatchEventPass();
     const withResults = new Set(recorded.map((row) => row.serverId));
     const sizeOf = new Map(sizes.map((row) => [row.setupId, row]));
 
@@ -121,6 +129,7 @@ export async function getMatchEventsOverview(
         location: event.location,
         groupId: event.groupId,
         includePlugins: event.includePlugins,
+        allowFallback: event.allowFallback,
         hasJoinPassword: !!event.joinPassword,
         setup: event.setup,
         login: event.login?.login ?? null,
@@ -153,6 +162,9 @@ export async function getMatchEventsOverview(
         login,
         inUse: used.length > 0,
       })),
+      schedulerRunning:
+        !!lastPass &&
+        Date.now() - lastPass.getTime() < SCHEDULER_STALE_MINUTES * 60_000,
     };
   });
 }

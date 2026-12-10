@@ -77,7 +77,7 @@ export async function assertServerExists(serverId: string): Promise<void> {
   if (!server) throw new ServerError("Server not found", "NotFound");
 }
 
-async function readMapList(serverId: string): Promise<SnapshotMap[]> {
+export async function readMapList(serverId: string): Promise<SnapshotMap[]> {
   const client = getGbxClient(serverId);
   const maps: SnapshotMap[] = [];
   for (let start = 0; ; start += MAP_PAGE_SIZE) {
@@ -987,8 +987,10 @@ async function applySections(
   return { warnings: [...summary, ...failures, ...warnings], results };
 }
 
-// Outlasts the slowest apply: big map copies plus a mode switch
-const APPLY_LOCK_MS = 15 * 60_000;
+// Renewed while the apply runs, so a crashed host blocks the next apply only briefly
+const APPLY_LOCK_MS = 2 * 60_000;
+const APPLY_LOCK_RENEW_MS = 30_000;
+const RENEW_LOCK = `if redis.call("get", KEYS[1]) == ARGV[1] then return redis.call("pexpire", KEYS[1], ARGV[2]) end return 0`;
 const RELEASE_LOCK = `if redis.call("get", KEYS[1]) == ARGV[1] then return redis.call("del", KEYS[1]) end return 0`;
 
 // One snapshot apply per server at a time, across web hosts; interleaved applies mix both states
@@ -1005,9 +1007,15 @@ async function withApplyLock<T>(
       "SnapshotApplyBusy",
     );
   }
+  const renew = setInterval(() => {
+    void redis
+      .eval(RENEW_LOCK, 1, key, token, APPLY_LOCK_MS)
+      .catch(() => undefined);
+  }, APPLY_LOCK_RENEW_MS);
   try {
     return await run();
   } finally {
+    clearInterval(renew);
     await redis
       .eval(RELEASE_LOCK, 1, key, token)
       .catch((error) =>

@@ -2,12 +2,14 @@ import { hetznerServerNameSchema } from "@/forms/admin/hetzner/server/add-hetzne
 import {
   decideMatchEvent,
   loginWindowsOverlap,
+  machineChoices,
   matchEventSchema,
   matchLoginSchema,
   matchMachineName,
   type EventTimes,
   type MatchEventState,
 } from "@/lib/cloud/match-events";
+import type { CloudServerType } from "@/lib/cloud/types";
 import { describe, expect, it } from "vitest";
 
 const at = (hhmm: string, day = "2026-01-10") => new Date(`${day}T${hhmm}:00Z`);
@@ -21,6 +23,7 @@ const base: MatchEventState = {
   maxOvertimeMinutes: 60,
   status: "scheduled",
   endRequested: false,
+  checkedAt: null,
   readyAt: at("19:40"),
   lastActiveAt: null,
   activity: "idle",
@@ -31,7 +34,10 @@ const decide = (o: Partial<MatchEventState>) =>
 
 describe("decideMatchEvent", () => {
   it("scheduled: waits, creates from the lead minute, expires at the end", () => {
-    expect(decide({ now: at("19:29") }).action).toBeNull();
+    const checkedAt = at("17:00");
+    expect(decide({ now: at("16:29") }).action).toBeNull();
+    expect(decide({ now: at("16:30") }).action).toBe("check");
+    expect(decide({ now: at("19:29"), checkedAt }).action).toBeNull();
     expect(decide({ now: at("19:30") }).action).toBe("create");
     expect(decide({ now: at("21:59") }).action).toBe("create");
     expect(decide({ now: at("22:00") }).action).toBe("expire");
@@ -51,13 +57,19 @@ describe("decideMatchEvent", () => {
     ).toBe("delete");
   });
 
+  it("configuring again keeps the overtime of a server that was ready", () => {
+    const again = { status: "configuring", now: at("22:30") };
+    expect(decide(again).action).toBe("configure");
+    expect(decide({ ...again, now: at("23:00") }).action).toBe("delete");
+  });
+
   it("configuring: configures, deletes once ended or end requested", () => {
     expect(decide({ status: "configuring", now: at("20:00") }).action).toBe(
       "configure",
     );
-    expect(decide({ status: "configuring", now: at("22:30") }).action).toBe(
-      "delete",
-    );
+    expect(
+      decide({ status: "configuring", now: at("22:30"), readyAt: null }).action,
+    ).toBe("delete");
     expect(
       decide({ status: "configuring", now: at("20:00"), endRequested: true })
         .action,
@@ -176,6 +188,7 @@ describe("matchEventSchema", () => {
     serverType: "cx22",
     location: "fsn1",
     includePlugins: true,
+    allowFallback: true,
     startsAt: "2026-01-10T20:00:00Z",
     endsAt: "2026-01-10T22:00:00Z",
     leadMinutes: 30,
@@ -255,5 +268,65 @@ describe("matchMachineName", () => {
       expect(out.length).toBeLessThanOrEqual(64);
       expect(hetznerServerNameSchema.safeParse(out).success).toBe(true);
     }
+  });
+});
+
+describe("machineChoices", () => {
+  const type = (
+    id: string,
+    cores: number,
+    prices: Record<string, number>,
+    architecture: "x86" | "arm" = "x86",
+  ): CloudServerType => ({
+    id,
+    name: id,
+    description: id,
+    cores,
+    memoryGb: cores * 2,
+    diskGb: 40,
+    architecture,
+    includedTrafficGb: null,
+    prices: Object.entries(prices).map(([location, hourly]) => ({
+      location,
+      hourly,
+      monthly: 0,
+      currency: "EUR",
+    })),
+  });
+  const locations = [
+    ["fsn1", "DE"],
+    ["hel1", "FI"],
+    ["ash", "US"],
+  ].map(([id, country]) => ({
+    id,
+    name: id,
+    description: id,
+    country,
+    city: null,
+  }));
+  const wanted = { serverType: "small", location: "fsn1" };
+
+  it("offers strong enough, affordable, nearby x86 machines after the planned one", () => {
+    const choices = machineChoices(
+      wanted,
+      [
+        type("tiny", 1, { fsn1: 0.5 }),
+        type("small", 2, { fsn1: 1, hel1: 1.1, ash: 1 }),
+        type("medium", 4, { fsn1: 1.8, hel1: 2 }),
+        type("huge", 16, { fsn1: 9 }),
+        type("arm", 2, { fsn1: 1 }, "arm"),
+      ],
+      locations,
+    );
+    expect(choices.map((c) => `${c.serverType}@${c.location}`)).toEqual([
+      "small@fsn1",
+      "medium@fsn1",
+      "small@hel1",
+      "medium@hel1",
+    ]);
+  });
+
+  it("keeps the planned machine when its price is unknown", () => {
+    expect(machineChoices(wanted, [], locations)).toEqual([wanted]);
   });
 });

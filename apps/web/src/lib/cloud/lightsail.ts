@@ -10,8 +10,10 @@ import {
   GetInstanceCommand,
   GetInstanceMetricDataCommand,
   GetInstancesCommand,
+  GetKeyPairsCommand,
   GetRegionsCommand,
   GetStaticIpCommand,
+  GetStaticIpsCommand,
   ImportKeyPairCommand,
   type Instance,
   InstanceMetricName,
@@ -331,6 +333,48 @@ export function createLightsailProvider(
           client.send(new DeleteKeyPairCommand({ keyPairName })),
         );
       }
+    },
+
+    async releaseLeftovers(name) {
+      assertInstanceName(name);
+      const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const ipPattern = new RegExp(`^${escaped}-ip-[a-zA-Z0-9]{8}$`);
+      const keyPattern = new RegExp(`^${escaped}-[a-zA-Z0-9]{8}$`);
+
+      // Listing or releasing an IP must fail loudly so the caller retries; an idle IP bills
+      let pageToken: string | undefined;
+      do {
+        const res = await client.send(new GetStaticIpsCommand({ pageToken }));
+        for (const ip of res.staticIps ?? []) {
+          if (!ip.name || !ipPattern.test(ip.name)) continue;
+          if (ip.isAttached) throw new Error(`${ip.name} is still attached`);
+          try {
+            await client.send(
+              new ReleaseStaticIpCommand({ staticIpName: ip.name }),
+            );
+          } catch (error) {
+            if (!isNotFound(error)) throw error;
+          }
+        }
+        pageToken = res.nextPageToken;
+      } while (pageToken);
+
+      await bestEffort("releaseLeftoverKeyPairs", async () => {
+        let token: string | undefined;
+        do {
+          const res = await client.send(
+            new GetKeyPairsCommand({ pageToken: token }),
+          );
+          for (const pair of res.keyPairs ?? []) {
+            const keyPairName = pair.name;
+            if (!keyPairName || !keyPattern.test(keyPairName)) continue;
+            await bestEffort("deleteKeyPair", () =>
+              client.send(new DeleteKeyPairCommand({ keyPairName })),
+            );
+          }
+          token = res.nextPageToken;
+        } while (token);
+      });
     },
 
     async powerOn(id) {

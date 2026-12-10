@@ -13,11 +13,14 @@ import {
   DeleteKeyPairCommand,
   DeleteSecurityGroupCommand,
   DeleteTagsCommand,
+  DescribeAddressesCommand,
   DescribeAvailabilityZonesCommand,
   DescribeImagesCommand,
   DescribeInstanceTypeOfferingsCommand,
   DescribeInstanceTypesCommand,
   DescribeInstancesCommand,
+  DescribeKeyPairsCommand,
+  DescribeSecurityGroupsCommand,
   DescribeSubnetsCommand,
   DescribeVpcsCommand,
   EC2Client,
@@ -480,6 +483,77 @@ export function createEc2Provider(
             new DeleteKeyPairCommand({ KeyName: resources.keyPairName! }),
           ),
         );
+    },
+    async releaseLeftovers(name) {
+      if (!namePattern.test(name))
+        throw new Error(`Invalid EC2 instance name: ${name}`);
+      const escaped = name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+      const resourcePattern = new RegExp(`^tmcp-${escaped}-[a-zA-Z0-9]{8}$`);
+
+      // Listing or releasing an IP must fail loudly so the caller retries; an idle IP bills
+      const addresses = await ec2.send(
+        new DescribeAddressesCommand({
+          Filters: [
+            { Name: "tag:Name", Values: [name] },
+            { Name: `tag:${ROOT_KEY}`, Values: ["1"] },
+          ],
+        }),
+      );
+      for (const address of addresses.Addresses ?? []) {
+        const tagged = (address.Tags ?? []).some(
+          (t) => t.Key === "Name" && t.Value === name,
+        );
+        if (!address.AllocationId || !tagged) continue;
+        if (address.AssociationId)
+          throw new Error(`${address.PublicIp} is still attached`);
+        try {
+          await ec2.send(
+            new ReleaseAddressCommand({ AllocationId: address.AllocationId }),
+          );
+        } catch (error) {
+          if (
+            (error as { name?: string })?.name !==
+            "InvalidAllocationID.NotFound"
+          )
+            throw error;
+        }
+      }
+
+      await bestEffort("releaseLeftoverGroups", async () => {
+        let NextToken: string | undefined;
+        do {
+          const res = await ec2.send(
+            new DescribeSecurityGroupsCommand({
+              NextToken,
+              Filters: [{ Name: "group-name", Values: [`tmcp-${name}-*`] }],
+            }),
+          );
+          for (const group of res.SecurityGroups ?? []) {
+            const GroupId = group.GroupId;
+            if (!GroupId || !resourcePattern.test(group.GroupName ?? ""))
+              continue;
+            // DependencyViolation means a machine still uses it; bestEffort logs it
+            await bestEffort("deleteLeftoverSecurityGroup", () =>
+              ec2.send(new DeleteSecurityGroupCommand({ GroupId })),
+            );
+          }
+          NextToken = res.NextToken;
+        } while (NextToken);
+      });
+      await bestEffort("releaseLeftoverKeyPairs", async () => {
+        const res = await ec2.send(
+          new DescribeKeyPairsCommand({
+            Filters: [{ Name: "key-name", Values: [`tmcp-${name}-*`] }],
+          }),
+        );
+        for (const pair of res.KeyPairs ?? []) {
+          const KeyName = pair.KeyName;
+          if (!KeyName || !resourcePattern.test(KeyName)) continue;
+          await bestEffort("deleteLeftoverKeyPair", () =>
+            ec2.send(new DeleteKeyPairCommand({ KeyName })),
+          );
+        }
+      });
     },
     async powerOn(id) {
       await ec2.send(new StartInstancesCommand({ InstanceIds: [id] }));

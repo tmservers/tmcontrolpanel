@@ -189,6 +189,7 @@ function initialValues(
         : "",
     joinPassword: "",
     includePlugins: source?.includePlugins ?? false,
+    allowFallback: source?.allowFallback ?? true,
     startsAt: toLocalInput(startsAt),
     endsAt: toLocalInput(endsAt),
     leadMinutes: source?.leadMinutes ?? 20,
@@ -390,6 +391,15 @@ function PlanEventForm({
           name="includePlugins"
           type="switch"
           placeholder="Install the setup's plugins"
+        />
+
+        <FormElement
+          name="allowFallback"
+          type="switch"
+          label="Backup machine"
+          description="Another plan or a nearby location, at least as strong and at most twice the price per hour."
+          placeholder="Use it when this machine can't be created"
+          rootClassName="max-w-full"
         />
 
         <Collapsible open={timingOpen} onOpenChange={setTimingOpen}>

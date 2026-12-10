@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { PlayerActivity } from "./power-schedule";
+import type { CloudLocation, CloudServerType } from "./types";
 
 // Match events: a machine is created before the start and deleted after the end.
 // Shared by the planner form, the scheduler and the tests, so no server-only imports.
@@ -29,10 +30,20 @@ export const isActiveMatchEvent = (status: string): boolean =>
   (ACTIVE_MATCH_EVENT_STATUSES as readonly string[]).includes(status);
 
 export const MAX_EVENT_HOURS = 7 * 24;
-export const MAX_CREATE_ATTEMPTS = 3;
-export const MAX_CONFIGURE_ATTEMPTS = 3;
-// A machine that can't be reached this long after its creation is handed over as it is
-export const CONFIGURE_TIMEOUT_MINUTES = 40;
+// Creating is retried until the event ends; from this attempt on the planner knows about it
+export const CREATE_ATTEMPTS_BEFORE_NOTICE = 3;
+export const MAX_CONFIGURE_ATTEMPTS = 5;
+// A machine that is not online by then is replaced; a working one needs 2 to 4 minutes
+export const BOOT_TIMEOUT_MINUTES = 12;
+export const MAX_REPLACEMENTS = 2;
+// Without replacements left, a server that can't be reached by then is handed over as it is
+export const CONFIGURE_TIMEOUT_MINUTES = 25;
+// Problems found this long before the machine is created can still be solved in time
+export const CHECK_AHEAD_MINUTES = 180;
+export const DELETE_WARNING_MINUTES = 15;
+export const UNREACHABLE_WARNING_MINUTES = 5;
+// The GBX service starts a pass every minute
+export const SCHEDULER_STALE_MINUTES = 5;
 // Time to delete a machine before its login is used again
 const LOGIN_BUFFER_MINUTES = 15;
 
@@ -82,6 +93,8 @@ export const matchEventSchema = z
       .regex(/^\S*$/, "Passwords have no spaces")
       .optional(),
     includePlugins: z.boolean(),
+    // Use a similar plan or a nearby location when this one is sold out
+    allowFallback: z.boolean(),
     startsAt: isoDate,
     endsAt: isoDate,
     leadMinutes: z.number().int().min(10).max(120),
@@ -136,6 +149,7 @@ export function loginWindowsOverlap(a: EventTimes, b: EventTimes): boolean {
 export interface MatchEventState extends EventTimes {
   status: string;
   endRequested: boolean;
+  checkedAt: Date | null;
   readyAt: Date | null;
   lastActiveAt: Date | null;
   // Only read while the server is ready
@@ -144,7 +158,7 @@ export interface MatchEventState extends EventTimes {
 }
 
 export interface MatchEventDecision {
-  action: "create" | "configure" | "delete" | "expire" | null;
+  action: "check" | "create" | "configure" | "delete" | "expire" | null;
   lastActiveAt: Date | null;
 }
 
@@ -159,8 +173,14 @@ export function decideMatchEvent(event: MatchEventState): MatchEventDecision {
   switch (event.status) {
     case "scheduled":
       if (ended) return { action: "expire", lastActiveAt: keep };
+      if (now >= from.getTime())
+        return { action: "create", lastActiveAt: keep };
       return {
-        action: now >= from.getTime() ? "create" : null,
+        action:
+          !event.checkedAt &&
+          now >= from.getTime() - CHECK_AHEAD_MINUTES * MINUTE
+            ? "check"
+            : null,
         lastActiveAt: keep,
       };
     case "creating":
@@ -169,8 +189,12 @@ export function decideMatchEvent(event: MatchEventState): MatchEventDecision {
         lastActiveAt: keep,
       };
     case "configuring":
+      // Loading the setup again after the server was ready must not cut the overtime short
       return {
-        action: ended || event.endRequested ? "delete" : "configure",
+        action:
+          event.endRequested || now >= to.getTime() || (ended && !event.readyAt)
+            ? "delete"
+            : "configure",
         lastActiveAt: keep,
       };
     case "deleting":
@@ -201,4 +225,69 @@ export function matchMachineName(eventName: string, suffix: string): string {
     .slice(0, 24)
     .replace(/^-+|-+$/g, "");
   return ["match", slug, suffix.toLowerCase()].filter(Boolean).join("-");
+}
+
+export interface MachineChoice {
+  serverType: string;
+  location: string;
+}
+
+const EUROPE = ["DE", "FI"];
+const isNear = (a?: CloudLocation, b?: CloudLocation) =>
+  a?.country === b?.country ||
+  (EUROPE.includes(a?.country ?? "") && EUROPE.includes(b?.country ?? ""));
+
+const MAX_PRICE_FACTOR = 2;
+const MAX_FALLBACKS = 6;
+
+// The planned machine first, then machines at least as strong for at most twice the price
+export function machineChoices(
+  wanted: MachineChoice,
+  types: CloudServerType[],
+  locations: CloudLocation[],
+): MachineChoice[] {
+  const plan = types.find((type) => type.id === wanted.serverType);
+  const price = plan?.prices.find((p) => p.location === wanted.location);
+  if (!plan || !price) return [wanted];
+  const at = (id: string) => locations.find((location) => location.id === id);
+
+  const others = types
+    .filter(
+      (type) =>
+        type.architecture === "x86" &&
+        type.cores >= plan.cores &&
+        type.memoryGb >= plan.memoryGb,
+    )
+    .flatMap((type) =>
+      type.prices
+        .filter(
+          (p) =>
+            p.currency === price.currency &&
+            p.hourly <= price.hourly * MAX_PRICE_FACTOR &&
+            !(type.id === plan.id && p.location === wanted.location) &&
+            isNear(at(p.location), at(wanted.location)),
+        )
+        .map((p) => ({
+          serverType: type.id,
+          location: p.location,
+          hourly: p.hourly,
+          moved: p.location === wanted.location ? 0 : 1,
+        })),
+    )
+    .sort((a, b) => a.hourly - b.hourly);
+  // One of each in turn, since either the plan or the whole location can be full
+  const here = others.filter((c) => !c.moved);
+  const elsewhere = others.filter((c) => c.moved);
+  const mixed = Array.from(
+    { length: Math.max(here.length, elsewhere.length) },
+    (_, i) => [here[i], elsewhere[i]],
+  )
+    .flat()
+    .filter((choice) => !!choice);
+  return [
+    wanted,
+    ...mixed
+      .slice(0, MAX_FALLBACKS)
+      .map(({ serverType, location }) => ({ serverType, location })),
+  ];
 }

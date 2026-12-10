@@ -72,7 +72,12 @@ function NavLink({
   );
 
   const button = sub ? (
-    <SidebarMenuSubButton asChild isActive={active} aria-disabled={disabled}>
+    <SidebarMenuSubButton
+      asChild
+      isActive={active}
+      aria-disabled={disabled}
+      className="group-data-[collapsible=icon]:flex"
+    >
       {inner}
     </SidebarMenuSubButton>
   ) : (
@@ -129,7 +134,7 @@ function NavItemList({
             <SidebarMenuItem key={item.name}>
               <NavLink {...props(item)} />
               {children.length > 0 && (
-                <SidebarMenuSub>
+                <SidebarMenuSub className="group-data-[collapsible=icon]:mx-0 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:border-transparent group-data-[collapsible=icon]:px-0">
                   {children.map((child) => (
                     <SidebarMenuSubItem key={child.name}>
                       <NavLink {...props(child)} sub />
@@ -174,12 +179,13 @@ export function NavActiveServer() {
     localStorage.setItem(AUTOMATION_OPEN_KEY, String(open));
   };
 
-  const groupClass = "group-data-[collapsible=icon]:hidden select-none";
+  // Rows keep their height in the icon rail, so nothing moves under the cursor when it widens
+  const labelClass = "group-data-[collapsible=icon]:mt-0";
 
   return (
     <div data-tour="server-nav">
       {main.length > 0 && (
-        <SidebarGroup className={groupClass}>
+        <SidebarGroup className="select-none">
           <SidebarGroupContent>
             <NavItemList
               items={main}
@@ -190,8 +196,10 @@ export function NavActiveServer() {
         </SidebarGroup>
       )}
       {config.length > 0 && (
-        <SidebarGroup className={groupClass}>
-          <SidebarGroupLabel>Configuration</SidebarGroupLabel>
+        <SidebarGroup className="select-none">
+          <SidebarGroupLabel className={labelClass}>
+            Configuration
+          </SidebarGroupLabel>
           <SidebarGroupContent>
             <NavItemList
               items={config}
@@ -202,13 +210,13 @@ export function NavActiveServer() {
         </SidebarGroup>
       )}
       {automation.length > 0 && (
-        <SidebarGroup className={groupClass}>
+        <SidebarGroup className="select-none">
           <Collapsible
             open={automationOpen || automationActive}
             onOpenChange={toggleAutomation}
             className="group/collapsible"
           >
-            <SidebarGroupLabel asChild>
+            <SidebarGroupLabel asChild className={labelClass}>
               <CollapsibleTrigger asChild>
                 <Button
                   type="button"

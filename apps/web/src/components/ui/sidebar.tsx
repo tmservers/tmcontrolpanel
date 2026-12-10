@@ -149,6 +149,40 @@ function SidebarProvider({
   );
 }
 
+// Widens an icon rail while it is hovered or focused
+function useRailPeek(active: boolean) {
+  const [peek, setPeek] = React.useState(false);
+  const timer = React.useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  React.useEffect(() => () => clearTimeout(timer.current), []);
+  React.useEffect(() => {
+    if (active) return;
+    // A pending peek would otherwise stick once the rail comes back
+    clearTimeout(timer.current);
+    setPeek(false);
+  }, [active]);
+
+  const schedule = (value: boolean, delay: number) => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setPeek(value), delay);
+  };
+
+  const peekProps: React.HTMLAttributes<HTMLElement> = active
+    ? {
+        onMouseEnter: () => schedule(true, 150),
+        onMouseLeave: () => schedule(false, 200),
+        onFocus: () => schedule(true, 0),
+        onBlur: (e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+            schedule(false, 0);
+          }
+        },
+      }
+    : {};
+
+  return { peek: active && peek, peekProps };
+}
+
 function Sidebar({
   side = "left",
   variant = "sidebar",
@@ -166,19 +200,8 @@ function Sidebar({
   rail?: boolean;
 }) {
   const { isMobile, state, openMobile, setOpenMobile, pinned } = useSidebar();
-  const [peek, setPeek] = React.useState(false);
-  const peekTimer = React.useRef<ReturnType<typeof setTimeout>>(undefined);
   const railActive = rail && state === "expanded";
-
-  React.useEffect(() => () => clearTimeout(peekTimer.current), []);
-  React.useEffect(() => {
-    if (!railActive) setPeek(false);
-  }, [railActive]);
-
-  const schedulePeek = (value: boolean, delay: number) => {
-    clearTimeout(peekTimer.current);
-    peekTimer.current = setTimeout(() => setPeek(value), delay);
-  };
+  const { peek, peekProps } = useRailPeek(railActive);
 
   if (collapsible === "none") {
     return (
@@ -268,18 +291,7 @@ function Sidebar({
           "group-data-[rail=peek]:z-30 group-data-[rail=peek]:bg-sidebar group-data-[rail=peek]:shadow-2xl",
           className,
         )}
-        onMouseEnter={railActive ? () => schedulePeek(true, 150) : undefined}
-        onMouseLeave={railActive ? () => schedulePeek(false, 200) : undefined}
-        onFocus={railActive ? () => schedulePeek(true, 0) : undefined}
-        onBlur={
-          railActive
-            ? (e) => {
-                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-                  schedulePeek(false, 0);
-                }
-              }
-            : undefined
-        }
+        {...peekProps}
         {...props}
       >
         <div
@@ -751,5 +763,6 @@ export {
   SidebarRail,
   SidebarSeparator,
   SidebarTrigger,
+  useRailPeek,
   useSidebar,
 };

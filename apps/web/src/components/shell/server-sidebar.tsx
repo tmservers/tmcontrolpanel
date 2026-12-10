@@ -1,7 +1,8 @@
 "use client";
 
 import { NavActiveServer } from "@/components/shell/navbar/server-nav";
-import { useSidebar } from "@/components/ui/sidebar";
+import { useServerSwitcher } from "@/components/shell/navbar/server-switcher";
+import { useRailPeek, useSidebar } from "@/components/ui/sidebar";
 import { getCurrentId } from "@/lib/utils";
 import { useServers } from "@/providers/servers-provider";
 import { usePathname } from "next/navigation";
@@ -17,20 +18,31 @@ export function useServerSidebarServer() {
   return isMobile ? null : (server ?? null);
 }
 
-// Second sidebar with the open server's pages; desktop only, mobile keeps them in the main sheet
+// Second sidebar with the selected server's pages; an icon rail that widens on hover
+// outside server pages. Desktop only, mobile keeps the pages in the main sheet
 export function ServerSidebar() {
-  const server = useServerSidebarServer();
-  if (!server) return null;
+  const { isMobile } = useSidebar();
+  const { servers } = useServers();
+  const { selectedId } = useServerSwitcher();
+  const rail = !useServerSidebarServer();
+  const { peek, peekProps } = useRailPeek(rail);
+
+  const server = servers.find((s) => s.id === selectedId);
+  if (isMobile || !server) return null;
 
   const status = server.isConnected ? "online" : "offline";
 
   return (
     <aside
       aria-label={`${server.name} pages`}
-      className="sticky top-0 hidden h-svh w-52 shrink-0 flex-col pr-2 text-sidebar-foreground md:flex peer-data-[state=collapsed]:pl-2 peer-data-[state=collapsed]:pr-0"
+      data-collapsible={rail && !peek ? "icon" : ""}
+      data-rail={rail ? (peek ? "peek" : "rail") : undefined}
+      className="group sticky top-0 z-10 hidden h-svh w-50 shrink-0 text-sidebar-foreground transition-[width] duration-200 ease-linear data-[rail]:w-12 data-[rail=peek]:z-30 md:block peer-data-[state=collapsed]:ml-2 peer-data-[state=expanded]:mr-2"
+      {...peekProps}
     >
-      <div className="flex min-h-0 flex-1 flex-col py-2">
-        <div className="flex flex-col gap-0.5 px-4 pt-3 pb-1 select-none">
+      {/* Widens over the page, so peeking doesn't shift it */}
+      <div className="flex h-full w-50 flex-col overflow-hidden bg-sidebar py-2 transition-[width] duration-200 ease-linear group-data-[collapsible=icon]:w-12 group-data-[rail=peek]:shadow-2xl">
+        <div className="flex flex-col gap-0.5 px-4 pt-3 pb-1 select-none group-data-[collapsible=icon]:invisible">
           <span className="truncate text-sm font-medium">{server.name}</span>
           <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
             <span
@@ -41,7 +53,7 @@ export function ServerSidebar() {
             {server.isConnected ? "Online" : "Offline"}
           </span>
         </div>
-        <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto">
+        <div className="min-h-0 flex-1 overflow-x-hidden overflow-y-auto group-data-[collapsible=icon]:overflow-hidden">
           <NavActiveServer />
         </div>
       </div>

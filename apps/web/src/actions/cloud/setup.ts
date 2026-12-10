@@ -14,6 +14,7 @@ import {
   MAX_STACK_NUMBER,
   STACK_DIR_SHELL,
   dediCredentials,
+  deleteStackScript,
   generateStackCredentials,
   listStacks,
   localControllerDatabase,
@@ -34,6 +35,7 @@ import { getErrorMessage } from "@/lib/utils";
 import { assertCloudServerId } from "@/services/cloud/servers";
 import { ServerError, type ServerResponse } from "@/types/responses";
 import { logAudit } from "../database/server-only/audit-logs";
+import { forgetControllers } from "./server-only/controllers";
 import {
   connectToCloudMachine,
   getCloudMachine,
@@ -150,16 +152,21 @@ export async function createCloudServerSetup(
       const { server, ports, credentials } = machine;
       await audit(undefined, server.id);
 
-      const panel = await savePanelServer(session, input, {
-        id: server.id,
-        projectId,
-        name: server.name,
-        ip: server.ipv4 ?? undefined,
-        port: ports.xmlrpc_port,
-        fm_port: ports.fm_port,
-        password: credentials.superadmin_password,
-        filemanagerPassword: credentials.filemanager_password,
-      });
+      const panel = await savePanelServer(
+        session,
+        input,
+        {
+          id: server.id,
+          projectId,
+          name: server.name,
+          ip: server.ipv4 ?? undefined,
+          port: ports.xmlrpc_port,
+          fm_port: ports.fm_port,
+          password: credentials.superadmin_password,
+          filemanagerPassword: credentials.filemanager_password,
+        },
+        { serverNumber: 0, type: controller?.type },
+      );
       return { server, ...panel };
     },
   );
@@ -230,16 +237,21 @@ export async function addCloudStack(
       await audit(undefined, n);
 
       const name = `${server.name} ${n + 1}`;
-      const panel = await savePanelServer(session, input, {
-        id: server.id,
-        projectId,
-        name,
-        ip: server.ipv4 ?? undefined,
-        port: ports.xmlrpc_port,
-        fm_port: ports.fm_port,
-        password: credentials.superadmin_password,
-        filemanagerPassword: credentials.filemanager_password,
-      });
+      const panel = await savePanelServer(
+        session,
+        input,
+        {
+          id: server.id,
+          projectId,
+          name,
+          ip: server.ipv4 ?? undefined,
+          port: ports.xmlrpc_port,
+          fm_port: ports.fm_port,
+          password: credentials.superadmin_password,
+          filemanagerPassword: credentials.filemanager_password,
+        },
+        { serverNumber: n, type: controller?.type },
+      );
       return { serverNumber: n, name, ...panel };
     },
   );
@@ -330,11 +342,8 @@ export async function deleteCloudStack(
           serverId,
           serverNumber,
         );
-        await runOnMachine(
-          projectId,
-          server,
-          `docker compose -p stack-${serverNumber} -f ${STACK_DIR_SHELL}/docker-compose.yml down -v`,
-        );
+        await runOnMachine(projectId, server, deleteStackScript(serverNumber));
+        await forgetControllers(projectId, server.id, serverNumber);
         await provider.setTags(
           server.id,
           withoutStackTags(server.tags, serverNumber),

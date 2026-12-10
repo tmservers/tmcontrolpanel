@@ -158,6 +158,7 @@ model CloudProjects {
   matchLogins       MatchServerLogins[]
   matchSetups       MatchSetups[]
   matchEvents       MatchEvents[]
+  serverControllers ServerControllers[]
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -393,6 +394,7 @@ model Servers {
   watchdog         ServerWatchdogs?
   snapshots        ServerSnapshots[]
   statusPage       ServerStatusPages?
+  controller       ServerControllers?
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -931,6 +933,25 @@ model ServerWatchdogs {
   updatedAt DateTime @updatedAt
 
   @@map("server_watchdogs")
+}
+
+// Third-party server controller (PyPlanet, EvoSC, ...) that runs in Docker next to a server
+model ServerControllers {
+  serverId      String        @id
+  server        Servers       @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  // One of CONTROLLER_TYPES in apps/web/src/lib/controllers/definitions.ts
+  type          String        @db.VarChar(32)
+  projectId     String
+  project       CloudProjects @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  // Machine id at the cloud provider, as in cloud_servers.externalId
+  cloudServerId String        @db.VarChar(128)
+  container     String        @db.VarChar(128)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([projectId])
+  @@map("server_controllers")
 }
 
 // Opt-in public status page; slug is the unguessable public URL segment

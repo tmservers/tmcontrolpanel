@@ -356,16 +356,21 @@ export async function provisionCustomMachine(
       await executeSSHScript(conn, startProvisioningScript(script));
       await audit();
 
-      return savePanelServer(session, input, {
-        id: server.id,
-        projectId,
-        name: n === 0 ? server.name : `${server.name} ${n + 1}`,
-        ip: server.ipv4 ?? undefined,
-        port: ports.xmlrpc_port,
-        fm_port: ports.fm_port,
-        password: credentials.superadmin_password,
-        filemanagerPassword: credentials.filemanager_password,
-      });
+      return savePanelServer(
+        session,
+        input,
+        {
+          id: server.id,
+          projectId,
+          name: n === 0 ? server.name : `${server.name} ${n + 1}`,
+          ip: server.ipv4 ?? undefined,
+          port: ports.xmlrpc_port,
+          fm_port: ports.fm_port,
+          password: credentials.superadmin_password,
+          filemanagerPassword: credentials.filemanager_password,
+        },
+        { serverNumber: n, type: controller?.type },
+      );
     } catch (error) {
       await audit(getErrorMessage(error).slice(-100));
       throw error;

@@ -1,0 +1,523 @@
+"use server";
+
+import { ServerControllerSchema } from "@/forms/admin/cloud/setup-steps/simple/server-controller-schema";
+import { doServerActionWithAuth } from "@/lib/actions";
+import { parseInput } from "@/lib/admin-inputs";
+import { MAX_STACK_NUMBER, localControllerDatabase } from "@/lib/cloud/stacks";
+import type { CloudProvider, CloudServer } from "@/lib/cloud/types";
+import {
+  CONTROLLERS,
+  containerNameSchema,
+  controllerPluginIdsSchema,
+  controllerSettingsSchema,
+  type ControllerPowerAction,
+  type ControllerSettings,
+  type ControllerType,
+} from "@/lib/controllers/definitions";
+import {
+  containerEnv,
+  excludedMiniControlPlugins,
+  parseInspect,
+  parsePlugins,
+  parseStatus,
+  parseTargets,
+  secretValues,
+} from "@/lib/controllers/inspect";
+import { parseStackFacts, planController } from "@/lib/controllers/plan";
+import {
+  TARGETS_SCRIPT,
+  applyPlanScript,
+  envScript,
+  evoscWriteSettingsScript,
+  powerScript,
+  readPluginsScript,
+  splitSections,
+  stackFactsScript,
+  statusScript,
+  updateScript,
+  writePluginsScript,
+} from "@/lib/controllers/scripts";
+import { getClient } from "@/lib/dbclient";
+import {
+  WORLD_RECORDS_PLUGIN,
+  controllerForProvisioning,
+} from "@/lib/hetzner-controller";
+import { logger } from "@/lib/logger";
+import { assertResourceId } from "@/lib/resource-id";
+import { getErrorMessage, hasPermissionSync } from "@/lib/utils";
+import { assertCloudServerId } from "@/services/cloud/servers";
+import { ServerError, type ServerResponse } from "@/types/responses";
+import type { Prisma } from "@tmcontrolpanel/db";
+import type { Session } from "next-auth";
+import type { Client } from "ssh2";
+import type { z } from "zod";
+import {
+  controllerPermissions,
+  controllerProjectPermissions,
+  findControllerLink,
+  pyplanetSettings,
+  requireControllerLink,
+  runControllerScript,
+  stackContainer,
+  stackTemplates,
+  withMachine,
+} from "./cloud/server-only/controllers";
+import { logAudit } from "./database/server-only/audit-logs";
+
+export interface LinkControllerInput {
+  projectId: string;
+  machineId: string;
+  container: string;
+}
+
+export interface InstallControllerInput {
+  projectId: string;
+  machineId: string;
+  serverNumber: number;
+  controller: z.infer<typeof ServerControllerSchema>;
+}
+
+type Link = Awaited<ReturnType<typeof requireControllerLink>>;
+
+// Checks server admin rights and audits the outcome, including failures. `describe` sets the
+// details of the audit entry; they must not contain secrets.
+async function audited<T>(
+  serverId: string,
+  action: string,
+  run: (
+    session: Session,
+    describe: (details: Prisma.InputJsonObject) => void,
+  ) => Promise<T>,
+): Promise<ServerResponse<T>> {
+  assertResourceId(serverId);
+  return doServerActionWithAuth(
+    controllerPermissions(serverId),
+    async (session) => {
+      let details: Prisma.InputJsonObject = {};
+      const audit = (error?: string) =>
+        logAudit(
+          session.user.id,
+          serverId,
+          `server.controller.${action}`,
+          details,
+          error,
+        );
+      let result: T;
+      try {
+        result = await run(session, (value) => {
+          details = value;
+        });
+      } catch (error) {
+        await audit(getErrorMessage(error));
+        throw error;
+      }
+      await audit();
+      return result;
+    },
+  );
+}
+
+function assertProjectAccess(session: Session, projectId: string) {
+  if (!hasPermissionSync(session, controllerProjectPermissions(projectId))) {
+    throw new ServerError(
+      "You need admin rights on the cloud project",
+      "Unauthorized",
+    );
+  }
+}
+
+async function onLinkedMachine<T>(
+  serverId: string,
+  run: (conn: Client, link: Link) => Promise<T>,
+): Promise<T> {
+  const link = await requireControllerLink(serverId);
+  return withMachine(link.projectId, link.cloudServerId, (conn) =>
+    run(conn, link),
+  );
+}
+
+// What the container supports right now, and the environment it runs with
+async function inspectController(conn: Client, link: Link) {
+  const output = await runControllerScript(
+    conn,
+    statusScript(link.container, link.type),
+  );
+  const status = parseStatus(output, link.type);
+  if (status.state === "missing") {
+    throw new ServerError(
+      "The controller's container is gone from the machine",
+      "ControllerMissing",
+    );
+  }
+  const env = containerEnv(parseInspect(splitSections(output).inspect));
+  return { status, env, secrets: secretValues(env) };
+}
+
+function assertSupported(supported: boolean, type: ControllerType) {
+  if (!supported) {
+    throw new ServerError(
+      `The panel can't do this for this ${CONTROLLERS[type].label} installation`,
+      "ControllerUnsupported",
+    );
+  }
+}
+
+export async function linkServerController(
+  serverId: string,
+  input: LinkControllerInput,
+): Promise<ServerResponse> {
+  return audited(serverId, "link", async (session, describe) => {
+    const { projectId, machineId } = input;
+    assertResourceId(projectId);
+    assertCloudServerId(machineId);
+    const container = parseInput(containerNameSchema, input.container);
+    describe({ projectId, machineId, container });
+    assertProjectAccess(session, projectId);
+    // The type comes from the machine, so a link never points at some other container
+    const targets = await withMachine(projectId, machineId, async (conn) =>
+      parseTargets(await runControllerScript(conn, TARGETS_SCRIPT)),
+    );
+    const found = targets.find(
+      (target) => target.controller?.container === container,
+    )?.controller;
+    if (!found) {
+      throw new ServerError(
+        "There is no known server controller in that container",
+        "NotFound",
+      );
+    }
+    await saveLink(serverId, projectId, machineId, container, found.type);
+  });
+}
+
+async function saveLink(
+  serverId: string,
+  projectId: string,
+  machineId: string,
+  container: string,
+  type: ControllerType,
+) {
+  const db = getClient();
+  const server = await db.servers.findFirst({
+    where: { id: serverId, deletedAt: null },
+    select: { id: true },
+  });
+  if (!server) throw new ServerError("Server not found", "NotFound");
+  const data = { type, projectId, cloudServerId: machineId, container };
+  await db.serverControllers.upsert({
+    where: { serverId },
+    create: { serverId, ...data },
+    update: data,
+  });
+}
+
+export async function unlinkServerController(
+  serverId: string,
+): Promise<ServerResponse> {
+  return audited(serverId, "unlink", async (_, describe) => {
+    const link = await findControllerLink(serverId);
+    describe({ type: link?.type, container: link?.container });
+    await getClient().serverControllers.deleteMany({ where: { serverId } });
+  });
+}
+
+export async function controllerPowerAction(
+  serverId: string,
+  action: ControllerPowerAction,
+): Promise<ServerResponse> {
+  // Runs before the audit, because the action is part of its name
+  if (!["start", "stop", "restart"].includes(action)) {
+    throw new ServerError("Invalid action", "ValidationError");
+  }
+  return audited(serverId, action, () =>
+    onLinkedMachine(serverId, async (conn, link) => {
+      await runControllerScript(conn, powerScript(link.container, action));
+    }),
+  );
+}
+
+// Returns the versions before and after, null when unknown
+export async function updateServerController(
+  serverId: string,
+): Promise<ServerResponse<{ from: string | null; to: string | null }>> {
+  return audited(serverId, "update", () =>
+    onLinkedMachine(serverId, async (conn, link) => {
+      const { status, secrets } = await inspectController(conn, link);
+      assertSupported(status.capabilities.update, link.type);
+      const sections = splitSections(
+        await runControllerScript(
+          conn,
+          updateScript(link.container, link.type),
+          secrets,
+        ),
+      );
+      return {
+        from: sections.from?.trim() || null,
+        to: sections.to?.trim() || null,
+      };
+    }),
+  );
+}
+
+export async function saveControllerSettings(
+  serverId: string,
+  settings: ControllerSettings,
+): Promise<ServerResponse> {
+  return audited(serverId, "settings", (_, describe) => {
+    const input = parseInput(controllerSettingsSchema, settings);
+    describe({
+      ...input,
+      ...("secret" in input && { secret: input.secret ? "*****" : undefined }),
+    });
+    return onLinkedMachine(serverId, async (conn, link) => {
+      if (input.type !== link.type) {
+        throw new ServerError(
+          "These settings are for another controller",
+          "ValidationError",
+        );
+      }
+      const { status, env, secrets } = await inspectController(conn, link);
+      assertSupported(status.capabilities.settings, link.type);
+      if (input.type === "evosc") {
+        await runControllerScript(
+          conn,
+          evoscWriteSettingsScript(link.container, input),
+          secrets,
+        );
+        return;
+      }
+      await runControllerScript(
+        conn,
+        envScript(link.container, link.type, settingsEnv(input, env)),
+        "secret" in input ? [...secrets, input.secret] : secrets,
+      );
+    });
+  });
+}
+
+// The env file values of a controller's settings; the current environment fills what isn't sent
+function settingsEnv(
+  input: Exclude<ControllerSettings, { type: "evosc" }>,
+  env: Record<string, string>,
+): Record<string, string> {
+  const admins = input.admins.join(",");
+  switch (input.type) {
+    case "pyplanet":
+      return { PY_ADMINS: admins };
+    case "maniacontrol":
+      return { MC_ADMINS: admins };
+    case "minicontrol": {
+      // Without an identifier the stored secret has no use
+      const secret = input.identifier ? input.secret || env.SECRET || "" : "";
+      const { excludedPlugins } = controllerForProvisioning({
+        ...input,
+        secret,
+        excludedPlugins: excludedMiniControlPlugins(env),
+      })!;
+      return {
+        MINI_ADMINS: admins,
+        MINI_CONTACT_INFO: input.contactInfo,
+        MINI_IDENTIFIER: input.identifier,
+        MINI_SECRET: secret,
+        MINI_EXCLUDED_PLUGINS: excludedPlugins.join(","),
+      };
+    }
+  }
+}
+
+// Every plugin that isn't listed gets disabled
+export async function saveControllerPlugins(
+  serverId: string,
+  enabled: string[],
+): Promise<ServerResponse> {
+  return audited(serverId, "plugins", (_, describe) => {
+    const ids = parseInput(controllerPluginIdsSchema, enabled);
+    describe({ enabled: ids });
+    return onLinkedMachine(serverId, async (conn, link) => {
+      const { status, env, secrets } = await inspectController(conn, link);
+      assertSupported(status.capabilities.plugins, link.type);
+      if (link.type !== "minicontrol") {
+        await runControllerScript(
+          conn,
+          writePluginsScript(link.container, link.type, ids),
+          secrets,
+        );
+        return;
+      }
+      if (
+        ids.includes(WORLD_RECORDS_PLUGIN) &&
+        !(env.IDENTIFIER?.trim() && env.SECRET?.trim())
+      ) {
+        throw new ServerError(
+          `MiniControl doesn't start with ${WORLD_RECORDS_PLUGIN} until it has a Trackmania API identifier and secret. Add them in its settings first.`,
+          "ValidationError",
+        );
+      }
+      const known = parsePlugins(
+        await runControllerScript(
+          conn,
+          readPluginsScript(link.container, link.type),
+          secrets,
+        ),
+        link.type,
+      ).map((plugin) => plugin.id);
+      const excluded = [
+        // Exclusions of plugins this version doesn't have stay as they are
+        ...excludedMiniControlPlugins(env).filter((id) => !known.includes(id)),
+        ...known.filter((id) => !ids.includes(id)),
+      ];
+      await runControllerScript(
+        conn,
+        envScript(link.container, link.type, {
+          MINI_EXCLUDED_PLUGINS: excluded.join(","),
+        }),
+        secrets,
+      );
+    });
+  });
+}
+
+// Adds a controller, or replaces the one that runs there
+export async function installServerController(
+  serverId: string,
+  input: InstallControllerInput,
+): Promise<ServerResponse> {
+  return audited(serverId, "install", async (session, describe) => {
+    const { projectId, machineId, serverNumber } = input;
+    assertResourceId(projectId);
+    assertCloudServerId(machineId);
+    assertServerNumber(serverNumber);
+    const controller = parseInput(ServerControllerSchema, input.controller);
+    describe({ projectId, machineId, serverNumber, type: controller.type });
+    assertProjectAccess(session, projectId);
+    const link = await findControllerLink(serverId);
+    if (
+      link &&
+      (link.projectId !== projectId ||
+        link.cloudServerId !== machineId ||
+        !link.container.startsWith(`stack-${serverNumber}-`))
+    ) {
+      throw new ServerError(
+        "Unlink the current controller before installing one elsewhere",
+        "ValidationError",
+      );
+    }
+    const env = installEnv(controller);
+    await withMachine(projectId, machineId, async (conn, machine) => {
+      await changeStack(conn, serverNumber, { type: controller.type, env });
+      await saveLink(
+        serverId,
+        projectId,
+        machineId,
+        stackContainer(serverNumber, controller.type),
+        controller.type,
+      );
+      await tagStack(machine, serverNumber, controller.type);
+    });
+  });
+}
+
+export async function removeServerController(
+  serverId: string,
+): Promise<ServerResponse> {
+  return audited(serverId, "remove", async (session, describe) => {
+    const link = await requireControllerLink(serverId);
+    describe({ type: link.type, container: link.container });
+    assertProjectAccess(session, link.projectId);
+    const serverNumber = Number(link.container.match(/^stack-(\d)-/)?.[1]);
+    assertServerNumber(serverNumber);
+    await withMachine(
+      link.projectId,
+      link.cloudServerId,
+      async (conn, machine) => {
+        await changeStack(conn, serverNumber, null);
+        await getClient().serverControllers.deleteMany({ where: { serverId } });
+        await tagStack(machine, serverNumber, null);
+      },
+    );
+  });
+}
+
+function assertServerNumber(n: number) {
+  if (!Number.isInteger(n) || n < 0 || n > MAX_STACK_NUMBER) {
+    throw new ServerError(
+      "Invalid Trackmania server number",
+      "InvalidTMServerNumber",
+    );
+  }
+}
+
+// The setup form is looser than the settings form, so its values pass the same checks here
+function installEnv(
+  controller: InstallControllerInput["controller"],
+): Record<string, string> {
+  if (controller.type === "evosc") return {};
+  if (controller.type !== "minicontrol") {
+    const settings = parseInput(controllerSettingsSchema, controller);
+    return settings.type === "evosc" ? {} : settingsEnv(settings, {});
+  }
+  const { excludedPlugins, ...rest } = controller;
+  const settings = parseInput(controllerSettingsSchema, rest);
+  const plugins = parseInput(controllerPluginIdsSchema, excludedPlugins);
+  return settings.type === "minicontrol"
+    ? settingsEnv(settings, { EXCLUDED_PLUGINS: plugins.join(",") })
+    : {};
+}
+
+async function changeStack(
+  conn: Client,
+  serverNumber: number,
+  next: { type: ControllerType; env: Record<string, string> } | null,
+) {
+  const facts = parseStackFacts(
+    await runControllerScript(conn, stackFactsScript(serverNumber)),
+  );
+  if (!facts.services.some(({ service }) => service === "dedicated")) {
+    throw new ServerError(
+      "Trackmania server not found on this machine",
+      "CloudStackNotFound",
+    );
+  }
+  const plan = planController(
+    facts,
+    next,
+    stackTemplates(),
+    localControllerDatabase(),
+  );
+  await runControllerScript(
+    conn,
+    applyPlanScript(
+      serverNumber,
+      facts.dir,
+      plan,
+      next?.type ?? null,
+      pyplanetSettings(),
+    ),
+    [
+      plan.env.DB_PASSWORD ?? "",
+      plan.env.DB_ROOT_PASSWORD ?? "",
+      next?.env.MINI_SECRET ?? "",
+    ],
+  );
+}
+
+// The cloud pages read a stack's controller from this tag. The change on the machine is done by
+// now, so a failure (such as a full AWS tag list) only shows up there.
+async function tagStack(
+  { provider, server }: { provider: CloudProvider; server: CloudServer },
+  serverNumber: number,
+  type: ControllerType | null,
+) {
+  const key = `${serverNumber}.servercontroller.type`;
+  const tags = { ...server.tags };
+  if (type) tags[key] = type;
+  else delete tags[key];
+  try {
+    await provider.setTags(server.id, tags);
+  } catch (error) {
+    logger.warn(
+      { meta: { module: "controllers", machineId: server.id }, error },
+      "Could not update the controller tag of a machine",
+    );
+  }
+}

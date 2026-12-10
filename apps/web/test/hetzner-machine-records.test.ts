@@ -12,11 +12,16 @@ const m = vi.hoisted(() => ({
     create: vi.fn(),
     deleteMany: vi.fn(),
   },
+  controllersDeleteMany: vi.fn(),
   getHetznerServer: vi.fn(),
 }));
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/dbclient", () => ({
-  getClient: () => ({ cloudServers: m.cloud, hetznerServers: m.legacy }),
+  getClient: () => ({
+    cloudServers: m.cloud,
+    hetznerServers: m.legacy,
+    serverControllers: { deleteMany: m.controllersDeleteMany },
+  }),
 }));
 vi.mock("@/actions/hetzner/util", () => ({
   getHetznerServer: m.getHetznerServer,
@@ -54,6 +59,7 @@ beforeEach(() => {
   m.legacy.findFirst.mockResolvedValue(null);
   m.legacy.create.mockResolvedValue({});
   m.legacy.deleteMany.mockResolvedValue({ count: 1 });
+  m.controllersDeleteMany.mockResolvedValue({ count: 1 });
   m.getHetznerServer.mockResolvedValue({});
 });
 
@@ -141,6 +147,9 @@ describe("Hetzner machine records", () => {
     });
     expect(m.legacy.deleteMany).toHaveBeenCalledWith({
       where: { hetznerId: 42 },
+    });
+    expect(m.controllersDeleteMany).toHaveBeenCalledWith({
+      where: { projectId: "project-a", cloudServerId: "42" },
     });
   });
 });

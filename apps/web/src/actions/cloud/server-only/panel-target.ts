@@ -11,6 +11,7 @@ import { ServerError } from "@/types/responses";
 import { Session } from "next-auth";
 import "server-only";
 import { logAudit } from "../../database/server-only/audit-logs";
+import { linkProvisionedController } from "./controllers";
 
 export interface PanelTarget {
   createServer?: boolean;
@@ -26,6 +27,7 @@ export async function savePanelServer(
   session: Session,
   target: PanelTarget,
   stack: HetznerServerCache,
+  controller: { serverNumber: number; type: string | undefined },
 ): Promise<{ panelServerId?: string; panelServerError?: string }> {
   const connection = {
     name: stack.name,
@@ -36,6 +38,16 @@ export async function savePanelServer(
     filemanagerUrl: `http://${stack.ip}:${stack.fm_port}`,
     filemanagerPassword: encryptServerPassword(stack.filemanagerPassword),
   };
+  const linkController = (serverId: string) =>
+    linkProvisionedController(
+      serverId,
+      {
+        projectId: stack.projectId,
+        machineId: String(stack.id),
+        serverNumber: controller.serverNumber,
+      },
+      controller.type,
+    );
   try {
     const db = getClient();
     if (target.createServer) {
@@ -46,6 +58,7 @@ export async function savePanelServer(
           userServers: { create: [{ userId: session.user.id, role: "Admin" }] },
         },
       });
+      await linkController(server.id);
       await publishServerEvent({ type: "server.created", serverId: server.id });
       await addPanelServerToGroup(session, server, target);
       return { panelServerId: server.id };
@@ -58,6 +71,7 @@ export async function savePanelServer(
       if (!existing)
         throw new ServerError("Server not found", "ServerNotFound");
       await db.servers.update({ where: { id: existing.id }, data: connection });
+      await linkController(existing.id);
       await publishServerEvent({
         type: "server.updated",
         serverId: existing.id,

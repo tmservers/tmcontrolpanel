@@ -556,6 +556,7 @@ Admins of a server can install plugins from the marketplace on the **Plugins** p
 - [Chat log](docs/chat-log.md): opt in to storing and searching player chat messages.
 - [Outbound webhooks](docs/webhooks.md): configure event deliveries and verify signed requests.
 - [Cloud providers](docs/cloud-providers.md): create servers on Hetzner, Lightsail, EC2 or your own VPS, IAM policies, costs and schedules.
+- [Server controllers](docs/server-controllers.md): manage the PyPlanet, EvoSC, MiniControl or ManiaControl next to a server.
 - [Health watchdog](docs/health-watchdog.md): configure per-server health checks and recovery actions.
 - [Server configuration snapshots](docs/server-snapshots.md): compare, restore, and clone server configurations.
 - [Shared ban lists](docs/group-bans.md): manage and enforce bans across a server group.

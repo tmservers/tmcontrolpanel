@@ -1,0 +1,407 @@
+import {
+  controllerPowerAction,
+  installServerController,
+  linkServerController,
+  removeServerController,
+  saveControllerPlugins,
+  saveControllerSettings,
+  unlinkServerController,
+  updateServerController,
+} from "@/actions/controllers";
+import { envLine } from "@/lib/controllers/scripts";
+import { ServerError } from "@/types/responses";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+
+const SERVER_ADMIN = "servers:s:admin";
+const PROJECT_ADMIN = "hetzner:p:admin";
+const STORED_SECRET = "stored-secret";
+
+const m = vi.hoisted(() => ({
+  session: { user: { id: "u" }, permissions: [] as string[] },
+  link: null as null | Record<string, string>,
+  // Output of each remote script, picked by a piece of its text
+  outputs: [] as [string, string][],
+  run: vi.fn(),
+  machine: vi.fn(),
+  setTags: vi.fn(),
+  audit: vi.fn(),
+  db: {
+    servers: { findFirst: vi.fn() },
+    serverControllers: { upsert: vi.fn(), deleteMany: vi.fn() },
+  },
+}));
+
+vi.mock("server-only", () => ({}));
+vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn() } }));
+vi.mock("@/lib/dbclient", () => ({ getClient: () => m.db }));
+vi.mock("@/services/cloud/servers", () => ({
+  assertCloudServerId: (id: string) => {
+    if (!/^[A-Za-z0-9_-]+$/.test(id)) throw new Error("Invalid server id");
+  },
+}));
+vi.mock("@/lib/utils", () => ({
+  hasPermissionSync: (s: typeof m.session, wanted: string[]) =>
+    wanted.some((x) => s.permissions.includes(x)),
+  getErrorMessage: (e: Error) => e.message,
+  generateRandomString: (length: number) => "r".repeat(length),
+}));
+vi.mock("@/lib/actions", () => ({
+  doServerActionWithAuth: async (
+    wanted: string[],
+    run: (s: typeof m.session) => unknown,
+  ) => {
+    if (!wanted.some((x) => m.session.permissions.includes(x)))
+      return { error: "Unauthorized" };
+    try {
+      return { data: await run(m.session) };
+    } catch (e) {
+      return { error: (e as Error).message };
+    }
+  },
+}));
+vi.mock("@/actions/database/server-only/audit-logs", () => ({
+  logAudit: m.audit,
+}));
+vi.mock("@/actions/cloud/server-only/controllers", () => ({
+  controllerPermissions: (id: string) => [`servers:${id}:admin`],
+  controllerProjectPermissions: (id: string) => [`hetzner:${id}:admin`],
+  findControllerLink: async () => m.link,
+  requireControllerLink: async () => {
+    if (!m.link) throw new Error("Not linked");
+    return m.link;
+  },
+  withMachine: m.machine,
+  runControllerScript: m.run,
+  stackContainer: (n: number, type: string) => `stack-${n}-${type}-1`,
+  stackTemplates: () => ({
+    controllers: {
+      evosc: "services:\n  evosc:\n    image: evosc\n\nvolumes:\n  evosc-data:",
+      maniacontrol: "",
+      minicontrol:
+        "services:\n  minicontrol:\n    image: mini\n\nvolumes:\n  user-data:",
+      pyplanet: "services:\n  pyplanet:\n    image: py\n\nvolumes:\n  py-data:",
+    },
+    mysql: "services:\n  mysql:\n    image: mysql\n\nvolumes:\n  mysql-data:",
+  }),
+  pyplanetSettings: () => "",
+}));
+
+const linked = (type: string) => ({
+  type,
+  projectId: "p",
+  cloudServerId: "m",
+  container: `stack-1-${type}-1`,
+});
+
+const status = (env: string[], keys: string) => `@@now
+1000
+@@inspect
+${JSON.stringify([
+  {
+    Config: { Image: "x", Env: env, Labels: {} },
+    State: {
+      Status: "running",
+      Running: true,
+      Restarting: false,
+      ExitCode: 0,
+      StartedAt: "2026-01-01T00:00:00Z",
+      FinishedAt: "0001-01-01T00:00:00Z",
+    },
+    RestartCount: 0,
+    HostConfig: {},
+    Mounts: [{ Destination: "/app/server" }],
+  },
+])}
+@@compose
+1
+@@envkeys
+${keys}
+@@managed
+1
+@@version
+1.0
+`;
+
+const miniStatus = (env: string[] = []) =>
+  status(env, "MINI_ADMINS MINI_EXCLUDED_PLUGINS");
+
+const mini = {
+  type: "minicontrol" as const,
+  admins: ["one"],
+  contactInfo: "me",
+  identifier: "app",
+  secret: "",
+};
+
+const target = { projectId: "p", machineId: "m" };
+const install = {
+  ...target,
+  serverNumber: 1,
+  controller: { type: "pyplanet" as const, admins: ["one"] },
+};
+
+const STACK_FACTS = `@@dir
+/stacks/stack-1
+@@files
+-f /h/docker-compose.yml
+@@env
+@@services
+dedicated|stack-1-dedicated-1
+`;
+
+const scripts = () => m.run.mock.calls.map((call) => call[1] as string);
+const lastScript = () => scripts().at(-1)!;
+
+beforeEach(() => {
+  vi.clearAllMocks();
+  m.session.permissions = [SERVER_ADMIN, PROJECT_ADMIN];
+  m.link = linked("pyplanet");
+  m.outputs = [];
+  m.run.mockImplementation(
+    async (_: unknown, script: string) =>
+      m.outputs.find(([part]) => script.includes(part))?.[1] ?? "",
+  );
+  m.machine.mockImplementation(
+    async (
+      _p: string,
+      _m: string,
+      run: (conn: object, machine: object) => unknown,
+    ) =>
+      run(
+        {},
+        {
+          provider: { setTags: m.setTags },
+          server: { id: "m", tags: { "1.version": "1" } },
+        },
+      ),
+  );
+  m.setTags.mockResolvedValue(undefined);
+  m.audit.mockResolvedValue(undefined);
+  m.db.servers.findFirst.mockResolvedValue({ id: "s" });
+});
+
+describe("controller action permissions", () => {
+  it.each([
+    ["power", () => controllerPowerAction("s", "restart")],
+    ["update", () => updateServerController("s")],
+    ["settings", () => saveControllerSettings("s", mini)],
+    ["plugins", () => saveControllerPlugins("s", [])],
+    ["link", () => linkServerController("s", { ...target, container: "c" })],
+    ["unlink", () => unlinkServerController("s")],
+    ["install", () => installServerController("s", install)],
+    ["remove", () => removeServerController("s")],
+  ])("refuses %s without server admin rights", async (_, run) => {
+    m.session.permissions = [PROJECT_ADMIN, "servers:other:admin"];
+    expect((await run()).error).toBe("Unauthorized");
+    expect(m.machine).not.toHaveBeenCalled();
+    expect(m.db.serverControllers.deleteMany).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["link", () => linkServerController("s", { ...target, container: "c" })],
+    ["install", () => installServerController("s", install)],
+    ["remove", () => removeServerController("s")],
+  ])("refuses %s without rights on the cloud project", async (_, run) => {
+    m.session.permissions = [SERVER_ADMIN];
+    expect((await run()).error).toContain("cloud project");
+    expect(m.machine).not.toHaveBeenCalled();
+  });
+
+  it("lets a server admin operate a linked controller", async () => {
+    m.session.permissions = [SERVER_ADMIN];
+    expect((await controllerPowerAction("s", "restart")).error).toBeUndefined();
+    expect(lastScript()).toContain("docker restart 'stack-1-pyplanet-1'");
+  });
+});
+
+describe("controller action input", () => {
+  it.each([
+    [
+      "container name",
+      () => linkServerController("s", { ...target, container: "a;id" }),
+    ],
+    [
+      "machine id",
+      () =>
+        linkServerController("s", {
+          ...target,
+          machineId: "../x",
+          container: "c",
+        }),
+    ],
+    [
+      "admin login",
+      () => saveControllerSettings("s", { type: "pyplanet", admins: ["a;id"] }),
+    ],
+    ["plugin id", () => saveControllerPlugins("s", ["$(id)"])],
+    [
+      "server number",
+      () => installServerController("s", { ...install, serverNumber: 10 }),
+    ],
+    [
+      "admin login at install",
+      () =>
+        installServerController("s", {
+          ...install,
+          controller: { type: "maniacontrol", admins: ["$(id)"] },
+        }),
+    ],
+  ])("refuses an invalid %s before SSH", async (_, run) => {
+    expect((await run()).error).toBeTruthy();
+    expect(m.machine).not.toHaveBeenCalled();
+  });
+
+  it("refuses unknown power actions", async () => {
+    await expect(controllerPowerAction("s", "rm" as never)).rejects.toThrow(
+      ServerError,
+    );
+    expect(m.machine).not.toHaveBeenCalled();
+  });
+
+  it("refuses settings of another controller", async () => {
+    const result = await saveControllerSettings("s", mini);
+    expect(result.error).toContain("another controller");
+    expect(m.run).not.toHaveBeenCalled();
+  });
+});
+
+describe("linking", () => {
+  const SCAN = `@@stacks
+stack-1
+@@containers
+stack-1-dedicated-1|evoesports/trackmania:latest|running|stack-1|dedicated|0.0.0.0:5001->5000/tcp
+stack-1-evosc-1|evoesports/evosc:latest|running|stack-1|evosc|
+`;
+
+  it("takes the controller type from the machine", async () => {
+    m.link = null;
+    m.run.mockResolvedValue(SCAN);
+    const result = await linkServerController("s", {
+      ...target,
+      container: "stack-1-evosc-1",
+    });
+    expect(result.error).toBeUndefined();
+    expect(m.db.serverControllers.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { serverId: "s" },
+        update: {
+          type: "evosc",
+          projectId: "p",
+          cloudServerId: "m",
+          container: "stack-1-evosc-1",
+        },
+      }),
+    );
+  });
+
+  it("refuses a container that isn't a controller", async () => {
+    m.run.mockResolvedValue(SCAN);
+    const result = await linkServerController("s", {
+      ...target,
+      container: "stack-1-dedicated-1",
+    });
+    expect(result.error).toContain("no known server controller");
+    expect(m.db.serverControllers.upsert).not.toHaveBeenCalled();
+  });
+});
+
+describe("MiniControl settings and plugins", () => {
+  beforeEach(() => {
+    m.link = linked("minicontrol");
+  });
+
+  it("keeps the stored secret when none is sent", async () => {
+    m.outputs = [["@@envkeys", miniStatus([`SECRET=${STORED_SECRET}`])]];
+    expect((await saveControllerSettings("s", mini)).error).toBeUndefined();
+    expect(lastScript()).toContain(envLine("MINI_SECRET", STORED_SECRET));
+    expect(m.run.mock.calls.at(-1)![2]).toContain(STORED_SECRET);
+  });
+
+  it("drops the secret and world records without an identifier", async () => {
+    m.outputs = [["@@envkeys", miniStatus([`SECRET=${STORED_SECRET}`])]];
+    await saveControllerSettings("s", { ...mini, identifier: "" });
+    expect(lastScript()).toContain(envLine("MINI_SECRET", ""));
+    expect(lastScript()).toContain(
+      envLine("MINI_EXCLUDED_PLUGINS", "tm2020/worldrecords"),
+    );
+  });
+
+  it("refuses world records without API credentials", async () => {
+    m.outputs = [["@@envkeys", miniStatus()]];
+    const result = await saveControllerPlugins("s", ["tm2020/worldrecords"]);
+    expect(result.error).toContain("identifier and secret");
+    expect(m.run).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("installing and removing", () => {
+  it.each([
+    ["project", { projectId: "other" }],
+    ["machine", { cloudServerId: "other" }],
+    ["stack", { container: "stack-2-pyplanet-1" }],
+  ])("refuses to install on another %s than linked", async (_, change) => {
+    m.link = { ...linked("pyplanet"), ...change };
+    const result = await installServerController("s", install);
+    expect(result.error).toContain("Unlink the current controller");
+    expect(m.machine).not.toHaveBeenCalled();
+  });
+
+  it("installs, links and tags, also when tagging fails", async () => {
+    m.link = null;
+    m.outputs = [["@@services", STACK_FACTS]];
+    m.setTags.mockRejectedValue(new Error("too many tags"));
+    expect((await installServerController("s", install)).error).toBeUndefined();
+    expect(m.db.serverControllers.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        update: expect.objectContaining({ container: "stack-1-pyplanet-1" }),
+      }),
+    );
+    expect(m.setTags).toHaveBeenCalledWith("m", {
+      "1.version": "1",
+      "1.servercontroller.type": "pyplanet",
+    });
+  });
+
+  it("refuses a stack without a game server", async () => {
+    m.link = null;
+    m.outputs = [["@@services", STACK_FACTS.replace("dedicated|", "other|")]];
+    const result = await installServerController("s", install);
+    expect(result.error).toContain("not found on this machine");
+    expect(m.run).toHaveBeenCalledTimes(1);
+    expect(m.db.serverControllers.upsert).not.toHaveBeenCalled();
+  });
+
+  it("keeps the link when removing fails on the machine", async () => {
+    m.run.mockRejectedValue(new Error("docker is down"));
+    expect((await removeServerController("s")).error).toBe("docker is down");
+    expect(m.db.serverControllers.deleteMany).not.toHaveBeenCalled();
+    expect(m.setTags).not.toHaveBeenCalled();
+  });
+
+  it("refuses to remove a container the panel didn't set up", async () => {
+    m.link = { ...linked("pyplanet"), container: "my-pyplanet" };
+    expect((await removeServerController("s")).error).toBeTruthy();
+    expect(m.machine).not.toHaveBeenCalled();
+  });
+});
+
+describe("controller audit log", () => {
+  it("records a success and a failure once each, without secrets", async () => {
+    m.link = linked("minicontrol");
+    m.outputs = [["@@envkeys", miniStatus()]];
+    const settings = { ...mini, secret: "new-secret" };
+    await saveControllerSettings("s", settings);
+    expect(m.audit).toHaveBeenCalledTimes(1);
+    expect(m.audit.mock.calls[0].slice(0, 3)).toEqual([
+      "u",
+      "s",
+      "server.controller.settings",
+    ]);
+
+    m.machine.mockRejectedValueOnce(new Error("no route to host"));
+    await saveControllerSettings("s", settings);
+    expect(m.audit).toHaveBeenCalledTimes(2);
+    expect(m.audit.mock.calls[1][4]).toBe("no route to host");
+    expect(JSON.stringify(m.audit.mock.calls)).not.toContain("new-secret");
+  });
+});

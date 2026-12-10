@@ -340,6 +340,7 @@ describe("provisionCustomMachine", () => {
       m.session,
       expect.anything(),
       expect.objectContaining({ name: "own-vps 3", port: 5002, fm_port: 3302 }),
+      { serverNumber: 2, type: undefined },
     );
   });
 

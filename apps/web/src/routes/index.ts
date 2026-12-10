@@ -20,6 +20,7 @@ export const routes = {
     scheduledTasks: "/server/:id/scheduled-tasks",
     webhooks: "/server/:id/webhooks",
     watchdog: "/server/:id/watchdog",
+    controller: "/server/:id/controller",
     statusPage: "/server/:id/status-page",
     snapshots: "/server/:id/snapshots",
   },
@@ -144,6 +145,7 @@ export const routePermissions = {
     scheduledTasks: ["servers:id:admin", "group:servers:id:admin"],
     webhooks: ["servers:id:admin", "group:servers:id:admin"],
     watchdog: ["servers:id:admin", "group:servers:id:admin"],
+    controller: ["servers:id:admin", "group:servers:id:admin"],
     statusPage: ["servers:id:admin", "group:servers:id:admin"],
     snapshots: ["servers:id:admin", "group:servers:id:admin"],
   },
@@ -442,6 +444,17 @@ export const breadCrumbs: {
       },
       {
         label: "Health watchdog",
+      },
+    ],
+  },
+  {
+    path: routes.servers.controller,
+    breadCrumbs: [
+      {
+        label: "Server",
+      },
+      {
+        label: "Server controller",
       },
     ],
   },

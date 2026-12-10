@@ -106,4 +106,7 @@ export async function deleteDBHetznerServer(
     where: { projectId, provider: "hetzner", externalId: String(hetznerId) },
   });
   await db.hetznerServers.deleteMany({ where: { hetznerId } });
+  await db.serverControllers.deleteMany({
+    where: { projectId, cloudServerId: String(hetznerId) },
+  });
 }

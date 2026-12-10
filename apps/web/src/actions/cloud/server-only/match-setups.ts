@@ -4,8 +4,10 @@ import {
 } from "@/actions/filemanager/server-only/files";
 import { type Actor, requirePermission } from "@/lib/actor";
 import { getClient } from "@/lib/dbclient";
+import { callEach } from "@/lib/gbx-batch";
 import { getGbxClient } from "@/lib/gbx-service";
 import { getErrorMessage } from "@/lib/utils";
+import { readServerTheme } from "@/services/database/themes";
 import { listDirectoryAs } from "@/services/filemanager";
 import { ServerError } from "@/types/responses";
 import type { Prisma } from "@tmcontrolpanel/db";
@@ -15,12 +17,14 @@ import {
   type SnapshotSection,
 } from "@tmcontrolpanel/shared";
 import "server-only";
+import { z } from "zod";
 import {
   applySnapshotData,
   captureSnapshotData,
   parseSnapshotData,
   readMapList,
 } from "../../database/server-only/snapshots";
+import { saveServerTheme } from "../../database/server-only/themes";
 
 const MAPS_ROOT = "/UserData/Maps";
 const SCRIPTS_ROOT = "/UserData/Scripts";
@@ -37,6 +41,65 @@ const MAX_FILES = 500;
 const MAX_FOLDER_DEPTH = 8;
 const UPLOAD_BATCH_FILES = 10;
 const UPLOAD_BATCH_BYTES = 25 * MEGABYTE;
+const GUEST_PAGE_SIZE = 1000;
+
+// Stored next to the snapshot; setups saved before these existed have neither
+const setupExtrasSchema = z.object({
+  // Null when the server used the panel's default
+  theme: z.string().nullable().default(null),
+  guests: z.array(z.string()).default([]),
+});
+
+async function readGuests(serverId: string): Promise<string[]> {
+  const client = getGbxClient(serverId);
+  const guests: string[] = [];
+  for (let start = 0; ; start += GUEST_PAGE_SIZE) {
+    const page = await client.call<{ Login: string }[]>(
+      "GetGuestList",
+      GUEST_PAGE_SIZE,
+      start,
+    );
+    guests.push(...page.map((guest) => guest.Login));
+    if (page.length < GUEST_PAGE_SIZE) return guests;
+  }
+}
+
+// Only adds, so guests somebody added by hand stay. Returns what went wrong.
+async function addMissingGuests(
+  serverId: string,
+  guests: string[],
+): Promise<string[]> {
+  if (guests.length === 0) return [];
+  try {
+    const present = new Set(await readGuests(serverId));
+    const missing = guests.filter((login) => !present.has(login));
+    const results = await callEach(
+      getGbxClient(serverId),
+      "AddGuest",
+      missing.map((login) => [login]),
+    );
+    const failed = missing.filter((_, i) => results[i] === null);
+    return failed.length > 0
+      ? [`These guests could not be added: ${failed.join(", ")}`]
+      : [];
+  } catch (error) {
+    return [`The guest list could not be loaded: ${getErrorMessage(error)}`];
+  }
+}
+
+async function applyTheme(
+  actor: Actor,
+  serverId: string,
+  preset: string | null,
+): Promise<string[]> {
+  if (!preset) return [];
+  try {
+    await saveServerTheme(actor.userId, serverId, { preset });
+    return [];
+  } catch (error) {
+    return [`The plugin theme could not be set: ${getErrorMessage(error)}`];
+  }
+}
 
 // Custom modes and the libraries they include; built-in scripts are not files on the server
 async function listScriptFiles(
@@ -69,7 +132,11 @@ export async function captureMatchSetup(
   server: { id: string; name: string },
 ): Promise<{ id: string; files: number; bytes: number }> {
   requirePermission(actor, serverPermissions.admin, server.id);
-  const data = await captureSnapshotData(server.id).catch((error) => {
+  const [data, theme, guests] = await Promise.all([
+    captureSnapshotData(server.id),
+    readServerTheme(server.id),
+    readGuests(server.id),
+  ]).catch((error) => {
     throw new ServerError(
       `Could not read the server's configuration: ${getErrorMessage(error)}`,
       "SnapshotCaptureError",
@@ -81,6 +148,12 @@ export async function captureMatchSetup(
       "MatchSetupEmpty",
     );
   }
+
+  const extras: z.infer<typeof setupExtrasSchema> = {
+    // A match server may not be in the group this theme comes from
+    theme: theme.theme ?? (theme.inheritedFrom ? theme.inherited : null),
+    guests,
+  };
 
   const maps = data.maps.map(
     (map) => `${MAPS_ROOT}/${map.file.replace(/\\/g, "/")}`,
@@ -101,7 +174,7 @@ export async function captureMatchSetup(
       projectId,
       name,
       sourceName: server.name.slice(0, 191),
-      data: data as unknown as Prisma.InputJsonValue,
+      data: { ...data, ...extras } as unknown as Prisma.InputJsonValue,
       createdById: actor.userId,
     },
     select: { id: true },
@@ -163,6 +236,7 @@ export async function applyMatchSetup(
   }
   const data = parseSnapshotData(setup.data);
   data.server.Name = options.serverName;
+  const extras = setupExtrasSchema.parse(setup.data);
 
   let batch: string[] = [];
   let batchBytes = 0;
@@ -198,7 +272,12 @@ export async function applyMatchSetup(
 
   const sections: SnapshotSection[] = ["server", "maps", "game"];
   if (options.includePlugins) sections.push("plugins");
-  const warnings = await applySnapshotData(actor, serverId, data, sections);
+  // Before the plugins, so they start with it
+  const warnings = await applyTheme(actor, serverId, extras.theme);
+  warnings.push(
+    ...(await applySnapshotData(actor, serverId, data, sections)),
+    ...(await addMissingGuests(serverId, extras.guests)),
+  );
   const problem = await findMapOrScriptProblem(serverId, data);
   if (problem) {
     // The caller tries again: a match must not start on the wrong maps or mode
@@ -294,7 +373,7 @@ async function findSettingsProblem(
 }
 
 // A restarted server loads the saved maps and mode itself, but takes its name and other options
-// from the image. Returns what is still wrong, without interrupting a match.
+// from the image and starts with an empty guest list. Returns what is still wrong, without interrupting a match.
 export async function restoreAfterRestart(
   actor: Actor,
   setupId: string,
@@ -313,5 +392,9 @@ export async function restoreAfterRestart(
   return [
     ...(problem ? [problem] : []),
     ...(await applySnapshotData(actor, serverId, data, ["server"])),
+    ...(await addMissingGuests(
+      serverId,
+      setupExtrasSchema.parse(setup.data).guests,
+    )),
   ];
 }

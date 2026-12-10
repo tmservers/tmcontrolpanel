@@ -48,6 +48,9 @@ export interface MatchSetupRow {
   sourceName: string;
   maps: string[];
   script: string;
+  // Null when the source server used the default theme
+  theme: string | null;
+  guests: number;
   files: number;
   bytes: number;
   createdAt: Date;
@@ -144,6 +147,8 @@ export async function getMatchEventsOverview(
         const data = setup.data as {
           maps?: { name: string }[];
           game?: { script?: string };
+          theme?: string | null;
+          guests?: string[];
         };
         const size = sizeOf.get(setup.id);
         return {
@@ -152,6 +157,8 @@ export async function getMatchEventsOverview(
           sourceName: setup.sourceName,
           maps: (data.maps ?? []).map((map) => map.name),
           script: data.game?.script ?? "",
+          theme: data.theme ?? null,
+          guests: data.guests?.length ?? 0,
           files: size?._count ?? 0,
           bytes: size?._sum.size ?? 0,
           createdAt: setup.createdAt,

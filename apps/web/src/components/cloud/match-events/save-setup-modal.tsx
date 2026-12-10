@@ -81,7 +81,8 @@ export default function SaveSetupModal({
         <DialogTitle>Save setup</DialogTitle>
         <DialogDescription>
           The server must be online and have a file manager. Its maps, custom
-          scripts, settings and plugin settings are copied, not its passwords.
+          scripts, settings, plugin settings, plugin theme and guest list are
+          copied, not its passwords.
         </DialogDescription>
       </DialogHeader>
       <Form {...form}>

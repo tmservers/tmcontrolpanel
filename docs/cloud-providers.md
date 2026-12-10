@@ -194,7 +194,7 @@ A match event is a Trackmania server that exists only for a match. The panel cre
 ### Prepare once
 
 1. Under **Server logins**, add your dedicated server logins. A login can be online only once, so you need one for every match server that runs at the same time. Don't add a login that another server uses: the panel only knows about match events. The panel asks Nadeo whether a login works before it saves it. Passwords are stored encrypted.
-2. Configure a normal server the way you want it, then choose **Save setup** under **Setups**. The panel copies its map files, custom scripts, server settings, mode settings and plugin settings. Passwords are not copied. The server must be online and have a file manager. Afterwards you don't need it any more. A setup holds up to 500 files, 12 MB per file and 300 MB in total.
+2. Configure a normal server the way you want it, then choose **Save setup** under **Setups**. The panel copies its map files, custom scripts, server settings, mode settings, plugin settings, plugin theme and guest list. Passwords are not copied. The server must be online and have a file manager. Afterwards you don't need it any more. A setup holds up to 500 files, 12 MB per file and 300 MB in total.
 
 ### Plan an event
 
@@ -221,7 +221,7 @@ You get a notification when the server is ready, when something needs attention 
 - **The machine doesn't come online within 12 minutes:** it is deleted and replaced, at most twice.
 - **Nadeo rejects the login:** the panel uses another free login.
 - **The panel loses the connection to a ready server:** you get a notification after 5 minutes. The machine is kept until the overtime limit, because a match may still be running on it.
-- **The game server restarts:** it comes back with the maps, mode and mode settings of the setup, because the panel saves them as the file the server starts with (`MatchSettings/default.txt`). The panel then puts the name and other server options back and notifies you. Changes you made by hand after the setup was loaded are lost.
+- **The game server restarts:** it comes back with the maps, mode and mode settings of the setup, because the panel saves them as the file the server starts with (`MatchSettings/default.txt`). The panel then puts the name, other server options and the setup's guests back and notifies you. Changes you made by hand after the setup was loaded are lost.
 - **The overtime limit comes close while players are on:** you and the players are warned 15 minutes ahead. Change the end time to keep the server longer.
 - **The panel restarts:** another pass continues within a few minutes and first removes whatever the interrupted step left behind.
 

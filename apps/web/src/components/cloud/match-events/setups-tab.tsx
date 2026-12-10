@@ -13,6 +13,7 @@ import type { MatchSetupRow } from "@/services/cloud/match-events";
 import { IconTrash } from "@tabler/icons-react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { ColumnDef } from "@tanstack/react-table";
+import { listThemePresets } from "@tmcontrolpanel/shared";
 import { useMemo, useState } from "react";
 import { toast } from "sonner";
 
@@ -84,6 +85,14 @@ export default function SetupsTab({
           ),
       },
       {
+        accessorKey: "theme",
+        header: () => <span>Plugin theme</span>,
+        cell: ({ row }) =>
+          listThemePresets().find((p) => p.id === row.original.theme)?.name ??
+          "-",
+      },
+      { accessorKey: "guests", header: () => <span>Guests</span> },
+      {
         id: "files",
         header: () => <span>Files</span>,
         cell: ({ row }) =>
@@ -120,8 +129,8 @@ export default function SetupsTab({
   return (
     <div className="flex flex-col gap-2">
       <p className="text-sm text-muted-foreground">
-        A setup is a copy of a server&apos;s maps, scripts and settings. Match
-        servers start from it.
+        A setup is a copy of a server&apos;s maps, scripts, settings, plugin
+        theme and guest list. Match servers start from it.
       </p>
       {setups.length === 0 ? (
         <Card className="p-4 text-sm text-muted-foreground">

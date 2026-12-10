@@ -18,34 +18,39 @@ export async function getServerTheme(
 ): Promise<ServerResponse<ServerThemeOverview>> {
   return doServerActionWithAuth(
     [`servers:${serverId}:admin`, `group:servers:${serverId}:admin`],
-    async () => {
-      const server = await getClient().servers.findFirst({
-        where: { id: serverId, deletedAt: null },
-        select: {
-          theme: true,
-          groupServers: {
-            where: { group: { deletedAt: null } },
-            select: {
-              group: { select: { name: true, theme: true, createdAt: true } },
-            },
-          },
-        },
-      });
-      if (!server) throw new ServerError("Server not found", "NotFound");
-
-      // Same order as the GBX service: the oldest group with a theme wins
-      const group = server.groupServers
-        .map((gs) => gs.group)
-        .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
-        .map((g) => ({ name: g.name, theme: parseThemeSetting(g.theme) }))
-        .find((g) => g.theme);
-      const serverTheme = parseThemeSetting(server.theme);
-
-      return {
-        theme: serverTheme,
-        inherited: group?.theme ?? DEFAULT_PRESET_ID,
-        inheritedFrom: group?.name ?? null,
-      };
-    },
+    () => readServerTheme(serverId),
   );
+}
+
+// Without a permission check, for callers that did their own
+export async function readServerTheme(
+  serverId: string,
+): Promise<ServerThemeOverview> {
+  const server = await getClient().servers.findFirst({
+    where: { id: serverId, deletedAt: null },
+    select: {
+      theme: true,
+      groupServers: {
+        where: { group: { deletedAt: null } },
+        select: {
+          group: { select: { name: true, theme: true, createdAt: true } },
+        },
+      },
+    },
+  });
+  if (!server) throw new ServerError("Server not found", "NotFound");
+
+  // Same order as the GBX service: the oldest group with a theme wins
+  const group = server.groupServers
+    .map((gs) => gs.group)
+    .sort((a, b) => a.createdAt.getTime() - b.createdAt.getTime())
+    .map((g) => ({ name: g.name, theme: parseThemeSetting(g.theme) }))
+    .find((g) => g.theme);
+  const serverTheme = parseThemeSetting(server.theme);
+
+  return {
+    theme: serverTheme,
+    inherited: group?.theme ?? DEFAULT_PRESET_ID,
+    inheritedFrom: group?.name ?? null,
+  };
 }

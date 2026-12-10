@@ -30,6 +30,7 @@ const m = vi.hoisted(() => ({
   publish: vi.fn(),
   notify: vi.fn(),
   audit: vi.fn(),
+  editAfterRead: false,
 }));
 
 vi.mock("server-only", () => ({}));
@@ -37,11 +38,19 @@ vi.mock("@/lib/dbclient", () => ({
   getClient: () => ({
     $transaction: (work: Promise<unknown>[]) => Promise.all(work),
     matchEvents: {
-      findMany: async () => [{ ...m.event }],
+      findMany: async () => {
+        const found = { ...m.event };
+        if (m.editAfterRead) {
+          m.editAfterRead = false;
+          m.event.updatedAt = new Date(Date.now() + 1);
+        }
+        return [found];
+      },
       findUniqueOrThrow: async () => ({ ...m.event }),
       updateMany: async ({ where, data }: { where: Row; data: Row }) => {
         const matches = [
           "status",
+          "updatedAt",
           "leaseToken",
           "warnedAt",
           "bootedAt",
@@ -173,6 +182,7 @@ beforeEach(() => {
     readyAt: null,
     lastActiveAt: null,
     createdById: "user",
+    updatedAt: new Date(0),
   };
   m.provider.kind = "ec2";
   m.provider.listServers.mockResolvedValue([]);
@@ -209,6 +219,13 @@ beforeEach(() => {
 });
 
 describe("creating the machine", () => {
+  it("does not create an event edited after the pass read it", async () => {
+    m.editAfterRead = true;
+    await runMatchEventTick();
+    expect(m.provision).not.toHaveBeenCalled();
+    expect(m.event.status).toBe("scheduled");
+  });
+
   it("creates it with the stored login and links an encrypted panel server", async () => {
     await runMatchEventTick();
     expect(m.provision.mock.calls[0][2]).toMatchObject({

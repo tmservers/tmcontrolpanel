@@ -68,13 +68,22 @@ export const loginRejected = async (
 export async function findFreeLogin(
   projectId: string,
   times: EventTimes,
-  options: { exceptEventId?: string; skip?: string } = {},
+  options: {
+    exceptEventId?: string;
+    skip?: string;
+    // Tried first
+    preferId?: string | null;
+  } = {},
 ): Promise<{ login: MatchServerLogins | null; rejected: string[] }> {
   const busy = await busyLogins(times, options.exceptEventId);
   const logins = await getClient().matchServerLogins.findMany({
     where: { projectId },
     orderBy: { createdAt: "asc" },
   });
+  logins.sort(
+    (a, b) =>
+      Number(b.id === options.preferId) - Number(a.id === options.preferId),
+  );
   const rejected: string[] = [];
   for (const login of logins) {
     if (busy.has(login.login) || login.login === options.skip) continue;

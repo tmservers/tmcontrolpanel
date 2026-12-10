@@ -177,6 +177,8 @@ async function claim(
     where: {
       id: event.id,
       status: event.status,
+      // Edited after this pass read it: the next pass uses the new settings
+      ...(event.status === "scheduled" && { updatedAt: event.updatedAt }),
       OR: [{ leaseUntil: null }, { leaseUntil: { lt: now } }],
     },
     data: {

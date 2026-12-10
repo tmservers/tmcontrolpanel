@@ -25,7 +25,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { toast } from "sonner";
 import ChangeEndModal from "./change-end-modal";
-import { CHANGEABLE_STATUSES, RUNNING_STATUSES } from "./helpers";
+import { RUNNING_STATUSES } from "./helpers";
 import PlanEventModal from "./plan-event-modal";
 
 type Confirm = "cancel" | "end" | "reload";
@@ -47,11 +47,12 @@ export default function EventRowActions({
   const [confirm, setConfirm] = useState<Confirm | null>(null);
   const [isChangeOpen, setIsChangeOpen] = useState(false);
   const [isDuplicateOpen, setIsDuplicateOpen] = useState(false);
+  const [isEditOpen, setIsEditOpen] = useState(false);
 
+  // Once the machine is being created, only the end can still move
+  const canEdit = canManage && event.status === "scheduled";
   const canChangeEnd =
-    canManage &&
-    CHANGEABLE_STATUSES.includes(event.status) &&
-    !event.endRequested;
+    canManage && RUNNING_STATUSES.includes(event.status) && !event.endRequested;
   const canReload =
     canManage &&
     event.status === "ready" &&
@@ -175,6 +176,11 @@ export default function EventRowActions({
               Load setup again
             </DropdownMenuItem>
           )}
+          {canEdit && (
+            <DropdownMenuItem onClick={() => setIsEditOpen(true)}>
+              Edit event
+            </DropdownMenuItem>
+          )}
           {canChangeEnd && (
             <DropdownMenuItem onClick={() => setIsChangeOpen(true)}>
               Change end time
@@ -216,6 +222,16 @@ export default function EventRowActions({
 
       <Modal isOpen={isChangeOpen} setIsOpen={setIsChangeOpen}>
         <ChangeEndModal data={{ projectId, event }} />
+      </Modal>
+
+      <Modal
+        isOpen={isEditOpen}
+        setIsOpen={setIsEditOpen}
+        closeOnBackdropClick={false}
+      >
+        <PlanEventModal
+          data={{ projectId, setups, loginCount, editOf: event }}
+        />
       </Modal>
 
       <Modal

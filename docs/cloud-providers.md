@@ -206,6 +206,8 @@ Choose a setup, plan, location, start and end. Optionally choose a group whose m
 
 The panel picks a free login and refuses the event when every login is in use around that time, including overtime.
 
+Until the panel starts creating the machine, you can change everything with **Edit event** in the event's menu. After that, you can only change the end time.
+
 ### During and after the event
 
 After loading the setup, the panel reads back the mode script, the map list and its order. Only when they match the setup is the server ready, on the first map. Otherwise it tries again, up to five times, and then notifies you.

@@ -1,6 +1,9 @@
 "use client";
 
-import { createMatchEvent } from "@/actions/cloud/match-events";
+import {
+  createMatchEvent,
+  updateMatchEvent,
+} from "@/actions/cloud/match-events";
 import FormElement from "@/components/form/form-element";
 import type { DefaultModalProps } from "@/components/modals/default-props";
 import { ModalContent } from "@/components/modals/modal";
@@ -31,7 +34,12 @@ import type {
 } from "@/services/cloud/match-events";
 import { ServerError } from "@/types/responses";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { IconChevronDown, IconLoader2, IconPlus } from "@tabler/icons-react";
+import {
+  IconCheck,
+  IconChevronDown,
+  IconLoader2,
+  IconPlus,
+} from "@tabler/icons-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
@@ -54,6 +62,8 @@ export interface PlanEventData {
   loginCount: number;
   // An event to copy from
   duplicateOf?: MatchEventRow;
+  // A planned event to change
+  editOf?: MatchEventRow;
 }
 
 export default function PlanEventModal({
@@ -65,7 +75,11 @@ export default function PlanEventModal({
     <ModalContent className="sm:max-w-[min(40rem,calc(100vw-2rem))]">
       <DialogHeader className="pr-6">
         <DialogTitle>
-          {data.duplicateOf ? "Duplicate match event" : "Plan match event"}
+          {data.editOf
+            ? "Edit match event"
+            : data.duplicateOf
+              ? "Duplicate match event"
+              : "Plan match event"}
         </DialogTitle>
         <DialogDescription>
           The panel creates a server before the start and deletes it after the
@@ -155,7 +169,7 @@ function initialValues(
   locations: CloudLocation[],
   allowedGroups: string[],
 ): PlanEventFormValues {
-  const source = data.duplicateOf;
+  const source = data.editOf ?? data.duplicateOf;
   const location = locations.some((l) => l.id === source?.location)
     ? source!.location
     : (locations[0]?.id ?? "");
@@ -167,7 +181,9 @@ function initialValues(
 
   let startsAt: Date;
   let endsAt: Date;
-  if (source) {
+  if (data.editOf) {
+    ({ startsAt, endsAt } = data.editOf);
+  } else if (source) {
     ({ startsAt, endsAt } = nextWeekSlot(source.startsAt, source.endsAt));
   } else {
     startsAt = new Date();
@@ -188,6 +204,7 @@ function initialValues(
         ? source.groupId
         : "",
     joinPassword: "",
+    removeJoinPassword: false,
     includePlugins: source?.includePlugins ?? false,
     allowFallback: source?.allowFallback ?? true,
     startsAt: toLocalInput(startsAt),
@@ -210,7 +227,13 @@ function PlanEventForm({
   closeModal?: () => void;
 }) {
   const queryClient = useQueryClient();
-  const { groups } = usePanelTargets();
+  const { editOf } = data;
+  const { groups: ownGroups } = usePanelTargets();
+  // Keeps a group that this user doesn't manage
+  const groups =
+    editOf?.groupId && !ownGroups.some((g) => g.id === editOf.groupId)
+      ? [...ownGroups, { id: editOf.groupId, name: "Current group" }]
+      : ownGroups;
   const [clears, setClears] = useState(0);
   const [timingOpen, setTimingOpen] = useState(false);
 
@@ -224,10 +247,11 @@ function PlanEventForm({
     ),
   });
 
-  const [location, serverType, groupId] = form.watch([
+  const [location, serverType, groupId, removeJoinPassword] = form.watch([
     "location",
     "serverType",
     "groupId",
+    "removeJoinPassword",
   ]);
   const [startsAt, endsAt, lead, idle, overtime] = form.watch([
     "startsAt",
@@ -252,23 +276,30 @@ function PlanEventForm({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [location]);
 
-  async function onSubmit(values: PlanEventFormValues) {
+  async function onSubmit({
+    removeJoinPassword: removePassword,
+    ...values
+  }: PlanEventFormValues) {
+    const input = {
+      ...values,
+      groupId: values.groupId || undefined,
+      // For an edit, undefined keeps the password and an empty one removes it
+      joinPassword: removePassword ? "" : values.joinPassword || undefined,
+      startsAt: fromLocalInput(values.startsAt).toISOString(),
+      endsAt: fromLocalInput(values.endsAt).toISOString(),
+    };
     try {
-      const { error } = await createMatchEvent(data.projectId, {
-        ...values,
-        groupId: values.groupId || undefined,
-        joinPassword: values.joinPassword || undefined,
-        startsAt: fromLocalInput(values.startsAt).toISOString(),
-        endsAt: fromLocalInput(values.endsAt).toISOString(),
-      });
-      if (error) throw new ServerError(error, "CreateMatchEventError");
-      toast.success("Match event planned");
+      const { error } = editOf
+        ? await updateMatchEvent(data.projectId, editOf.id, input)
+        : await createMatchEvent(data.projectId, input);
+      if (error) throw new ServerError(error, "SaveMatchEventError");
+      toast.success(editOf ? "Match event saved" : "Match event planned");
       await queryClient.invalidateQueries({
         queryKey: queryKeys.cloud.matchEvents(data.projectId),
       });
       closeModal?.();
     } catch (error) {
-      toast.error("Failed to plan match event", {
+      toast.error(`Failed to ${editOf ? "save" : "plan"} match event`, {
         description: getErrorMessage(error),
       });
     }
@@ -363,9 +394,21 @@ function PlanEventForm({
           label="Join password"
           type="password"
           autoComplete="new-password"
-          description="Optional. Players need it to join. No spaces."
+          description={
+            editOf?.hasJoinPassword
+              ? "Leave empty to keep the current password. No spaces."
+              : "Optional. Players need it to join. No spaces."
+          }
+          isDisabled={removeJoinPassword}
           rootClassName="max-w-full"
         />
+        {editOf?.hasJoinPassword && (
+          <FormElement
+            name="removeJoinPassword"
+            type="switch"
+            placeholder="Remove the join password"
+          />
+        )}
 
         <div className="grid gap-4 sm:grid-cols-2">
           <FormElement
@@ -454,10 +497,12 @@ function PlanEventForm({
         <Button type="submit" className="sm:self-end" disabled={isSubmitting}>
           {isSubmitting ? (
             <IconLoader2 className="animate-spin" />
+          ) : editOf ? (
+            <IconCheck />
           ) : (
             <IconPlus />
           )}
-          {data.duplicateOf ? "Plan copy" : "Plan event"}
+          {editOf ? "Save" : data.duplicateOf ? "Plan copy" : "Plan event"}
         </Button>
       </form>
     </Form>

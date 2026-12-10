@@ -11,6 +11,7 @@ import {
   matchLoginSchema,
   matchSetupSchema,
   MAX_EVENT_HOURS,
+  type EventTimes,
   type MatchEventInput,
   type MatchLoginInput,
   type MatchSetupInput,
@@ -172,6 +173,69 @@ export async function deleteMatchSetup(
   );
 }
 
+const eventTimes = (input: MatchEventInput): EventTimes => {
+  const times = {
+    startsAt: new Date(input.startsAt),
+    endsAt: new Date(input.endsAt),
+    leadMinutes: input.leadMinutes,
+    idleMinutes: input.idleMinutes,
+    maxOvertimeMinutes: input.maxOvertimeMinutes,
+  };
+  if (times.endsAt.getTime() <= Date.now()) {
+    throw new ServerError("The end is in the past", "ValidationError");
+  }
+  return times;
+};
+
+async function assertSetupAndPlan(projectId: string, input: MatchEventInput) {
+  const setup = await getClient().matchSetups.findFirst({
+    where: { id: input.setupId, projectId },
+    select: { id: true },
+  });
+  if (!setup) throw new ServerError("Match setup not found", "NotFound");
+
+  const provider = await assertProvisioningProject(projectId);
+  const type = (await provider.listServerTypes()).find(
+    (t) => t.id === input.serverType,
+  );
+  if (
+    !type ||
+    // The dedicated server doesn't run on ARM
+    type.architecture !== "x86" ||
+    !type.prices.some((price) => price.location === input.location)
+  ) {
+    throw new ServerError(
+      "This plan is not available at this location",
+      "CloudServerTypeUnavailable",
+    );
+  }
+}
+
+// Call it inside withLoginLock
+async function requireFreeLogin(
+  projectId: string,
+  times: EventTimes,
+  options?: Parameters<typeof findFreeLogin>[2],
+) {
+  const { login, rejected } = await findFreeLogin(projectId, times, options);
+  if (!login) {
+    throw new ServerError(
+      rejected.length > 0
+        ? `No login is free around that time, and Nadeo rejects ${rejected.join(", ")}. Add it again with the right password.`
+        : "All dedicated server logins are in use around that time. Add another login or pick another time.",
+      "MatchLoginsBusy",
+    );
+  }
+  return login;
+}
+
+// Everything was checked just now; a later event is checked again before its start
+const checkedAtSave = (times: EventTimes): Date | null =>
+  machineWindow(times).from.getTime() - Date.now() <=
+  CHECK_AHEAD_MINUTES * 60_000
+    ? new Date()
+    : null;
+
 export async function createMatchEvent(
   projectId: string,
   data: MatchEventInput,
@@ -182,58 +246,20 @@ export async function createMatchEvent(
     async (session) => {
       requireServerCredentialsKey();
       const input = parseInput(matchEventSchema, data);
-      const times = {
-        startsAt: new Date(input.startsAt),
-        endsAt: new Date(input.endsAt),
-        leadMinutes: input.leadMinutes,
-        idleMinutes: input.idleMinutes,
-        maxOvertimeMinutes: input.maxOvertimeMinutes,
-      };
-      if (times.endsAt.getTime() <= Date.now()) {
-        throw new ServerError("The end is in the past", "ValidationError");
-      }
+      const times = eventTimes(input);
       await authorizePanelTarget(session, {
         createServer: true,
         groupId: input.groupId,
       });
-      const db = getClient();
-      const setup = await db.matchSetups.findFirst({
-        where: { id: input.setupId, projectId },
-        select: { id: true },
-      });
-      if (!setup) throw new ServerError("Match setup not found", "NotFound");
-
-      const provider = await assertProvisioningProject(projectId);
-      const type = (await provider.listServerTypes()).find(
-        (t) => t.id === input.serverType,
-      );
-      if (
-        !type ||
-        // The dedicated server doesn't run on ARM
-        type.architecture !== "x86" ||
-        !type.prices.some((price) => price.location === input.location)
-      ) {
-        throw new ServerError(
-          "This plan is not available at this location",
-          "CloudServerTypeUnavailable",
-        );
-      }
+      await assertSetupAndPlan(projectId, input);
 
       const event = await withLoginLock(async () => {
-        const { login, rejected } = await findFreeLogin(projectId, times);
-        if (!login) {
-          throw new ServerError(
-            rejected.length > 0
-              ? `No login is free around that time, and Nadeo rejects ${rejected.join(", ")}. Add it again with the right password.`
-              : "All dedicated server logins are in use around that time. Add another login or pick another time.",
-            "MatchLoginsBusy",
-          );
-        }
-        return db.matchEvents.create({
+        const login = await requireFreeLogin(projectId, times);
+        return getClient().matchEvents.create({
           data: {
             projectId,
             name: input.name,
-            setupId: setup.id,
+            setupId: input.setupId,
             loginId: login.id,
             groupId: input.groupId,
             serverType: input.serverType,
@@ -243,12 +269,7 @@ export async function createMatchEvent(
               : null,
             includePlugins: input.includePlugins,
             allowFallback: input.allowFallback,
-            // Everything was checked just now; a later event is checked again before its start
-            checkedAt:
-              machineWindow(times).from.getTime() - Date.now() <=
-              CHECK_AHEAD_MINUTES * 60_000
-                ? new Date()
-                : null,
+            checkedAt: checkedAtSave(times),
             ...times,
             createdById: session.user.id,
           },
@@ -261,6 +282,83 @@ export async function createMatchEvent(
         joinPassword: input.joinPassword ? "*****" : undefined,
       });
       return event;
+    },
+  );
+}
+
+// Changes an event whose machine isn't being created yet. Without a join password the current
+// one stays; an empty one removes it.
+export async function updateMatchEvent(
+  projectId: string,
+  eventId: string,
+  data: MatchEventInput,
+): Promise<ServerResponse> {
+  assertResourceId(projectId);
+  assertResourceId(eventId);
+  return doServerActionWithAuth(
+    managePermissions(projectId),
+    async (session) => {
+      requireServerCredentialsKey();
+      const input = parseInput(matchEventSchema, data);
+      const times = eventTimes(input);
+      const db = getClient();
+      const event = await db.matchEvents.findFirst({
+        where: { id: eventId, projectId },
+        select: { status: true, groupId: true, loginId: true },
+      });
+      if (!event) throw new ServerError("Match event not found", "NotFound");
+      const started = () =>
+        new ServerError(
+          "Only a planned event can be edited, and this one has already started or is over",
+          "MatchEventNotScheduled",
+        );
+      if (event.status !== "scheduled") throw started();
+      // Somebody who doesn't manage the current group can still edit the rest
+      if (input.groupId && input.groupId !== event.groupId) {
+        await authorizePanelTarget(session, {
+          createServer: true,
+          groupId: input.groupId,
+        });
+      }
+      await assertSetupAndPlan(projectId, input);
+
+      await withLoginLock(async () => {
+        const login = await requireFreeLogin(projectId, times, {
+          exceptEventId: eventId,
+          preferId: event.loginId,
+        });
+        const { count } = await db.matchEvents.updateMany({
+          where: { id: eventId, projectId, status: "scheduled" },
+          data: {
+            name: input.name,
+            setupId: input.setupId,
+            loginId: login.id,
+            groupId: input.groupId ?? null,
+            serverType: input.serverType,
+            location: input.location,
+            ...(input.joinPassword !== undefined && {
+              joinPassword: input.joinPassword
+                ? encryptServerPassword(input.joinPassword)
+                : null,
+            }),
+            includePlugins: input.includePlugins,
+            allowFallback: input.allowFallback,
+            ...times,
+            checkedAt: checkedAtSave(times),
+            attempts: 0,
+            note: null,
+            // A check of the old settings that still runs must not save its result
+            leaseToken: null,
+            leaseUntil: null,
+          },
+        });
+        if (count === 0) throw started();
+      });
+      await logAudit(session.user.id, projectId, "cloud.match-event.update", {
+        ...input,
+        id: eventId,
+        joinPassword: input.joinPassword ? "*****" : input.joinPassword,
+      });
     },
   );
 }

@@ -32,10 +32,6 @@ export const RUNNING_STATUSES: MatchEventStatus[] = [
   "configuring",
   "ready",
 ];
-export const CHANGEABLE_STATUSES: MatchEventStatus[] = [
-  "scheduled",
-  ...RUNNING_STATUSES,
-];
 
 export function statusLabel(event: MatchEventRow): string {
   return event.endRequested && RUNNING_STATUSES.includes(event.status)

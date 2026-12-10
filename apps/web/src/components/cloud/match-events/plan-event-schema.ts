@@ -8,6 +8,7 @@ export const planEventFormSchema = matchEventSchema
     startsAt: z.string().min(1, "Start is required"),
     endsAt: z.string().min(1, "End is required"),
     groupId: z.string().optional(),
+    removeJoinPassword: z.boolean(),
   })
   .superRefine((event, ctx) => {
     const start = new Date(event.startsAt).getTime();

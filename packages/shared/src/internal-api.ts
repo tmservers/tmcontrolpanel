@@ -50,6 +50,8 @@ export const internalPaths = {
   stopReconnect: (id: string) => `/internal/servers/${id}/stop-reconnect`,
   disconnect: (id: string) => `/internal/servers/${id}/disconnect`,
   resendManialinks: (id: string) => `/internal/servers/${id}/manialinks/resend`,
+  clearControllerUi: (id: string) =>
+    `/internal/servers/${id}/controller-ui/clear`,
   reloadPlugins: (id: string) => `/internal/servers/${id}/plugins/reload`,
   gbxCall: (id: string) => `/internal/servers/${id}/gbx/call`,
   gbxMulticall: (id: string) => `/internal/servers/${id}/gbx/multicall`,

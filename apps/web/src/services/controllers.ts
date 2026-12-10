@@ -15,6 +15,7 @@ import {
   type ControllerSettingsView,
   type ControllerStatus,
   type ControllerTarget,
+  type PyplanetAdmin,
   type ServerControllerInfo,
 } from "@/lib/controllers/definitions";
 import {
@@ -31,6 +32,7 @@ import {
   TARGETS_SCRIPT,
   evoscReadSettingsScript,
   logsScript,
+  pyplanetReadAdminsScript,
   readPluginsScript,
   splitSections,
   statusScript,
@@ -194,6 +196,23 @@ export async function getServerControllerSettings(
         return {
           settings: { type, ...stored },
           hasSecret: false,
+        };
+      }
+      if (type === "pyplanet") {
+        const output = await runControllerScript(
+          conn,
+          pyplanetReadAdminsScript(container),
+        );
+        const { admins, names, owners } = parseResult<{
+          admins: PyplanetAdmin[];
+          names: Record<string, string>;
+          owners: string[];
+        }>(output);
+        const live = splitSections(output).live?.trim() === "1";
+        return {
+          settings: { type, admins },
+          hasSecret: false,
+          pyplanet: { names, owners, live },
         };
       }
       const output = await runControllerScript(

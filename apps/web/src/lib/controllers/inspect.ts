@@ -6,6 +6,7 @@ import type {
   ControllerTarget,
   ControllerType,
 } from "./definitions";
+import { PYPLANET_APP } from "./pyplanet-app";
 import { splitSections } from "./scripts";
 
 // Turns the output of the scripts into what the panel shows
@@ -233,15 +234,10 @@ const CONTACT_PREFIX = "MiniControl / ";
 
 // Settings the running container got through its environment
 export function settingsFromEnv(
-  type: Exclude<ControllerType, "evosc">,
+  type: Exclude<ControllerType, "evosc" | "pyplanet">,
   env: Record<string, string>,
 ): { settings: ControllerSettings; hasSecret: boolean } {
   switch (type) {
-    case "pyplanet":
-      return {
-        settings: { type, admins: list(env.PY_ADMINS) },
-        hasSecret: false,
-      };
     case "maniacontrol":
       return {
         settings: { type, admins: list(env.MASTERADMINS) },
@@ -264,6 +260,9 @@ export function settingsFromEnv(
     }
   }
 }
+
+export const pyplanetOwners = (env: Record<string, string>) =>
+  list(env.PY_ADMINS);
 
 export const excludedMiniControlPlugins = (env: Record<string, string>) =>
   list(env.EXCLUDED_PLUGINS);
@@ -294,7 +293,10 @@ const DISPLAY_NAMES: Record<ControllerType, (id: string) => string> = {
     (id.split("\\").at(-1) ?? id).replace(/Plugin$/, "") || id,
   minicontrol: (id) => id,
   // pyplanet.apps.contrib.local_records -> local_records
-  pyplanet: (id) => id.replace(/^pyplanet\.apps\.contrib\./, ""),
+  pyplanet: (id) =>
+    id === PYPLANET_APP
+      ? "TMControlPanel admin changes"
+      : id.replace(/^pyplanet\.apps\.contrib\./, ""),
 };
 
 // Sorted, because controllers list enabled plugins first and rows would move after every save
@@ -316,10 +318,11 @@ function readPlugins(output: string, type: ControllerType): ControllerPlugin[] {
   }
   const plugins =
     parseResult<(Omit<ControllerPlugin, "name"> & { name?: string })[]>(output);
-  return plugins.map(({ id, name, enabled }) => ({
+  return plugins.map(({ id, name, enabled, requires }) => ({
     id,
     name: name ?? DISPLAY_NAMES[type](id),
     enabled,
+    ...(requires?.length && { requires }),
   }));
 }
 

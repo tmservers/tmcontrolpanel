@@ -11,6 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import AdminLoginList from "@/forms/controllers/user-login-field";
 import { IconPlus, IconTrash } from "@tabler/icons-react";
 import { useSession } from "next-auth/react";
 import { useFormContext, useWatch } from "react-hook-form";
@@ -122,12 +123,7 @@ export default function ControllerFields() {
       </div>
 
       {type && type !== "evosc" && (
-        <StringList
-          name="serverController.admins"
-          label="Admins"
-          item="admin"
-          placeholder="Enter admin login"
-        />
+        <AdminLoginList name="serverController.admins" />
       )}
 
       {type === "minicontrol" && (
@@ -166,7 +162,7 @@ export default function ControllerFields() {
   );
 }
 
-export function StringList({
+function StringList({
   name,
   label,
   item,

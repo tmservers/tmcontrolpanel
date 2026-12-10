@@ -86,6 +86,29 @@ describe("UiModules", () => {
     });
   });
 
+  it("reads the version PyPlanet sets as a JSON array", async () => {
+    const { uiModules } = setup({ version: '["3.7.0"]' });
+    expect(await uiModules.getState()).toMatchObject({
+      supported: true,
+      apiVersion: "3.7.0",
+    });
+  });
+
+  it("restores the defaults and then the saved layout", async () => {
+    const { uiModules, calls } = setup({
+      repository: {
+        find: async () => [{ id: "Race_Chrono", visible: false }],
+      },
+    });
+    await uiModules.restore();
+    const methods = calls.map(([method]) => method);
+    const reset = methods.indexOf("Common.UIModules.ResetProperties");
+    expect(reset).toBeGreaterThan(-1);
+    expect(
+      methods.lastIndexOf("Common.UIModules.SetProperties"),
+    ).toBeGreaterThan(reset);
+  });
+
   it("does not query module properties below the minimum API version", async () => {
     const { uiModules, calls } = setup({ version: "3.1.0" });
     const state = await uiModules.getState();

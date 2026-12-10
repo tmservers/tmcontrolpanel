@@ -54,6 +54,13 @@ export const runtimeOps = {
     await r.manialinks.resendAll();
     return null;
   },
+  clearControllerUi: async (r: ServerRuntime) => {
+    await gbxOperation(async () => {
+      await r.manialinks.hideForeign();
+      await r.uiModules.restore();
+    });
+    return null;
+  },
   reloadPlugins: async (r: ServerRuntime) => {
     await r.reloadPlugins();
     return null;

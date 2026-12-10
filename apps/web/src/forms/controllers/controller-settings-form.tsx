@@ -4,11 +4,11 @@ import { saveControllerSettings } from "@/actions/controllers";
 import FormElement from "@/components/form/form-element";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
-import { StringList } from "@/forms/admin/cloud/quick-setup/controller-fields";
 import { queryKeys } from "@/lib/api-client/query";
 import {
   CONTROLLERS,
   controllerSettingsSchema,
+  keptOwners,
   type ControllerSettings,
   type ControllerSettingsView,
 } from "@/lib/controllers/definitions";
@@ -17,42 +17,50 @@ import { ServerError } from "@/types/responses";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { IconDeviceFloppy } from "@tabler/icons-react";
 import { useQueryClient } from "@tanstack/react-query";
-import { useForm, type Resolver } from "react-hook-form";
+import { useForm, useWatch } from "react-hook-form";
 import { toast } from "sonner";
-
-// Empty list rows would fail the login check, so they go before validation
-const withoutEmptyRows = (values: ControllerSettings): ControllerSettings => ({
-  ...values,
-  admins: (values.admins ?? []).map((a) => a.trim()).filter(Boolean),
-});
-
-const resolver: Resolver<ControllerSettings> = (values, context, options) =>
-  zodResolver(controllerSettingsSchema)(
-    withoutEmptyRows(values),
-    context,
-    options,
-  );
+import PyplanetAdminList from "./pyplanet-admin-list";
+import { useRestartConfirm } from "./use-restart-confirm";
+import AdminLoginList from "./user-login-field";
 
 export default function ControllerSettingsForm({
   serverId,
   view,
+  willRestart,
 }: {
   serverId: string;
   view: ControllerSettingsView;
+  willRestart: boolean;
 }) {
   const queryClient = useQueryClient();
   const form = useForm<ControllerSettings>({
-    resolver,
+    resolver: zodResolver(controllerSettingsSchema),
     defaultValues:
       view.settings.type === "minicontrol"
         ? { ...view.settings, secret: "" }
         : view.settings,
   });
   const { type } = view.settings;
+  const { pyplanet } = view;
+  useWatch({ control: form.control, name: "admins" });
+  const droppedOwner = (values: ControllerSettings) =>
+    !!pyplanet &&
+    values.type === "pyplanet" &&
+    keptOwners(pyplanet.owners, values.admins).length < pyplanet.owners.length;
+  const isLive = (values: ControllerSettings) =>
+    !!pyplanet?.live && !droppedOwner(values);
+  const restarts = willRestart && !isLive(form.getValues());
+  const { request, modal } = useRestartConfirm(restarts, () =>
+    form.handleSubmit(onSubmit)(),
+  );
 
   async function onSubmit(values: ControllerSettings) {
     try {
-      const { error } = await saveControllerSettings(serverId, values);
+      const { error } = await saveControllerSettings(
+        serverId,
+        values,
+        isLive(values),
+      );
       if (error) throw new ServerError(error, "SaveControllerSettingsError");
       form.reset(
         values.type === "minicontrol" ? { ...values, secret: "" } : values,
@@ -71,7 +79,15 @@ export default function ControllerSettingsForm({
   return (
     <Form {...form}>
       <form
-        onSubmit={form.handleSubmit(onSubmit)}
+        onSubmit={form.handleSubmit((values) =>
+          request(
+            droppedOwner(values)
+              ? "Removing or demoting an owner from the setup needs a restart."
+              : pyplanet
+                ? "After this, most admin changes apply without a restart."
+                : "",
+          ),
+        )}
         className="flex max-w-xl flex-col gap-4"
         aria-busy={form.formState.isSubmitting}
       >
@@ -80,12 +96,11 @@ export default function ControllerSettingsForm({
           className="flex min-w-0 flex-col gap-4"
         >
           <div className="flex flex-col gap-1">
-            <StringList
-              name="admins"
-              label="Admins"
-              item="admin"
-              placeholder="Enter admin login"
-            />
+            {type === "pyplanet" ? (
+              <PyplanetAdminList names={pyplanet?.names ?? {}} />
+            ) : (
+              <AdminLoginList name="admins" />
+            )}
             <p className="text-xs text-muted-foreground">
               {CONTROLLERS[type].adminsDescription}
             </p>
@@ -165,11 +180,16 @@ export default function ControllerSettingsForm({
             <IconDeviceFloppy />
             {form.formState.isSubmitting ? "Saving..." : "Save"}
           </Button>
-          <p className="text-xs text-muted-foreground">
-            Saving restarts the controller.
-          </p>
+          {willRestart && (
+            <p className="text-xs text-muted-foreground">
+              {restarts
+                ? "Saving restarts the controller."
+                : "Changes apply right away, without a restart."}
+            </p>
+          )}
         </div>
       </form>
+      {modal}
     </Form>
   );
 }

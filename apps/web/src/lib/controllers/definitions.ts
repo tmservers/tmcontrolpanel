@@ -45,7 +45,7 @@ export const CONTROLLERS: Record<
     label: "PyPlanet",
     pluginsName: "Apps",
     adminsDescription:
-      "Logins of the owners, who have every permission. Admins added in game are not listed.",
+      "Everyone with rights in PyPlanet, including admins added in game. Master admins have every permission.",
   },
 };
 
@@ -53,8 +53,44 @@ export const CONTROLLERS: Record<
 const login = z
   .string()
   .trim()
+  .min(1, "Choose a user or remove this row")
   .regex(/^[A-Za-z0-9_.-]{1,64}$/, "Enter a valid login");
 const admins = z.array(login).max(100);
+export const adminLoginsSchema = admins;
+
+// PyPlanet's own player levels; 0 is a normal player
+export const PYPLANET_LEVELS = [
+  { level: 1, label: "Operator" },
+  { level: 2, label: "Admin" },
+  { level: 3, label: "Master admin" },
+] as const;
+export const PYPLANET_MASTER = 3;
+
+const pyplanetAdmins = z
+  .array(
+    z
+      .object({ login, level: z.number().int().min(1).max(PYPLANET_MASTER) })
+      .strict(),
+  )
+  .max(100)
+  .superRefine((list, ctx) =>
+    list.forEach((admin, index) => {
+      if (list.findIndex((other) => other.login === admin.login) < index)
+        ctx.addIssue({
+          code: "custom",
+          message: "This login is already listed",
+          path: [index, "login"],
+        });
+    }),
+  );
+export type PyplanetAdmin = z.infer<typeof pyplanetAdmins>[number];
+
+// Owners from PyPlanet's setup that stay master admin. Dropping one needs a restart, because
+// PyPlanet promotes its owners again on every join.
+export const keptOwners = (owners: string[], admins: PyplanetAdmin[]) =>
+  owners.filter((owner) =>
+    admins.some((a) => a.login === owner && a.level === PYPLANET_MASTER),
+  );
 const singleLine = /^[^\r\n\0]*$/;
 const credential = z
   .string()
@@ -91,7 +127,7 @@ export const controllerSettingsSchema = z.discriminatedUnion("type", [
       secret: credential,
     })
     .strict(),
-  z.object({ type: z.literal("pyplanet"), admins }).strict(),
+  z.object({ type: z.literal("pyplanet"), admins: pyplanetAdmins }).strict(),
 ]);
 
 export type ControllerSettings = z.infer<typeof controllerSettingsSchema>;
@@ -168,6 +204,13 @@ export interface ControllerSettingsView {
   settings: ControllerSettings;
   // MiniControl only: whether a secret is stored; its value never leaves the server
   hasSecret: boolean;
+  pyplanet?: {
+    // Nicknames by login
+    names: Record<string, string>;
+    owners: string[];
+    // True when admins can be changed without a restart
+    live: boolean;
+  };
 }
 
 export interface ControllerPlugin {
@@ -175,6 +218,8 @@ export interface ControllerPlugin {
   id: string;
   name: string;
   enabled: boolean;
+  // Ids of plugins that must be on as well
+  requires?: string[];
 }
 
 // One Trackmania server or stand-alone controller found on a machine

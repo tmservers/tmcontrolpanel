@@ -123,6 +123,10 @@ export async function internalRoutes(
     const { id } = parse(serverParams, req.params);
     return ok(await gateway.call(id, "resendManialinks"));
   });
+  app.post("/internal/servers/:id/controller-ui/clear", async (req) => {
+    const { id } = parse(serverParams, req.params);
+    return ok(await gateway.call(id, "clearControllerUi"));
+  });
   app.post("/internal/servers/:id/plugins/reload", async (req) => {
     const { id } = parse(serverParams, req.params);
     return ok(await gateway.call(id, "reloadPlugins"));

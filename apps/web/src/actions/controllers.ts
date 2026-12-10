@@ -7,9 +7,11 @@ import { MAX_STACK_NUMBER, localControllerDatabase } from "@/lib/cloud/stacks";
 import type { CloudProvider, CloudServer } from "@/lib/cloud/types";
 import {
   CONTROLLERS,
+  adminLoginsSchema,
   containerNameSchema,
   controllerPluginIdsSchema,
   controllerSettingsSchema,
+  keptOwners,
   type ControllerPowerAction,
   type ControllerSettings,
   type ControllerType,
@@ -21,6 +23,7 @@ import {
   parsePlugins,
   parseStatus,
   parseTargets,
+  pyplanetOwners,
   secretValues,
 } from "@/lib/controllers/inspect";
 import { parseStackFacts, planController } from "@/lib/controllers/plan";
@@ -29,7 +32,10 @@ import {
   applyPlanScript,
   envScript,
   evoscWriteSettingsScript,
+  maniacontrolWriteAdminsScript,
   powerScript,
+  pyplanetLiveAdminsScript,
+  pyplanetWriteAdminsScript,
   readPluginsScript,
   splitSections,
   stackFactsScript,
@@ -38,6 +44,7 @@ import {
   writePluginsScript,
 } from "@/lib/controllers/scripts";
 import { getClient } from "@/lib/dbclient";
+import { gbxService } from "@/lib/gbx-service";
 import {
   WORLD_RECORDS_PLUGIN,
   controllerForProvisioning,
@@ -231,7 +238,11 @@ export async function controllerPowerAction(
   }
   return audited(serverId, action, () =>
     onLinkedMachine(serverId, async (conn, link) => {
-      await runControllerScript(conn, powerScript(link.container, action));
+      await runControllerScript(
+        conn,
+        powerScript(link.container, link.type, action),
+      );
+      if (action !== "start") await clearControllerUi(serverId);
     }),
   );
 }
@@ -262,6 +273,8 @@ export async function updateServerController(
 export async function saveControllerSettings(
   serverId: string,
   settings: ControllerSettings,
+  // PyPlanet only: fail instead of restarting it
+  live = false,
 ): Promise<ServerResponse> {
   return audited(serverId, "settings", (_, describe) => {
     const input = parseInput(controllerSettingsSchema, settings);
@@ -286,6 +299,38 @@ export async function saveControllerSettings(
         );
         return;
       }
+      if (input.type === "pyplanet") {
+        // New master admins only go in the database, so they can still be demoted in game
+        const current = pyplanetOwners(env);
+        const owners = keptOwners(current, input.admins);
+        const sameOwners = owners.length === current.length;
+        if (live && !sameOwners) {
+          throw new ServerError(
+            "Removing or demoting an owner needs a restart of PyPlanet. Reload the page and try again.",
+            "ValidationError",
+          );
+        }
+        await runControllerScript(
+          conn,
+          live
+            ? pyplanetLiveAdminsScript(link.container, input.admins)
+            : pyplanetWriteAdminsScript(
+                link.container,
+                input.admins,
+                sameOwners ? null : owners,
+              ),
+          secrets,
+        );
+        return;
+      }
+      if (input.type === "maniacontrol") {
+        await runControllerScript(
+          conn,
+          maniacontrolWriteAdminsScript(link.container, input.admins),
+          secrets,
+        );
+        return;
+      }
       await runControllerScript(
         conn,
         envScript(link.container, link.type, settingsEnv(input, env)),
@@ -297,13 +342,11 @@ export async function saveControllerSettings(
 
 // The env file values of a controller's settings; the current environment fills what isn't sent
 function settingsEnv(
-  input: Exclude<ControllerSettings, { type: "evosc" }>,
+  input: Exclude<ControllerSettings, { type: "evosc" | "pyplanet" }>,
   env: Record<string, string>,
 ): Record<string, string> {
   const admins = input.admins.join(",");
   switch (input.type) {
-    case "pyplanet":
-      return { PY_ADMINS: admins };
     case "maniacontrol":
       return { MC_ADMINS: admins };
     case "minicontrol": {
@@ -342,6 +385,7 @@ export async function saveControllerPlugins(
           writePluginsScript(link.container, link.type, ids),
           secrets,
         );
+        await clearControllerUi(serverId);
         return;
       }
       if (
@@ -373,6 +417,7 @@ export async function saveControllerPlugins(
         }),
         secrets,
       );
+      await clearControllerUi(serverId);
     });
   });
 }
@@ -405,6 +450,7 @@ export async function installServerController(
     const env = installEnv(controller);
     await withMachine(projectId, machineId, async (conn, machine) => {
       await changeStack(conn, serverNumber, { type: controller.type, env });
+      await clearControllerUi(serverId);
       await saveLink(
         serverId,
         projectId,
@@ -431,6 +477,7 @@ export async function removeServerController(
       link.cloudServerId,
       async (conn, machine) => {
         await changeStack(conn, serverNumber, null);
+        await clearControllerUi(serverId);
         await getClient().serverControllers.deleteMany({ where: { serverId } });
         await tagStack(machine, serverNumber, null);
       },
@@ -453,8 +500,10 @@ function installEnv(
 ): Record<string, string> {
   if (controller.type === "evosc") return {};
   if (controller.type !== "minicontrol") {
-    const settings = parseInput(controllerSettingsSchema, controller);
-    return settings.type === "evosc" ? {} : settingsEnv(settings, {});
+    const admins = parseInput(adminLoginsSchema, controller.admins);
+    return controller.type === "pyplanet"
+      ? { PY_ADMINS: admins.join(",") }
+      : settingsEnv({ type: controller.type, admins }, {});
   }
   const { excludedPlugins, ...rest } = controller;
   const settings = parseInput(controllerSettingsSchema, rest);
@@ -499,6 +548,19 @@ async function changeStack(
       next?.env.MINI_SECRET ?? "",
     ],
   );
+}
+
+// The game keeps showing a stopped controller's windows and HUD changes until someone undoes them.
+// The controller itself is done by now, so a failure is only logged.
+async function clearControllerUi(serverId: string) {
+  try {
+    await gbxService.clearControllerUi(serverId);
+  } catch (error) {
+    logger.warn(
+      { meta: { module: "controllers", serverId }, error },
+      "Could not clear the controller's windows in game",
+    );
+  }
 }
 
 // The cloud pages read a stack's controller from this tag. The change on the machine is done by

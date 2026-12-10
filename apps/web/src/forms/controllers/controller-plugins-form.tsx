@@ -6,21 +6,28 @@ import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { queryKeys } from "@/lib/api-client/query";
 import type { ControllerPlugin } from "@/lib/controllers/definitions";
-import { getErrorMessage } from "@/lib/utils";
+import { togglePlugin } from "@/lib/controllers/requirements";
+import { cn, getErrorMessage } from "@/lib/utils";
 import { ServerError } from "@/types/responses";
 import { IconDeviceFloppy } from "@tabler/icons-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useId, useMemo, useState } from "react";
 import { toast } from "sonner";
+import { useRestartConfirm } from "./use-restart-confirm";
+
+const listNames = (plugins: ControllerPlugin[]) =>
+  plugins.map((p) => p.name).join(", ");
 
 export default function ControllerPluginsForm({
   serverId,
   plugins,
   pluginsName,
+  willRestart,
 }: {
   serverId: string;
   plugins: ControllerPlugin[];
   pluginsName: string;
+  willRestart: boolean;
 }) {
   const queryClient = useQueryClient();
   const searchId = useId();
@@ -31,7 +38,10 @@ export default function ControllerPluginsForm({
 
   const isOn = (plugin: ControllerPlugin) =>
     changes[plugin.id] ?? plugin.enabled;
-  const dirty = plugins.some((p) => isOn(p) !== p.enabled);
+  const turnedOn = plugins.filter((p) => isOn(p) && !p.enabled);
+  const turnedOff = plugins.filter((p) => !isOn(p) && p.enabled);
+  const dirty = turnedOn.length + turnedOff.length > 0;
+  const { request, modal } = useRestartConfirm(willRestart, save);
 
   const visible = useMemo(() => {
     const query = search.trim().toLowerCase();
@@ -44,12 +54,19 @@ export default function ControllerPluginsForm({
   }, [plugins, search]);
 
   function toggle(plugin: ControllerPlugin, value: boolean) {
-    setChanges((current) => {
-      const next = { ...current };
-      if (value === plugin.enabled) delete next[plugin.id];
-      else next[plugin.id] = value;
-      return next;
-    });
+    const enabled = togglePlugin(
+      plugins,
+      new Set(plugins.filter(isOn).map((p) => p.id)),
+      plugin.id,
+      value,
+    );
+    setChanges(
+      Object.fromEntries(
+        plugins
+          .filter((p) => enabled.has(p.id) !== p.enabled)
+          .map((p) => [p.id, enabled.has(p.id)]),
+      ),
+    );
   }
 
   async function save() {
@@ -75,7 +92,7 @@ export default function ControllerPluginsForm({
   }
 
   return (
-    <div className="flex max-w-xl flex-col gap-4">
+    <div className="flex flex-col gap-4">
       <div className="flex flex-col gap-2">
         <label htmlFor={searchId} className="text-sm font-medium">
           Search {pluginsName.toLowerCase()}
@@ -98,13 +115,17 @@ export default function ControllerPluginsForm({
           No {pluginsName.toLowerCase()} match your search.
         </p>
       ) : (
-        <ul className="flex flex-col divide-y rounded-md border">
+        <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-3 2xl:grid-cols-4">
           {visible.map((plugin) => {
             const id = `${searchId}-${plugin.id}`;
+            const needs = plugins.filter((p) =>
+              plugin.requires?.includes(p.id),
+            );
+            const broken = isOn(plugin) && !needs.every(isOn);
             return (
               <li
                 key={plugin.id}
-                className="flex items-center justify-between gap-3 px-3 py-2"
+                className="flex min-w-0 items-center justify-between gap-3 rounded-md border px-3 py-2"
               >
                 <label
                   htmlFor={id}
@@ -114,6 +135,17 @@ export default function ControllerPluginsForm({
                   {plugin.name !== plugin.id && (
                     <span className="block text-xs text-muted-foreground">
                       {plugin.id}
+                    </span>
+                  )}
+                  {needs.length > 0 && (
+                    <span
+                      className={cn(
+                        "block text-xs",
+                        broken ? "text-destructive" : "text-muted-foreground",
+                      )}
+                    >
+                      Needs {listNames(needs)}
+                      {broken && ", which is off"}
                     </span>
                   )}
                 </label>
@@ -130,16 +162,31 @@ export default function ControllerPluginsForm({
       )}
 
       <div className="flex flex-wrap items-center gap-3">
-        <Button type="button" disabled={!dirty || isSaving} onClick={save}>
+        <Button
+          type="button"
+          disabled={!dirty || isSaving}
+          onClick={() =>
+            request(
+              [
+                turnedOn.length && `Turns on: ${listNames(turnedOn)}.`,
+                turnedOff.length && `Turns off: ${listNames(turnedOff)}.`,
+              ]
+                .filter(Boolean)
+                .join(" "),
+            )
+          }
+        >
           <IconDeviceFloppy />
           {isSaving ? "Saving..." : "Save"}
         </Button>
         {dirty && (
           <p className="text-xs text-muted-foreground">
             You have unsaved changes.
+            {willRestart && " Saving restarts the controller."}
           </p>
         )}
       </div>
+      {modal}
     </div>
   );
 }

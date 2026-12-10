@@ -1,5 +1,14 @@
-import type { ControllerPowerAction, ControllerType } from "./definitions";
+import type {
+  ControllerPowerAction,
+  ControllerType,
+  PyplanetAdmin,
+} from "./definitions";
 import type { ControllerPlan } from "./plan";
+import {
+  PYPLANET_APP_CLIENT,
+  PYPLANET_APP_INSTALL,
+  PYPLANET_APP_SOURCE,
+} from "./pyplanet-app";
 
 // Bash for controller containers, piped into `bash -s` as root. Values from users only enter
 // as single-quoted words, quoted heredocs or base64, never as shell syntax.
@@ -67,6 +76,33 @@ exec 9>"/run/lock/tmcp-controller.lock"
 flock -n 9 || { echo "Another change to a controller on this machine is still running"; exit 1; }
 `;
 
+const PYPLANET_INTERRUPT = `
+import os, signal
+for pid in filter(str.isdigit, os.listdir("/proc")):
+    try:
+        with open("/proc/%s/cmdline" % pid, "rb") as f:
+            if int(pid) != os.getpid() and b"manage.py" in f.read():
+                os.kill(int(pid), signal.SIGINT)
+    except OSError:
+        pass`;
+
+// PyPlanet ignores Docker's stop signal, so a plain stop waits 10 seconds and kills it. Both its
+// processes do shut down on an interrupt. Docker starts the stop first, because otherwise its
+// restart policy brings the container back.
+const stopContainer = (type: ControllerType) => `
+stop_container() {
+  ${
+    type === "pyplanet"
+      ? `docker stop "$C" >/dev/null &
+  local stopping=$!
+  sleep 0.5
+  docker exec "$C" python3 -c "$(base64 -d <<< ${base64(PYPLANET_INTERRUPT)})" >/dev/null 2>&1 || true
+  wait "$stopping"`
+      : `docker stop "$C" >/dev/null`
+  }
+}
+`;
+
 const MC_PLUGINS = "/opt/TrackManiaControl/plugins";
 
 // Recreates the container with the current Compose files and keeps it stopped when it was.
@@ -132,13 +168,19 @@ echo "@@inspect"; docker inspect "$C"
 echo "@@logs"; docker logs --timestamps --tail ${Math.trunc(lines)} "$C" 2>&1 | tail -c 1000000
 `);
 
-export const powerScript = (container: string, action: ControllerPowerAction) =>
-  wrap(`${LOCK}
-docker ${action} ${shellWord(container)}
+export const powerScript = (
+  container: string,
+  type: ControllerType,
+  action: ControllerPowerAction,
+) =>
+  wrap(`${LOCK}${stopContainer(type)}
+C=${shellWord(container)}
+${action === "start" ? "" : "stop_container"}
+${action === "stop" ? "" : 'docker start "$C" >/dev/null'}
 `);
 
 export const updateScript = (container: string, type: ControllerType) =>
-  wrap(`${LOCK}${prelude(container, type)}${recreate(type)}
+  wrap(`${LOCK}${prelude(container, type)}${stopContainer(type)}${recreate(type)}
 [ "$COMPOSE_OK" = 1 ] || { echo "The Docker Compose files of this controller are gone"; exit 1; }
 echo "@@from"; echo "$(version)"
 echo "@@log"
@@ -158,7 +200,17 @@ if [ -n "$CODE" ]; then
 fi`
     : ""
 }
-recreate
+${
+  type === "pyplanet"
+    ? `# Compose would kill it; without a new image it keeps running
+LATEST="$(docker image inspect -f '{{.Id}}' "$(docker inspect -f '{{.Config.Image}}' "$C")")"
+if [ "$RUNNING" = 1 ] && [ "$LATEST" != "$(docker inspect -f '{{.Image}}' "$C")" ]; then stop_container; fi
+if ! recreate; then
+  if [ "$RUNNING" = 1 ]; then docker start "$C" >/dev/null; fi
+  exit 1
+fi`
+    : "recreate"
+}
 echo "@@to"; echo "$(version)"
 `);
 
@@ -167,10 +219,14 @@ export const envScript = (
   container: string,
   type: ControllerType,
   values: Record<string, string>,
-) => {
+) =>
+  wrap(`${LOCK}${prelude(container, type)}
+${changeEnv(type, values)}`);
+
+const changeEnv = (type: ControllerType, values: Record<string, string>) => {
   const keys = Object.keys(values);
   const lines = keys.map((key) => envLine(key, values[key]));
-  return wrap(`${LOCK}${prelude(container, type)}${recreate(type)}
+  return `${recreate(type)}
 [ "$COMPOSE_OK" = 1 ] && [ -n "$ENV_FILE" ] || { echo "The Docker Compose files of this controller are gone"; exit 1; }
 cp -p "$ENV_FILE" "$ENV_FILE.tmcp-bak"
 grep -v -E '^(${keys.join("|")})=' "$ENV_FILE.tmcp-bak" > "$ENV_FILE" || true
@@ -185,7 +241,7 @@ if ! recreate; then
   exit 1
 fi
 rm -f "$ENV_FILE.tmcp-bak"
-`);
+`;
 };
 
 // Runs code from the controller's own image in a throwaway container with its volumes, network
@@ -218,9 +274,9 @@ echo "@@result"
 run_helper`);
 
 const writeHelper = (...args: Parameters<typeof helper>) =>
-  wrap(`${LOCK}${helper(...args)}
+  wrap(`${LOCK}${helper(...args)}${stopContainer(args[1])}
 run_helper
-if [ "$RUNNING" = 1 ]; then docker restart "$C" >/dev/null; fi`);
+if [ "$RUNNING" = 1 ]; then stop_container; docker start "$C" >/dev/null; fi`);
 
 const EVOSC_COMMON = `
 error_reporting(E_ERROR);
@@ -320,10 +376,25 @@ foreach ($rows as $row) {
   if ($active !== (int) $row["active"]) $set->execute([$active, $row["className"]]);
 }`;
 
+// On startup ManiaControl turns master admins that left its config into super admins (level 3), so
+// they lose their rights before it restarts
+const MANIACONTROL_DEMOTE = `${MANIACONTROL_COMMON}
+$demote = $db->prepare("UPDATE mc_players SET authLevel = 0 WHERE login = ?");
+foreach ($db->query("SELECT login FROM mc_players WHERE authLevel = 4")->fetch_all(MYSQLI_ASSOC) as $row)
+  if (!in_array($row["login"], $in, true)) $demote->execute([$row["login"]]);`;
+
+export const maniacontrolWriteAdminsScript = (
+  container: string,
+  admins: string[],
+) =>
+  wrap(`${LOCK}${helper(container, "maniacontrol", "php -r", MANIACONTROL_DEMOTE, admins)}
+run_helper
+${changeEnv("maniacontrol", { MC_ADMINS: admins.join(",") })}`);
+
 // Apps are lines of a list in settings/apps.py. Turning one on or off comments its line in or out,
 // which keeps the owner's own apps, order and comments.
 const PYPLANET_COMMON = `
-import io, json, os, re, sys
+import ast, io, json, os, re, sys
 PATH = "/app/server/settings/apps.py"
 LINE = re.compile(r"""^(\\s*)(#\\s*)?(['"])([A-Za-z_][\\w.]*\\.[\\w.]+)\\3\\s*,?(\\s*\\#.*)?$""")
 def fail(message):
@@ -337,6 +408,37 @@ def available():
     import pyplanet
     root = os.path.join(os.path.dirname(pyplanet.__file__), "apps", "contrib")
     return ["pyplanet.apps.contrib." + n for n in sorted(os.listdir(root)) if os.path.isfile(os.path.join(root, n, "__init__.py"))]
+# Label and dependencies of an app, read from its source so that nothing of it runs
+def describe(app):
+    module, cls = app, None
+    label = app.split(".")[-1]
+    if not label.islower():
+        module, cls = app.rsplit(".", 1)
+        label = module.split(".")[-2] if "." in module else module
+    base = module.replace(".", "/")
+    for root in ["/app", "/app/server"] + [p for p in sys.path if p]:
+        for path in (os.path.join(root, base, "__init__.py"), os.path.join(root, base + ".py")):
+            if not os.path.isfile(path):
+                continue
+            needs = []
+            try:
+                with io.open(path, encoding="utf-8") as f:
+                    nodes = ast.parse(f.read()).body
+                for node in nodes:
+                    if not isinstance(node, ast.ClassDef) or cls not in (None, node.name):
+                        continue
+                    for item in node.body:
+                        if not isinstance(item, ast.Assign):
+                            continue
+                        names = [t.id for t in item.targets if isinstance(t, ast.Name)]
+                        if "app_dependencies" in names:
+                            needs = [str(v) for v in ast.literal_eval(item.value) or []]
+                        elif "label" in names:
+                            label = ast.literal_eval(item.value) or label
+            except Exception:
+                pass
+            return label, [n for n in needs if not n.startswith("core.")]
+    return label, []
 wanted = json.loads(sys.stdin.read())
 try:
     with io.open(PATH, encoding="utf-8") as f:
@@ -350,12 +452,20 @@ listed = [m.group(4) for m in map(LINE.match, lines) if m]
 
 const PYPLANET_READ_APPS = `${PYPLANET_COMMON}
 ids = enabled + [a for a in listed + available() if a not in enabled]
-print(json.dumps([{"id": a, "enabled": a in enabled} for a in dict.fromkeys(ids)]))`;
+found = {a: describe(a) for a in dict.fromkeys(ids)}
+by_label = {found[a][0]: a for a in reversed(list(found))}
+print(json.dumps([{"id": a, "enabled": a in enabled, "requires": [by_label[n] for n in needs if n in by_label]} for a, (_, needs) in found.items()]))`;
 
 const PYPLANET_WRITE_APPS = `${PYPLANET_COMMON}
 known = set(enabled) | set(listed) | set(available())
 if any(a not in known for a in wanted):
     fail("Unknown PyPlanet app")
+# PyPlanet doesn't start when an app misses one that it depends on
+found = [describe(a) for a in wanted]
+for label, needs in found:
+    missing = [n for n in needs if n not in [other for other, _ in found]]
+    if missing:
+        fail("PyPlanet can't start with %s on and %s off" % (label, ", ".join(missing)))
 out, seen, last = [], set(), None
 for line in lines:
     m = LINE.match(line)
@@ -383,6 +493,99 @@ if result != source:
     with io.open(PATH + ".tmp", "w", encoding="utf-8") as f:
         f.write(result)
     os.rename(PATH + ".tmp", PATH)`;
+
+const PYPLANET_ADMINS_COMMON = `
+import json, os, sys
+import pymysql
+payload = json.loads(sys.stdin.read())
+owners = [login.strip() for login in os.environ.get("PY_ADMINS", "").split(",") if login.strip()]
+try:
+    db = pymysql.connect(host=os.environ["DB_HOST"], user=os.environ["DB_USER"], password=os.environ["DB_PASSWORD"], db=os.environ["DB_NAME"], charset="utf8mb4", connect_timeout=5)
+    cursor = db.cursor()
+    cursor.execute("SELECT login, nickname, level FROM player WHERE level > 0 ORDER BY level DESC, nickname")
+    rows = cursor.fetchall()
+except (KeyError, pymysql.MySQLError):
+    sys.stderr.write("PyPlanet's database isn't ready. Start PyPlanet and try again in a minute.\\n")
+    sys.exit(1)
+`;
+
+// PyPlanet makes owners master admin when they join, so they count as one before that too
+const PYPLANET_READ_ADMINS = `${PYPLANET_ADMINS_COMMON}
+admins = [{"login": login, "level": 3 if login in owners else level} for login, _, level in rows]
+known = {login for login, _, _ in rows}
+admins += [{"login": login, "level": 3} for login in dict.fromkeys(owners) if login not in known]
+print(json.dumps({"admins": admins, "owners": owners, "names": {login: name for login, name, _ in rows}}))`;
+
+const PYPLANET_WRITE_ADMINS = `${PYPLANET_ADMINS_COMMON}${PYPLANET_APP_INSTALL}
+wanted = {admin["login"]: admin["level"] for admin in payload["admins"]}
+for login, _, level in rows:
+    if login not in wanted:
+        cursor.execute("UPDATE player SET level = 0 WHERE login = %s", (login,))
+for login, level in wanted.items():
+    cursor.execute("SELECT id FROM player WHERE login = %s", (login,))
+    if cursor.fetchone():
+        cursor.execute("UPDATE player SET level = %s WHERE login = %s", (level, login))
+    else:
+        cursor.execute("INSERT INTO player (login, nickname, level, total_playtime, total_donations, created_at, updated_at) VALUES (%s, %s, %s, 0, 0, NOW(), NOW())", (login, login, level))
+db.commit()
+# Without the app the next change just needs a restart again
+try:
+    install_app(payload["app"])
+except Exception:
+    pass`;
+
+const pyplanetClient = (input: string) =>
+  `base64 -d <<< ${shellWord(base64(input))} | docker exec -i "$C" python3 -c "$(base64 -d <<< ${base64(PYPLANET_APP_CLIENT)})"`;
+
+export const pyplanetReadAdminsScript = (container: string) =>
+  wrap(`${helper(container, "pyplanet", "python3 -c", PYPLANET_READ_ADMINS, null)}
+echo "@@live"; if ${pyplanetClient("")} >/dev/null 2>&1; then echo 1; else echo 0; fi
+echo "@@result"
+run_helper`);
+
+// Changes the admins through the panel's own app in PyPlanet, so nothing restarts
+export const pyplanetLiveAdminsScript = (
+  container: string,
+  admins: PyplanetAdmin[],
+) =>
+  wrap(`${LOCK}
+C=${shellWord(container)}
+${pyplanetClient(JSON.stringify(Object.fromEntries(admins.map((a) => [a.login, a.level]))))}`);
+
+// PyPlanet writes whole cached players back, levels included, so it is stopped first. Owners are
+// promoted again on every join; `owners` is the new list, or null when it stays the same.
+export const pyplanetWriteAdminsScript = (
+  container: string,
+  admins: PyplanetAdmin[],
+  owners: string[] | null,
+) =>
+  wrap(`${LOCK}${helper(container, "pyplanet", "python3 -c", PYPLANET_WRITE_ADMINS, { admins, app: PYPLANET_APP_SOURCE })}${stopContainer("pyplanet")}${recreate("pyplanet")}
+start_again() { if [ "$RUNNING" = 1 ]; then docker start "$C" >/dev/null; fi; }
+${
+  owners
+    ? `[ "$COMPOSE_OK" = 1 ] && [ -n "$ENV_FILE" ] || { echo "The Docker Compose files of this controller are gone"; exit 1; }
+"\${COMPOSE[@]}" config -q`
+    : ""
+}
+if [ "$RUNNING" = 1 ]; then stop_container; fi
+if ! run_helper; then start_again; exit 1; fi
+${
+  owners
+    ? `cp -p "$ENV_FILE" "$ENV_FILE.tmcp-bak"
+grep -v '^PY_ADMINS=' "$ENV_FILE.tmcp-bak" > "$ENV_FILE" || true
+cat >> "$ENV_FILE" <<'TMCP_ENV_EOF'
+${envLine("PY_ADMINS", owners.join(","))}
+TMCP_ENV_EOF
+if ! recreate; then
+  cat "$ENV_FILE.tmcp-bak" > "$ENV_FILE"
+  rm -f "$ENV_FILE.tmcp-bak"
+  recreate || start_again
+  echo "The admins were saved, but the old owner list is still active. Owners you removed get their rights back when they join."
+  exit 1
+fi
+rm -f "$ENV_FILE.tmcp-bak"`
+    : "start_again"
+}`);
 
 export const evoscReadSettingsScript = (container: string) =>
   readHelper(container, "evosc", "php -r", EVOSC_READ_SETTINGS, null);
@@ -538,9 +741,13 @@ chmod 644 "$DIR/pyplanet-base.py"`
 "\${COMPOSE[@]}" config -q || restore
 ${pull ? `"\${COMPOSE[@]}" pull ${pull} || restore` : ""}
 sed -i -E 's#(-f [^ ]+ +)+#${files} #' "$DIR/restart.sh" "$DIR/down.sh"
+${stopContainer("pyplanet")}
 ${plan.remove
-  .map((container) => shellWord(container))
-  .map((c) => `docker stop ${c} >/dev/null; docker rm ${c} >/dev/null`)
+  .map((container) =>
+    container.endsWith("-pyplanet-1")
+      ? `C=${shellWord(container)}; stop_container; docker rm "$C" >/dev/null`
+      : `docker stop ${shellWord(container)} >/dev/null; docker rm ${shellWord(container)} >/dev/null`,
+  )
   .join("\n")}
 ${
   database

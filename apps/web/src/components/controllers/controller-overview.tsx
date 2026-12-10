@@ -77,7 +77,7 @@ const CONFIRMS: Partial<
   restart: {
     title: "Restart controller",
     description:
-      "The controller is unavailable for a short while while it restarts.",
+      "The controller is unavailable for a short while as it restarts.",
     confirm: "Restart",
   },
   update: {
@@ -386,7 +386,7 @@ export default function ControllerOverview({
       {activeTab && (
         <Card className="p-4 sm:p-6">
           <Tabs value={activeTab} onValueChange={setTab}>
-            <TabsList className="max-w-full overflow-x-auto">
+            <TabsList className="w-full">
               {tabs.includes("settings") && (
                 <TabsTrigger value="settings">Settings</TabsTrigger>
               )}
@@ -398,10 +398,14 @@ export default function ControllerOverview({
               )}
             </TabsList>
             <TabsContent value="settings" className="mt-4">
-              <SettingsTab serverId={serverId} />
+              <SettingsTab serverId={serverId} willRestart={canStop} />
             </TabsContent>
             <TabsContent value="plugins" className="mt-4">
-              <PluginsTab serverId={serverId} pluginsName={meta.pluginsName} />
+              <PluginsTab
+                serverId={serverId}
+                pluginsName={meta.pluginsName}
+                willRestart={canStop}
+              />
             </TabsContent>
             <TabsContent value="logs" className="mt-4">
               <ControllerLogs serverId={serverId} />
@@ -516,7 +520,13 @@ function TabError({
   );
 }
 
-function SettingsTab({ serverId }: { serverId: string }) {
+function SettingsTab({
+  serverId,
+  willRestart,
+}: {
+  serverId: string;
+  willRestart: boolean;
+}) {
   const query = useServerControllerSettings(serverId, true);
 
   if (query.error && !query.data) {
@@ -531,15 +541,23 @@ function SettingsTab({ serverId }: { serverId: string }) {
   if (!query.data || !query.isFetchedAfterMount) {
     return <Skeleton className="h-64 w-full max-w-xl" />;
   }
-  return <ControllerSettingsForm serverId={serverId} view={query.data} />;
+  return (
+    <ControllerSettingsForm
+      serverId={serverId}
+      view={query.data}
+      willRestart={willRestart}
+    />
+  );
 }
 
 function PluginsTab({
   serverId,
   pluginsName,
+  willRestart,
 }: {
   serverId: string;
   pluginsName: string;
+  willRestart: boolean;
 }) {
   const query = useServerControllerPlugins(serverId, true);
 
@@ -553,13 +571,14 @@ function PluginsTab({
     );
   }
   if (!query.data || !query.isFetchedAfterMount) {
-    return <Skeleton className="h-64 w-full max-w-xl" />;
+    return <Skeleton className="h-64 w-full" />;
   }
   return (
     <ControllerPluginsForm
       serverId={serverId}
       plugins={query.data}
       pluginsName={pluginsName}
+      willRestart={willRestart}
     />
   );
 }

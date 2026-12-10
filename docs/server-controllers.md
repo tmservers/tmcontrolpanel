@@ -19,16 +19,19 @@ For a machine the panel didn't create, first register it as an [own VPS](cloud-p
 
 | Controller       | Settings                                                   | Turn on and off |
 | ---------------- | ---------------------------------------------------------- | --------------- |
-| **PyPlanet**     | Owners                                                     | Apps            |
+| **PyPlanet**     | Admins and their level                                     | Apps            |
 | **EvoSC**        | Admins, map cooldown, AFK timeout, join and leave messages | Modules         |
 | **MiniControl**  | Admins, contact info, Trackmania API identifier and secret | Plugins         |
 | **ManiaControl** | Master admins                                              | Plugins         |
 
 The page only shows what the linked container supports. Settings and updates of PyPlanet, MiniControl and ManiaControl need the Docker Compose files the container was created with, and settings also need the variables that the panel's own setup uses in the env file. A controller you set up yourself may therefore only show its status, logs and power buttons.
 
-- Saving settings or plugins restarts the controller if it is running. A stopped controller stays stopped.
+- Saving settings or plugins restarts the controller if it is running, so the panel asks for confirmation first. A stopped controller stays stopped.
+- Some PyPlanet apps need another app, for example `rankings` needs `local_records`. PyPlanet doesn't start when the other app is off, so the panel turns such apps on and off together.
 - Plugins can be turned on and off, but the panel can't change the settings of a single plugin. Use the controller's own in-game windows or files for that.
-- EvoSC stores its admins in its database, so the list also shows admins that were added in game. The other controllers only list the admins from their configuration.
+- EvoSC and PyPlanet store their admins in their database, so the list also shows admins that were added in game. The other controllers only list the admins from their configuration. Removing a ManiaControl master admin makes them a normal player.
+- Each PyPlanet admin has a level: operator, admin or master admin. Removing someone from the list takes away their rights, also when they were an owner from the setup.
+- The first time you save PyPlanet's admins, the panel adds a small app to PyPlanet (`apps.tmcp_admins`) and restarts it. After that, admin changes apply without a restart. Removing or demoting an owner from the setup still needs one. If you turn the app off on the Apps tab, every admin change restarts PyPlanet again.
 - MiniControl doesn't start with the world records plugin until it has an API identifier and secret. The panel keeps that plugin off until then.
 
 ## Update
@@ -43,6 +46,7 @@ For Trackmania servers the panel set up, you can install a controller on a serve
 
 - Every controller gets its own database. Switching back to an earlier controller finds its old data.
 - Removing or switching keeps the Docker volumes of the old controller. They are deleted with the Trackmania server.
+- The game keeps showing a controller's windows after it stops. The panel clears them, and resets the HUD to your saved layout, when you stop, restart, switch or remove a controller or change its plugins. This needs the panel to be connected to the server.
 - If an image can't be downloaded or the new configuration isn't valid, the old controller is put back.
 - The panel writes a `controller.yml` next to the server's `restart.sh` and `down.sh`, and both scripts use it from then on. Changes to `controller.yml` are overwritten.
 

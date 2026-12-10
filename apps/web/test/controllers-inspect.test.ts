@@ -112,11 +112,16 @@ describe("controller inspection parsing", () => {
   it("parses plugins and stack targets", () => {
     expect(
       parsePlugins(
-        '@@result\n[{"id":"pyplanet.apps.contrib.local_records","enabled":true},{"id":"pyplanet.apps.contrib.karma","enabled":false}]',
+        '@@result\n[{"id":"pyplanet.apps.contrib.local_records","enabled":true,"requires":[]},{"id":"pyplanet.apps.contrib.karma","enabled":false,"requires":["pyplanet.apps.contrib.local_records"]}]',
         "pyplanet",
       ),
     ).toEqual([
-      { id: "pyplanet.apps.contrib.karma", name: "karma", enabled: false },
+      {
+        id: "pyplanet.apps.contrib.karma",
+        name: "karma",
+        enabled: false,
+        requires: ["pyplanet.apps.contrib.local_records"],
+      },
       {
         id: "pyplanet.apps.contrib.local_records",
         name: "local_records",

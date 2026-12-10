@@ -25,6 +25,7 @@ const m = vi.hoisted(() => ({
   machine: vi.fn(),
   setTags: vi.fn(),
   audit: vi.fn(),
+  clearUi: vi.fn(),
   db: {
     servers: { findFirst: vi.fn() },
     serverControllers: { upsert: vi.fn(), deleteMany: vi.fn() },
@@ -33,6 +34,9 @@ const m = vi.hoisted(() => ({
 
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn() } }));
+vi.mock("@/lib/gbx-service", () => ({
+  gbxService: { clearControllerUi: m.clearUi },
+}));
 vi.mock("@/lib/dbclient", () => ({ getClient: () => m.db }));
 vi.mock("@/services/cloud/servers", () => ({
   assertCloudServerId: (id: string) => {
@@ -210,7 +214,8 @@ describe("controller action permissions", () => {
   it("lets a server admin operate a linked controller", async () => {
     m.session.permissions = [SERVER_ADMIN];
     expect((await controllerPowerAction("s", "restart")).error).toBeUndefined();
-    expect(lastScript()).toContain("docker restart 'stack-1-pyplanet-1'");
+    expect(lastScript()).toContain("C='stack-1-pyplanet-1'");
+    expect(lastScript()).toContain('docker start "$C"');
   });
 });
 
@@ -231,7 +236,8 @@ describe("controller action input", () => {
     ],
     [
       "admin login",
-      () => saveControllerSettings("s", { type: "pyplanet", admins: ["a;id"] }),
+      () =>
+        saveControllerSettings("s", { type: "maniacontrol", admins: ["a;id"] }),
     ],
     ["plugin id", () => saveControllerPlugins("s", ["$(id)"])],
     [
@@ -334,6 +340,83 @@ describe("MiniControl settings and plugins", () => {
   });
 });
 
+describe("ManiaControl admins", () => {
+  it("takes rights away before the restart that would keep them", async () => {
+    m.link = linked("maniacontrol");
+    m.outputs = [["@@inspect", status([], "MC_ADMINS")]];
+    const result = await saveControllerSettings("s", {
+      type: "maniacontrol",
+      admins: ["one"],
+    });
+    expect(result.error).toBeUndefined();
+    const script = lastScript();
+    expect(script).toContain('MC_ADMINS="one"');
+    expect(script.lastIndexOf("\nrun_helper\n")).toBeGreaterThan(-1);
+    expect(script.lastIndexOf("\nrun_helper\n")).toBeLessThan(
+      script.indexOf("if ! recreate"),
+    );
+  });
+});
+
+describe("PyPlanet admins", () => {
+  const save = (admins: { login: string; level: number }[]) =>
+    saveControllerSettings("s", { type: "pyplanet", admins });
+
+  beforeEach(() => {
+    m.outputs = [["@@envkeys", status(["PY_ADMINS=owner,boss"], "PY_ADMINS")]];
+  });
+
+  it("leaves the owner list alone when every owner stays master admin", async () => {
+    const result = await save([
+      { login: "owner", level: 3 },
+      { login: "boss", level: 3 },
+      { login: "new", level: 3 },
+    ]);
+    expect(result.error).toBeUndefined();
+    expect(lastScript()).not.toContain("PY_ADMINS=");
+  });
+
+  it("doesn't restart for a live change, and refuses one that drops an owner", async () => {
+    const live = (admins: { login: string; level: number }[]) =>
+      saveControllerSettings("s", { type: "pyplanet", admins }, true);
+    const owner = { login: "owner", level: 3 };
+    expect(
+      (await live([owner, { login: "boss", level: 3 }])).error,
+    ).toBeUndefined();
+    expect(lastScript()).toContain("docker exec");
+    expect(lastScript()).not.toMatch(/docker (stop|start|restart)/);
+    const runs = m.run.mock.calls.length;
+    expect((await live([owner])).error).toContain("needs a restart");
+    // Only the status was read
+    expect(m.run.mock.calls.length).toBe(runs + 1);
+  });
+
+  it("drops removed and demoted owners, who would be promoted again", async () => {
+    await save([{ login: "owner", level: 3 }]);
+    expect(lastScript()).toContain(envLine("PY_ADMINS", "owner"));
+    await save([
+      { login: "owner", level: 1 },
+      { login: "boss", level: 3 },
+    ]);
+    expect(lastScript()).toContain(envLine("PY_ADMINS", "boss"));
+  });
+
+  it.each([
+    ["unknown level", [{ login: "a", level: 4 }]],
+    ["invalid login", [{ login: "a;id", level: 1 }]],
+    [
+      "double login",
+      [
+        { login: "a", level: 1 },
+        { login: "a", level: 2 },
+      ],
+    ],
+  ])("refuses an %s before SSH", async (_, admins) => {
+    expect((await save(admins)).error).toBeTruthy();
+    expect(m.machine).not.toHaveBeenCalled();
+  });
+});
+
 describe("installing and removing", () => {
   it.each([
     ["project", { projectId: "other" }],
@@ -369,6 +452,21 @@ describe("installing and removing", () => {
     expect(result.error).toContain("not found on this machine");
     expect(m.run).toHaveBeenCalledTimes(1);
     expect(m.db.serverControllers.upsert).not.toHaveBeenCalled();
+  });
+
+  it("clears the windows a removed controller leaves in game", async () => {
+    m.outputs = [["@@services", STACK_FACTS]];
+    m.clearUi.mockRejectedValue(new Error("service is down"));
+    expect((await removeServerController("s")).error).toBeUndefined();
+    expect(m.clearUi).toHaveBeenCalledWith("s");
+    expect(m.db.serverControllers.deleteMany).toHaveBeenCalled();
+  });
+
+  it("only clears them when the controller stopped", async () => {
+    await controllerPowerAction("s", "start");
+    expect(m.clearUi).not.toHaveBeenCalled();
+    await controllerPowerAction("s", "stop");
+    expect(m.clearUi).toHaveBeenCalledWith("s");
   });
 
   it("keeps the link when removing fails on the machine", async () => {

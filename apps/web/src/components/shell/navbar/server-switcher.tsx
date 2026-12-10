@@ -4,6 +4,8 @@ import {
   SidebarMenu,
   SidebarMenuButton,
   SidebarMenuItem,
+  useRailPeek,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn, getCurrentId, hasPermissionSync } from "@/lib/utils";
@@ -22,6 +24,8 @@ interface ServerSwitcherContextType {
   // Server shown in the switcher; stays set on non-server pages
   selectedId: string | null;
   select: (url: string) => void;
+  // Server page icons widening into the main sidebar's space
+  rail: ReturnType<typeof useRailPeek>;
 }
 
 const ServerSwitcherContext = createContext<ServerSwitcherContextType | null>(
@@ -46,6 +50,9 @@ export function ServerSwitcherProvider({
   const pathname = usePathname();
   const router = useRouter();
   const currentId = getCurrentId(pathname);
+  const { state, isMobile } = useSidebar();
+  // Without an expanded main sidebar there is no space to take
+  const rail = useRailPeek(!currentId && !isMobile && state === "expanded");
 
   // Start open only when no server is open yet, so there is something to pick
   const [open, setOpen] = useState(() => !currentId);
@@ -67,6 +74,7 @@ export function ServerSwitcherProvider({
         toggle: () => setOpen((o) => !o),
         selectedId: currentId ?? lastId,
         select,
+        rail,
       }}
     >
       {children}
@@ -97,7 +105,7 @@ export function ServerSwitcher() {
             data-tour="server-switcher"
           >
             <Link href={routes.admin.servers}>
-              <div className="flex aspect-square size-8 items-center justify-center rounded-lg bg-primary/15 text-primary ring-1 ring-primary/30 ring-inset">
+              <div className="flex aspect-square size-7 items-center justify-center rounded-lg bg-primary/15 text-primary ring-1 ring-primary/30 ring-inset">
                 <IconPlus className="size-4" />
               </div>
               <div className="grid flex-1 text-left text-sm leading-tight">
@@ -136,7 +144,7 @@ export function ServerSwitcher() {
         >
           <div
             data-status={status}
-            className="flex aspect-square size-8 items-center justify-center rounded-lg bg-sidebar-accent text-sidebar-foreground ring-1 ring-sidebar-border ring-inset data-[status=offline]:bg-destructive/15 data-[status=offline]:text-destructive data-[status=offline]:ring-destructive/30 data-[status=online]:bg-primary/15 data-[status=online]:text-primary data-[status=online]:ring-primary/30"
+            className="flex aspect-square size-7 items-center justify-center rounded-lg bg-sidebar-accent text-sidebar-foreground ring-1 ring-sidebar-border ring-inset data-[status=offline]:bg-destructive/15 data-[status=offline]:text-destructive data-[status=offline]:ring-destructive/30 data-[status=online]:bg-primary/15 data-[status=online]:text-primary data-[status=online]:ring-primary/30"
           >
             <Icon className="size-4" />
           </div>

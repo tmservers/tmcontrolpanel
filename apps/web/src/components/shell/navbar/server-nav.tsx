@@ -1,12 +1,6 @@
 "use client";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
 import { Hint } from "@/components/ui/hint";
 import {
   SidebarGroup,
@@ -23,11 +17,9 @@ import {
 } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 import { useServers } from "@/providers/servers-provider";
-import { ChevronRight } from "lucide-react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
 import NavAdminGroups from "./nav-admin-groups";
 import NavGroups, {
   getServerGroup,
@@ -36,7 +28,11 @@ import NavGroups, {
 } from "./nav-groups";
 import { useServerSwitcher } from "./server-switcher";
 
-const AUTOMATION_OPEN_KEY = "sidebar-automation-open";
+const NAV_SECTIONS: { section: ServerNavSection; title?: string }[] = [
+  { section: "main" },
+  { section: "config", title: "Configuration" },
+  { section: "automation", title: "Automation & integrations" },
+];
 
 function NavLink({
   item,
@@ -49,6 +45,7 @@ function NavLink({
   active: boolean;
   sub?: boolean;
 }) {
+  const { state, isMobile } = useSidebar();
   const content = (
     <>
       {item.icon && <item.icon />}
@@ -72,14 +69,19 @@ function NavLink({
   );
 
   const button = sub ? (
-    <SidebarMenuSubButton
-      asChild
-      isActive={active}
-      aria-disabled={disabled}
-      className="group-data-[collapsible=icon]:flex"
+    <Hint
+      label={state === "collapsed" && !isMobile && !disabled ? item.name : ""}
+      side="right"
     >
-      {inner}
-    </SidebarMenuSubButton>
+      <SidebarMenuSubButton
+        asChild
+        isActive={active}
+        aria-disabled={disabled}
+        className="group-data-[collapsible=icon]:flex"
+      >
+        {inner}
+      </SidebarMenuSubButton>
+    </Hint>
   ) : (
     <SidebarMenuButton
       asChild
@@ -94,7 +96,7 @@ function NavLink({
   if (!disabled) return button;
   return (
     <Hint
-      label="Unavailable while the server is offline"
+      label={`${item.name} is unavailable while the server is offline`}
       side="right"
       wrap
       className="flex w-full"
@@ -155,11 +157,6 @@ export function NavActiveServer() {
   const pathname = usePathname();
   const { servers } = useServers();
   const { selectedId } = useServerSwitcher();
-  const [automationOpen, setAutomationOpen] = useState(false);
-
-  useEffect(() => {
-    setAutomationOpen(localStorage.getItem(AUTOMATION_OPEN_KEY) === "true");
-  }, []);
 
   const server = servers.find((s) => s.id === selectedId);
   if (!server) return null;
@@ -167,79 +164,25 @@ export function NavActiveServer() {
   const items = getServerGroup(server, session, selectedId).items.filter(
     (i) => i.auth || i.auth === undefined,
   );
-  const section = (s: ServerNavSection) => items.filter((i) => i.section === s);
-  const main = section("main");
-  const config = section("config");
-  const automation = section("automation");
-  // Never hide the page you're on inside a closed group
-  const automationActive = automation.some((i) => pathname.startsWith(i.url));
-
-  const toggleAutomation = (open: boolean) => {
-    setAutomationOpen(open);
-    localStorage.setItem(AUTOMATION_OPEN_KEY, String(open));
-  };
-
-  // Rows keep their height in the icon rail, so nothing moves under the cursor when it widens
-  const labelClass = "group-data-[collapsible=icon]:mt-0";
+  const groups = NAV_SECTIONS.map((group) => ({
+    ...group,
+    items: items.filter((i) => i.section === group.section),
+  })).filter((group) => group.items.length > 0);
 
   return (
     <div data-tour="server-nav">
-      {main.length > 0 && (
-        <SidebarGroup className="select-none">
+      {groups.map(({ section, title, items }) => (
+        <SidebarGroup key={section} className="select-none">
+          {title && <SidebarGroupLabel>{title}</SidebarGroupLabel>}
           <SidebarGroupContent>
             <NavItemList
-              items={main}
+              items={items}
               isConnected={server.isConnected}
               pathname={pathname}
             />
           </SidebarGroupContent>
         </SidebarGroup>
-      )}
-      {config.length > 0 && (
-        <SidebarGroup className="select-none">
-          <SidebarGroupLabel className={labelClass}>
-            Configuration
-          </SidebarGroupLabel>
-          <SidebarGroupContent>
-            <NavItemList
-              items={config}
-              isConnected={server.isConnected}
-              pathname={pathname}
-            />
-          </SidebarGroupContent>
-        </SidebarGroup>
-      )}
-      {automation.length > 0 && (
-        <SidebarGroup className="select-none">
-          <Collapsible
-            open={automationOpen || automationActive}
-            onOpenChange={toggleAutomation}
-            className="group/collapsible"
-          >
-            <SidebarGroupLabel asChild className={labelClass}>
-              <CollapsibleTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="w-full justify-start gap-2 text-left text-xs font-normal"
-                >
-                  <span>Automation & integrations</span>
-                  <ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
-                </Button>
-              </CollapsibleTrigger>
-            </SidebarGroupLabel>
-            <CollapsibleContent>
-              <SidebarGroupContent>
-                <NavItemList
-                  items={automation}
-                  isConnected={server.isConnected}
-                  pathname={pathname}
-                />
-              </SidebarGroupContent>
-            </CollapsibleContent>
-          </Collapsible>
-        </SidebarGroup>
-      )}
+      ))}
     </div>
   );
 }

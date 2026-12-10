@@ -191,6 +191,7 @@ function Sidebar({
   children,
   dir,
   rail = false,
+  width,
   ...props
 }: React.ComponentProps<"div"> & {
   side?: "left" | "right";
@@ -198,6 +199,8 @@ function Sidebar({
   collapsible?: "offcanvas" | "icon" | "none";
   // Desktop: shrink to icons while expanded and widen as an overlay on hover
   rail?: boolean;
+  // Desktop: replaces the provider's --sidebar-width
+  width?: string;
 }) {
   const { isMobile, state, openMobile, setOpenMobile, pinned } = useSidebar();
   const railActive = rail && state === "expanded";
@@ -264,6 +267,11 @@ function Sidebar({
       data-variant={variant}
       data-side={side}
       data-slot="sidebar"
+      style={
+        width
+          ? ({ "--sidebar-width": width } as React.CSSProperties)
+          : undefined
+      }
     >
       {/* This is what handles the sidebar gap on desktop */}
       <div
@@ -466,7 +474,7 @@ function SidebarGroupLabel({
       data-slot="sidebar-group-label"
       data-sidebar="group-label"
       className={cn(
-        "flex h-8 shrink-0 items-center rounded-md px-2 text-xs text-sidebar-foreground/70 ring-sidebar-ring outline-hidden transition-[margin,opacity] duration-200 ease-linear group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0 focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
+        "flex h-8 shrink-0 items-center rounded-md px-2 text-xs text-sidebar-foreground/70 ring-sidebar-ring outline-hidden transition-opacity duration-200 ease-linear group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:overflow-hidden group-data-[collapsible=icon]:opacity-0 focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
         className,
       )}
       {...props}
@@ -542,7 +550,8 @@ const sidebarMenuButtonVariants = cva(
       size: {
         default: "h-8 text-xs",
         sm: "h-7 text-xs",
-        lg: "h-12 text-xs group-data-[collapsible=icon]:p-0!",
+        // Same height and icon position in the icon rail
+        lg: "h-12 pl-0.5 text-xs group-data-[collapsible=icon]:h-12! group-data-[collapsible=icon]:p-0.5!",
       },
     },
     defaultVariants: {

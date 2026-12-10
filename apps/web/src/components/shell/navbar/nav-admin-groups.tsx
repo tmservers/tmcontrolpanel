@@ -41,10 +41,7 @@ export default function NavAdminGroups() {
   );
 
   return adminGroupsSidebarGroup.map((group, index) => (
-    <SidebarGroup
-      className="group-data-[collapsible=icon]:hidden select-none py-1"
-      key={index}
-    >
+    <SidebarGroup className="select-none py-1" key={index}>
       <Collapsible
         defaultOpen={group.servers.some((server) => server.isActive)}
         className="group/collapsible"

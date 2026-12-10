@@ -20,7 +20,7 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <div className="flex items-center gap-2 overflow-hidden p-2 select-none group-data-[collapsible=icon]:px-0.5">
+            <div className="flex items-center gap-2 overflow-hidden px-0.5 py-2 select-none">
               <BrandMark className="size-7 shrink-0" />
               <span className="text-base font-semibold text-nowrap group-data-[collapsible=icon]:hidden">
                 TMControlPanel

@@ -12,7 +12,7 @@ export default function IconNadeo({
   return (
     <span
       className={cn(
-        "flex items-center justify-center text-center font-semibold",
+        "flex shrink-0 items-center justify-center text-center font-semibold",
         className,
       )}
       style={{

@@ -4,6 +4,8 @@ services:
   tmcontrolpanel:
     image: marijnregterschot/tmcontrolpanel${IMAGE_SUFFIX:-}:${IMAGE_TAG:-latest}
     restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # Lets an own-VPS machine be this host
     ports:
       - "127.0.0.1:3000:3000" # Publish HTTPS/WSS through a reverse proxy
     environment:
@@ -48,6 +50,8 @@ services:
   gbx-service:
     image: marijnregterschot/tmcontrolpanel-gbx-service${IMAGE_SUFFIX:-}:${IMAGE_TAG:-latest}
     restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # Lets an own-VPS machine be this host
     stop_grace_period: 20s
     ports:
       - "127.0.0.1:3100:3100" # Publish HTTPS/WSS through a reverse proxy

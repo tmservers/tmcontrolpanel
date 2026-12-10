@@ -28,8 +28,9 @@ export const routes = {
     servers: "/admin/servers",
     groups: "/admin/groups",
     roles: "/admin/roles",
-    hetzner: "/admin/hetzner",
-    hetznerServers: "/admin/hetzner/:id",
+    cloud: "/admin/cloud",
+    cloudProject: "/admin/cloud/:id",
+    cloudMatchEvents: "/admin/cloud/:id/match-events",
     auditLogs: "/admin/audit-logs",
     codriver: "/admin/codriver",
     apiKeys: "/admin/api-keys",
@@ -188,7 +189,7 @@ export const routePermissions = {
       edit: ["roles:edit"],
       delete: ["roles:delete"],
     },
-    hetzner: {
+    cloud: {
       view: [
         "hetzner:view",
         "hetzner:create",
@@ -511,28 +512,43 @@ export const breadCrumbs: {
     ],
   },
   {
-    path: routes.admin.hetzner,
+    path: routes.admin.cloud,
     breadCrumbs: [
       {
         label: "Admin",
       },
       {
-        label: "Hetzner",
+        label: "Cloud",
       },
     ],
   },
   {
-    path: routes.admin.hetznerServers,
+    path: routes.admin.cloudProject,
     breadCrumbs: [
       {
         label: "Admin",
       },
       {
-        label: "Hetzner",
-        path: routes.admin.hetzner,
+        label: "Cloud",
+        path: routes.admin.cloud,
       },
       {
         label: "Project",
+      },
+    ],
+  },
+  {
+    path: routes.admin.cloudMatchEvents,
+    breadCrumbs: [
+      {
+        label: "Admin",
+      },
+      {
+        label: "Cloud",
+        path: routes.admin.cloud,
+      },
+      {
+        label: "Match events",
       },
     ],
   },

@@ -54,7 +54,7 @@ export async function deleteOwnAccount(
         // Account data: access, roles, notifications and API keys (dead without the creator's roles anyway)
         await tx.notifications.deleteMany({ where: { userId } });
         await tx.groupMember.deleteMany({ where: { userId } });
-        await tx.hetznerProjectUser.deleteMany({ where: { userId } });
+        await tx.cloudProjectUser.deleteMany({ where: { userId } });
         await tx.userServers.deleteMany({ where: { userId } });
         await tx.apiKeys.deleteMany({ where: { createdById: userId } });
 

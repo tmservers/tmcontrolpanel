@@ -1,5 +1,12 @@
 import { chatConfigSchema } from "@tmcontrolpanel/shared";
 import { z } from "zod";
+import {
+  AWS_PROVIDERS,
+  AWS_REGION_IDS,
+  isAwsProvider,
+  PROJECT_PROVIDERS,
+  regionsFor,
+} from "./cloud/types";
 
 // Server-side schemas for the admin Server Actions. TypeScript types don't exist at runtime, so
 // every action parses its input here and builds its Prisma data from the parsed fields only.
@@ -111,17 +118,100 @@ const projectUser = z
   .object({ userId: id, role: z.enum(["Admin", "Moderator"]) })
   .strict();
 
-export const createProjectInput = z
+// Long-term IAM user keys only; temporary (ASIA) keys need a session token and expire
+export const awsCredentialsInput = z
   .object({
-    name,
-    apiTokens: z.array(z.string().trim().min(1).max(500)).max(50).optional(),
-    hetznerProjectUsers: z.array(projectUser).max(500).optional(),
+    accessKeyId: z
+      .string()
+      .trim()
+      .regex(/^AKIA[A-Z0-9]{16}$/, "Must be an IAM access key ID (AKIA...)"),
+    secretAccessKey: z
+      .string()
+      .trim()
+      .regex(/^[A-Za-z0-9/+=]{40}$/, "Must be a 40-character secret key"),
   })
   .strict();
 
-export const updateProjectInput = createProjectInput
-  .extend({ name: name.optional() })
+const projectFields = {
+  name,
+  apiTokens: z.array(z.string().trim().min(1).max(500)).max(50).optional(),
+  awsCredentials: awsCredentialsInput.optional(),
+  cloudProjectUsers: z.array(projectUser).max(500).optional(),
+};
+
+export const createProjectInput = z
+  .object({
+    ...projectFields,
+    provider: z.enum(PROJECT_PROVIDERS).default("hetzner"),
+    region: z.enum(AWS_REGION_IDS).optional(),
+  })
+  .strict()
+  .superRefine((input, ctx) => {
+    if (isAwsProvider(input.provider)) {
+      if (!input.region)
+        ctx.addIssue({ code: "custom", path: ["region"], message: "Required" });
+      else if (!regionsFor(input.provider).some((r) => r.id === input.region))
+        ctx.addIssue({
+          code: "custom",
+          path: ["region"],
+          message: "Not available for this provider",
+        });
+      if (!input.awsCredentials)
+        ctx.addIssue({
+          code: "custom",
+          path: ["awsCredentials"],
+          message: "Required",
+        });
+      if (input.apiTokens?.length)
+        ctx.addIssue({
+          code: "custom",
+          path: ["apiTokens"],
+          message: "AWS projects use AWS credentials",
+        });
+    } else if (input.provider === "custom") {
+      if (input.region || input.awsCredentials || input.apiTokens?.length)
+        ctx.addIssue({
+          code: "custom",
+          path: ["provider"],
+          message: "Own VPS projects have no cloud credentials",
+        });
+    } else if (input.region || input.awsCredentials) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["provider"],
+        message: "Region and AWS credentials are for AWS projects",
+      });
+    }
+  });
+
+// Provider and region are fixed once machines may exist in them
+export const updateProjectInput = z
+  .object({ ...projectFields, name: name.optional() })
   .strict();
+
+// Provider and region are only for copies of AWS projects
+export const duplicateProjectInput = z
+  .object({
+    name,
+    provider: z.enum(AWS_PROVIDERS).optional(),
+    region: z.enum(AWS_REGION_IDS).optional(),
+  })
+  .strict()
+  .superRefine(({ provider, region }, ctx) => {
+    if (!provider && !region) return;
+    if (
+      !provider ||
+      !region ||
+      !regionsFor(provider).some((r) => r.id === region)
+    )
+      ctx.addIssue({
+        code: "custom",
+        path: ["region"],
+        message: "Choose a region this provider offers",
+      });
+  });
+
+export type DuplicateProjectInput = z.infer<typeof duplicateProjectInput>;
 
 // Parses an action's input; a bad request becomes a ValidationError for the caller
 export function parseInput<S extends z.ZodType>(

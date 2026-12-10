@@ -12,7 +12,7 @@ import Link from "next/link";
 // Top-level pages outside a server, in one group so they sit together
 export default function NavPages({ showPlugins }: { showPlugins: boolean }) {
   return (
-    <SidebarGroup className="group-data-[collapsible=icon]:hidden select-none">
+    <SidebarGroup className="select-none">
       <SidebarGroupContent>
         <SidebarMenu>
           <SidebarMenuItem>

@@ -17,16 +17,82 @@ function TooltipProvider({
   );
 }
 
+// Tapping one of these already does something, so a tap must not pin its tooltip open
+const ACTION_SELECTOR =
+  'a, button, label, input, select, textarea, summary, [role="button"], [role="option"], [role^="menuitem"]';
+
+const TooltipOpenContext = React.createContext<{
+  open: boolean;
+  setOpen: (open: boolean) => void;
+}>({ open: false, setOpen: () => {} });
+
+// Holds the open state itself so TooltipTrigger can open it on a tap
 function Tooltip({
+  open: openProp,
+  defaultOpen = false,
+  onOpenChange,
   ...props
 }: React.ComponentProps<typeof TooltipPrimitive.Root>) {
-  return <TooltipPrimitive.Root data-slot="tooltip" {...props} />;
+  const [internalOpen, setInternalOpen] = React.useState(defaultOpen);
+  const open = openProp ?? internalOpen;
+
+  const setOpen = React.useCallback(
+    (next: boolean) => {
+      setInternalOpen(next);
+      onOpenChange?.(next);
+    },
+    [onOpenChange],
+  );
+  const context = React.useMemo(() => ({ open, setOpen }), [open, setOpen]);
+
+  return (
+    <TooltipOpenContext.Provider value={context}>
+      <TooltipPrimitive.Root
+        data-slot="tooltip"
+        open={open}
+        onOpenChange={setOpen}
+        {...props}
+      />
+    </TooltipOpenContext.Provider>
+  );
 }
 
+// Radix tooltips ignore touch, so a tap toggles the tooltip here.
+// Links, buttons and other controls are skipped unless `openOnTap` is set.
 function TooltipTrigger({
+  openOnTap = false,
+  onPointerDown,
+  onClick,
   ...props
-}: React.ComponentProps<typeof TooltipPrimitive.Trigger>) {
-  return <TooltipPrimitive.Trigger data-slot="tooltip-trigger" {...props} />;
+}: React.ComponentProps<typeof TooltipPrimitive.Trigger> & {
+  openOnTap?: boolean;
+}) {
+  const { open, setOpen } = React.useContext(TooltipOpenContext);
+  // Set on touch pointerdown, before Radix closes an open tooltip
+  const tapRef = React.useRef<{ wasOpen: boolean } | null>(null);
+
+  return (
+    <TooltipPrimitive.Trigger
+      data-slot="tooltip-trigger"
+      onPointerDown={(event) => {
+        tapRef.current =
+          event.pointerType === "touch" ? { wasOpen: open } : null;
+        onPointerDown?.(event);
+      }}
+      onClick={(event) => {
+        const tap = tapRef.current;
+        tapRef.current = null;
+        onClick?.(event);
+        if (!tap || event.defaultPrevented) return;
+        if (!openOnTap && (event.target as Element).closest(ACTION_SELECTOR))
+          return;
+        // Stops Radix from closing the tooltip on click
+        event.preventDefault();
+        setOpen(!tap.wasOpen);
+      }}
+      {...props}
+    />
+  );
 }
 
 function TooltipContent({

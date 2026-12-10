@@ -297,7 +297,7 @@ describe("Watchdog", () => {
       pingFailures: 1,
       offlineSec: 0,
       hetznerProjectId: "p",
-      hetznerServerId: 1,
+      cloudServerId: "1",
       tmServerNumber: 1,
     });
     await noClient.tick();

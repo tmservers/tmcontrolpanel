@@ -3,18 +3,18 @@
 import { ModalContent } from "@/components/modals/modal";
 import Stepper from "@/components/steps/stepper";
 import { DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import AddServerForm from "@/forms/admin/hetzner/quick-setup/add-server-form";
-import ConnectStep from "@/forms/admin/hetzner/quick-setup/connect-step";
-import LaunchStep, {
-  LaunchedServer,
-} from "@/forms/admin/hetzner/quick-setup/launch-step";
-import { ServerTarget } from "@/forms/admin/hetzner/quick-setup/machine-choice";
-import ServerStep from "@/forms/admin/hetzner/quick-setup/server-step";
+import AddServerForm from "@/forms/admin/cloud/quick-setup/add-server-form";
+import ConnectStep from "@/forms/admin/cloud/quick-setup/connect-step";
+import { ServerTarget } from "@/forms/admin/cloud/quick-setup/machine-choice";
+import ServerStep from "@/forms/admin/cloud/quick-setup/server-step";
+import CloudLaunchStep, {
+  type LaunchedCloudServer,
+} from "@/forms/admin/cloud/setup-steps/cloud/cloud-launch-step";
 import { useSession } from "next-auth/react";
 import { useEffect, useRef, useState } from "react";
 import { DefaultModalProps } from "../default-props";
 
-const STEPS = ["Connect Hetzner", "Server", "Launch"];
+const STEPS = ["Project", "Server", "Launch"];
 
 export default function QuickSetupModal({
   data,
@@ -25,7 +25,7 @@ export default function QuickSetupModal({
   const [projectId, setProjectId] = useState(data ?? "");
   const [target, setTarget] = useState<ServerTarget>("new");
   const [configuring, setConfiguring] = useState(false);
-  const [launched, setLaunched] = useState<LaunchedServer>();
+  const [launched, setLaunched] = useState<LaunchedCloudServer>();
 
   const changed = useRef(false);
   const onSubmitRef = useRef(onSubmit);
@@ -41,7 +41,7 @@ export default function QuickSetupModal({
 
   const step = launched ? 2 : configuring ? 1 : 0;
 
-  function onLaunched(server: LaunchedServer) {
+  function onLaunched(server: LaunchedCloudServer) {
     changed.current = true;
     setLaunched(server);
     // Picks up the new panel server in the session
@@ -89,7 +89,7 @@ export default function QuickSetupModal({
         ))}
 
       {launched && (
-        <LaunchStep
+        <CloudLaunchStep
           projectId={projectId}
           server={launched}
           onClose={() => closeModal?.()}

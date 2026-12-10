@@ -1,7 +1,7 @@
 import type { HetznerServerType } from "@/types/api/hetzner/servers";
 
 // Preferred defaults in order; cx23 is not sold in every location
-const PREFERRED_SERVER_TYPES = ["cx23", "cpx22", "cpx11"];
+export const PREFERRED_SERVER_TYPES = ["cx23", "cpx22", "cpx11"];
 
 export function defaultServerTypeId(
   serverTypes: HetznerServerType[],

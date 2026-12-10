@@ -95,10 +95,71 @@ export const queryKeys = {
   displayNames: (logins: string[]) => ["displayNames", ...logins] as const,
   hetzner: (projectId: string, what: string) =>
     ["hetzner", projectId, what] as const,
+  cloud: {
+    matchEvents: (projectId: string) =>
+      ["cloud", projectId, "match-events"] as const,
+    project: (projectId: string) => ["cloud", projectId, "project"] as const,
+    servers: (projectId: string) => ["cloud", projectId, "servers"] as const,
+    metrics: (
+      projectId: string,
+      serverId: string,
+      start: Date,
+      end: Date | undefined,
+    ) =>
+      [
+        "cloud",
+        projectId,
+        "servers",
+        serverId,
+        "metrics",
+        start.toISOString(),
+        end?.toISOString(),
+      ] as const,
+    stacks: (projectId: string, serverId: string) =>
+      ["cloud", projectId, "servers", serverId, "stacks"] as const,
+    access: (projectId: string, serverId: string) =>
+      ["cloud", projectId, "servers", serverId, "access"] as const,
+    powerSchedule: (projectId: string, serverId: string) =>
+      ["cloud", projectId, "servers", serverId, "power-schedule"] as const,
+    // Outside "servers", so refreshing the list doesn't rerun the checks
+    provisioning: (
+      projectId: string,
+      serverId: string,
+      panelServerId?: string,
+    ) =>
+      [
+        "cloud",
+        projectId,
+        "servers",
+        serverId,
+        "provisioning",
+        panelServerId,
+      ] as const,
+    stackLogs: (
+      projectId: string,
+      serverId: string,
+      serverNumber: number,
+      target: string,
+    ) =>
+      [
+        "cloud",
+        projectId,
+        "servers",
+        serverId,
+        "stacks",
+        serverNumber,
+        "logs",
+        target,
+      ] as const,
+    serverTypes: (projectId: string) =>
+      ["cloud", projectId, "server-types"] as const,
+    locations: (projectId: string) =>
+      ["cloud", projectId, "locations"] as const,
+  },
   tmeventsStatus: () => ["tmevents", "status"] as const,
   tmeventsEvents: () => ["tmevents", "events"] as const,
   tmeventsEvent: (eventId: string) => ["tmevents", "events", eventId] as const,
-  dashboard: (what: "hetzner" | "activity" | "admin") =>
+  dashboard: (what: "cloud" | "activity" | "admin") =>
     ["dashboard", what] as const,
   club: (clubId: number, what: string, ...rest: (string | number)[]) =>
     ["nadeo", "clubs", clubId, what, ...rest] as const,

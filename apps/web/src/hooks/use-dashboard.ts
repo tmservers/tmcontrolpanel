@@ -1,7 +1,7 @@
 import {
   getDashboardActivity,
   getDashboardAdminStats,
-  getDashboardHetznerProjects,
+  getDashboardCloudProjects,
 } from "@/lib/api-client/dashboard";
 import { queryKeys, unwrap } from "@/lib/api-client/query";
 import { useQuery } from "@tanstack/react-query";
@@ -9,11 +9,11 @@ import { useQuery } from "@tanstack/react-query";
 // Each Hetzner project costs an API call against its rate limit, so don't refetch on every visit
 const HETZNER_STALE_MS = 60 * 1000;
 
-export const useDashboardHetzner = () =>
+export const useDashboardCloud = () =>
   useQuery({
-    queryKey: queryKeys.dashboard("hetzner"),
+    queryKey: queryKeys.dashboard("cloud"),
     queryFn: ({ signal }) =>
-      unwrap(getDashboardHetznerProjects(signal), "GetDashboardHetznerError"),
+      unwrap(getDashboardCloudProjects(signal), "GetDashboardCloudError"),
     staleTime: HETZNER_STALE_MS,
   });
 

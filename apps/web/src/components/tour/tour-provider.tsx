@@ -71,7 +71,7 @@ export function TourProvider({ children }: { children: React.ReactNode }) {
       ),
       canUseHetzner: hasPermissionSync(
         session,
-        routePermissions.admin.hetzner.create,
+        routePermissions.admin.cloud.create,
       ),
       login: session?.user.login ?? "",
     }),

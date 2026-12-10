@@ -1,6 +1,7 @@
 import * as React from "react";
 
 import { BrandMark } from "@/components/brand-mark";
+import { AppSidebarShell } from "@/components/shell/app-sidebar-shell";
 import Navbar from "@/components/shell/navbar";
 import { ServerSwitcher } from "@/components/shell/navbar/server-switcher";
 import { SiteUser } from "@/components/shell/site-user";
@@ -15,13 +16,15 @@ import {
 
 export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
   return (
-    <Sidebar collapsible="offcanvas" {...props}>
+    <AppSidebarShell {...props}>
       <SidebarHeader>
         <SidebarMenu>
           <SidebarMenuItem>
-            <div className="flex items-center gap-2 p-2 select-none">
+            <div className="flex items-center gap-2 overflow-hidden p-2 select-none group-data-[collapsible=icon]:px-0.5">
               <BrandMark className="size-7 shrink-0" />
-              <span className="text-base font-semibold">TMControlPanel</span>
+              <span className="text-base font-semibold text-nowrap group-data-[collapsible=icon]:hidden">
+                TMControlPanel
+              </span>
             </div>
           </SidebarMenuItem>
         </SidebarMenu>
@@ -33,6 +36,6 @@ export function AppSidebar({ ...props }: React.ComponentProps<typeof Sidebar>) {
       <SidebarFooter>
         <SiteUser />
       </SidebarFooter>
-    </Sidebar>
+    </AppSidebarShell>
   );
 }

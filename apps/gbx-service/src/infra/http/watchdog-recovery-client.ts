@@ -4,7 +4,7 @@ import type {
 } from "@tmcontrolpanel/shared";
 import type { WatchdogRecoveryClient } from "../../core/server/watchdog";
 
-// Calls the panel's internal watchdog route, which runs the Hetzner restart or reset
+// Calls the panel's internal watchdog route, which runs the restart or reset through the cloud provider
 export class HttpWatchdogRecoveryClient implements WatchdogRecoveryClient {
   constructor(
     private readonly baseUrl: string,

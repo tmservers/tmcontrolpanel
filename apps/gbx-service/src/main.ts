@@ -8,6 +8,7 @@ import {
   createMarketplace,
   type Base,
 } from "./container";
+import { CloudPowerTicker } from "./core/cloud-power-ticker";
 import { ClusterGateway } from "./core/cluster/cluster-gateway";
 import { LocalGateway, type ServerGateway } from "./core/cluster/gateway";
 import { NodeMetricsPublisher } from "./core/cluster/node-metrics";
@@ -25,6 +26,7 @@ import type { MarketplaceWatcher } from "./core/plugins/marketplace-watcher";
 import { systemClock } from "./core/ports";
 import { buildApp } from "./http/app";
 import { listenMetrics, type CollectMetrics } from "./http/metrics";
+import { HttpCloudPowerClient } from "./infra/http/cloud-power-client";
 import { subscribeToLifecycleEvents } from "./infra/redis/lifecycle-subscriber";
 
 // Flags withdrawn plugin versions before servers load their plugins, without holding up startup
@@ -57,6 +59,16 @@ async function startSingleProcess(config: Config) {
         ?.disablePlugin(install.pluginId, install.name, reason);
     },
   );
+  const cloudPowerTicker = config.PANEL_INTERNAL_URL
+    ? new CloudPowerTicker({
+        client: new HttpCloudPowerClient(
+          config.PANEL_INTERNAL_URL,
+          config.PANEL_INTERNAL_TOKEN,
+        ),
+        clock: systemClock,
+        log,
+      })
+    : null;
 
   const unsubscribe = await subscribeToLifecycleEvents(
     container.subscriber,
@@ -79,9 +91,11 @@ async function startSingleProcess(config: Config) {
   const app = await listen(config, container, gateway, collect, nodeMetrics);
   const stopMetrics = await serveMetrics(config, collect);
   marketplace?.start(false);
+  cloudPowerTicker?.start();
 
   return async () => {
     marketplace?.stop();
+    cloudPowerTicker?.stop();
     await stopMetrics();
     await app.close();
     await unsubscribe().catch(() => undefined);
@@ -119,6 +133,16 @@ async function startFront(config: Config) {
       }
     },
   );
+  const cloudPowerTicker = config.PANEL_INTERNAL_URL
+    ? new CloudPowerTicker({
+        client: new HttpCloudPowerClient(
+          config.PANEL_INTERNAL_URL,
+          config.PANEL_INTERNAL_TOKEN,
+        ),
+        clock: systemClock,
+        log,
+      })
+    : null;
 
   // One node installs and checks; the others wait, so workers load plugins after it is done
   await base.waitForSchema();
@@ -177,6 +201,19 @@ async function startFront(config: Config) {
       )
     : null;
   marketplaceJob?.start();
+  const cloudPowerJob = cloudPowerTicker
+    ? new SingletonJob(
+        cluster,
+        "cloud-power",
+        frontId,
+        {
+          start: () => cloudPowerTicker.start(),
+          stop: () => cloudPowerTicker.stop(),
+        },
+        log,
+      )
+    : null;
+  cloudPowerJob?.start();
   log.info(
     { workers: config.GBX_WORKERS, nodeId: config.GBX_NODE_ID },
     "GBX front started",
@@ -187,6 +224,7 @@ async function startFront(config: Config) {
     await stopMetrics();
     await app.close();
     await marketplaceJob?.stop();
+    await cloudPowerJob?.stop();
     await stopControl().catch(() => undefined);
     await supervisor.stop();
     await gateway.stop();

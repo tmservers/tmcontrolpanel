@@ -1,13 +1,13 @@
 import { z } from "zod";
 
-// notify: webhooks only; restart: the Trackmania container (restart.sh); powercycle: Hetzner reset
+// notify: webhooks only; restart: the Trackmania container (restart.sh); powercycle: provider reset or reboot
 export const WATCHDOG_ACTIONS = ["notify", "restart", "powercycle"] as const;
 export type WatchdogAction = (typeof WATCHDOG_ACTIONS)[number];
 
 export const WATCHDOG_ACTION_LABELS: Record<WatchdogAction, string> = {
   notify: "Notify only",
   restart: "Restart the server container",
-  powercycle: "Power-cycle the Hetzner machine",
+  powercycle: "Reboot or reset the machine",
 };
 
 // Why a server counts as unhealthy
@@ -50,19 +50,27 @@ export const watchdogSettingsSchema = z
     maxAttempts: seconds(1, 10),
     backoffSec: seconds(30, 3600),
     hetznerProjectId: z.string().min(1).max(64).nullable(),
-    hetznerServerId: z.coerce.number().int().positive().nullable(),
-    tmServerNumber: z.coerce.number().int().min(1).max(64).nullable(),
+    // Target machine: the Hetzner server id as text, or the Lightsail or own-VPS machine name
+    cloudServerId: z.string().trim().min(1).max(128).nullable(),
+    tmServerNumber: z.coerce.number().int().min(0).max(64).nullable(),
   })
   .superRefine((value, ctx) => {
     if (value.action === "notify") return;
-    if (!value.hetznerProjectId || !value.hetznerServerId) {
+    if (!value.hetznerProjectId) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
-        path: ["hetznerServerId"],
-        message: "Select the Hetzner machine this server runs on",
+        path: ["hetznerProjectId"],
+        message: "Select the cloud project of the machine",
       });
     }
-    if (value.action === "restart" && !value.tmServerNumber) {
+    if (!value.cloudServerId) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["cloudServerId"],
+        message: "Enter the machine this server runs on",
+      });
+    }
+    if (value.action === "restart" && value.tmServerNumber === null) {
       ctx.addIssue({
         code: z.ZodIssueCode.custom,
         path: ["tmServerNumber"],
@@ -84,7 +92,7 @@ export const DEFAULT_WATCHDOG_SETTINGS: WatchdogSettings = {
   maxAttempts: 3,
   backoffSec: 120,
   hetznerProjectId: null,
-  hetznerServerId: null,
+  cloudServerId: null,
   tmServerNumber: null,
 };
 
@@ -107,5 +115,12 @@ export type WatchdogRecoveryRequest = z.infer<
 
 export interface WatchdogRecoveryResponse {
   ok: boolean;
+  error?: string;
+}
+
+export interface CloudPowerTickResponse {
+  ok: boolean;
+  skipped?: boolean;
+  actions?: number;
   error?: string;
 }

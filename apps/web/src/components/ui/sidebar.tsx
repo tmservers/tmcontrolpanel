@@ -156,13 +156,29 @@ function Sidebar({
   className,
   children,
   dir,
+  rail = false,
   ...props
 }: React.ComponentProps<"div"> & {
   side?: "left" | "right";
   variant?: "sidebar" | "floating" | "inset";
   collapsible?: "offcanvas" | "icon" | "none";
+  // Desktop: shrink to icons while expanded and widen as an overlay on hover
+  rail?: boolean;
 }) {
   const { isMobile, state, openMobile, setOpenMobile, pinned } = useSidebar();
+  const [peek, setPeek] = React.useState(false);
+  const peekTimer = React.useRef<ReturnType<typeof setTimeout>>(undefined);
+  const railActive = rail && state === "expanded";
+
+  React.useEffect(() => () => clearTimeout(peekTimer.current), []);
+  React.useEffect(() => {
+    if (!railActive) setPeek(false);
+  }, [railActive]);
+
+  const schedulePeek = (value: boolean, delay: number) => {
+    clearTimeout(peekTimer.current);
+    peekTimer.current = setTimeout(() => setPeek(value), delay);
+  };
 
   if (collapsible === "none") {
     return (
@@ -218,7 +234,10 @@ function Sidebar({
     <div
       className="group peer hidden text-sidebar-foreground md:block"
       data-state={state}
-      data-collapsible={state === "collapsed" ? collapsible : ""}
+      data-collapsible={
+        state === "collapsed" ? collapsible : railActive && !peek ? "icon" : ""
+      }
+      data-rail={railActive ? (peek ? "peek" : "rail") : undefined}
       data-variant={variant}
       data-side={side}
       data-slot="sidebar"
@@ -233,6 +252,8 @@ function Sidebar({
           variant === "floating" || variant === "inset"
             ? "group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4)))]"
             : "group-data-[collapsible=icon]:w-(--sidebar-width-icon)",
+          // The gap keeps the rail width while the sidebar peeks over the page
+          "group-data-[rail]:w-[calc(var(--sidebar-width-icon)+(--spacing(4)))]",
         )}
       />
       <div
@@ -244,8 +265,21 @@ function Sidebar({
           variant === "floating" || variant === "inset"
             ? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]"
             : "group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=right]:border-l",
+          "group-data-[rail=peek]:z-30 group-data-[rail=peek]:bg-sidebar group-data-[rail=peek]:shadow-2xl",
           className,
         )}
+        onMouseEnter={railActive ? () => schedulePeek(true, 150) : undefined}
+        onMouseLeave={railActive ? () => schedulePeek(false, 200) : undefined}
+        onFocus={railActive ? () => schedulePeek(true, 0) : undefined}
+        onBlur={
+          railActive
+            ? (e) => {
+                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+                  schedulePeek(false, 0);
+                }
+              }
+            : undefined
+        }
         {...props}
       >
         <div

@@ -9,6 +9,7 @@ export const PASSTHROUGH_METHODS: ReadonlySet<string> = new Set([
   "AreHornsDisabled",
   "AreServiceAnnouncesDisabled",
   "GetSystemInfo",
+  "GetNetworkStats",
   "AreProfileSkinsDisabled",
   "IsMapDownloadAllowed",
   "SetConnectionRates",

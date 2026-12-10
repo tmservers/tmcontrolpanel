@@ -120,7 +120,7 @@ Then redeploy or restart the stack. The web container applies pending migrations
 - Log in. Because `NEXTAUTH_SECRET` changed, every user has to log in again.
 - `https://<gbx domain>/health` reports the imported servers as connected.
 - A dedicated server's file manager opens. This proves the server credentials decrypt.
-- A Hetzner project lists its servers, and a provisioned server's SSH actions work.
+- A cloud project lists its Hetzner servers, and a provisioned server's SSH actions work.
 - Codriver settings show the stored key hints, if you use Codriver.
 
 ## 8. Clean up

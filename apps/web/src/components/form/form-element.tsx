@@ -34,6 +34,7 @@ interface FormElementProps<TControl> {
   isHidden?: boolean;
   isLoading?: boolean;
   autoFocus?: boolean;
+  autoComplete?: string;
   step?: number;
   min?: number;
   max?: number;
@@ -58,6 +59,7 @@ export default function FormElement<TControl>({
   isHidden = false,
   isLoading = false,
   autoFocus = false,
+  autoComplete,
   step,
   min,
   max,
@@ -147,6 +149,7 @@ export default function FormElement<TControl>({
                 onSearch={onSearch}
                 error={error}
                 autoFocus={autoFocus}
+                autoComplete={autoComplete}
                 className={className}
               />
 

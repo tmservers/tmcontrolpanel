@@ -2,6 +2,63 @@
 
 Release notes of TMControlPanel, newest first. The entries are the descriptions of the [GitHub releases](https://github.com/tmservers/tmcontrolpanel/releases).
 
+## [1.4.0] - Unreleased
+
+### Breaking Changes
+
+- **Multi-host setups**: update the panel host and let its migrations finish before you update hosts that only run the GBX service. A new GBX service on an old database turns off the health watchdog of servers with a Hetzner machine as target. The single-host compose files already start in the right order.
+
+### New Features
+
+- **More cloud providers**: next to Hetzner Cloud, the panel can now create and manage Trackmania servers on **Amazon Lightsail** and **Amazon EC2**. An AWS project needs an IAM access key and a region; the key is checked when you save it and stored encrypted with `HETZNER_KEY`. Create machines, add, restart, stop and delete Trackmania servers on them, read their logs, and see prices, CPU and network use.
+- **Own VPS**: install Trackmania servers on a Debian or Ubuntu machine you already have, over SSH. The panel checks the machine first, shows the setup log, and leaves the machine untouched when you unlink it. It can also be the machine the panel runs on, which needs the new `extra_hosts` entry from the compose file.
+- **Match events**: plan a server that only exists for a match. The panel creates the machine before the start (20 minutes by default), loads a saved setup with maps, scripts, settings, plugin theme and guest list, and deletes the machine once the server is empty after the end. A planned event can be edited until its machine is being created. It can switch to a similar machine when yours is sold out, replaces a machine that doesn't come online, and keeps the recorded matches as a CSV download. Works in Hetzner, Lightsail and EC2 projects, from **Match events** on the project page.
+- **Schedules and idle stop for EC2**: start and stop a machine on a weekly schedule, and stop it after 15 to 1440 minutes without players. Off by default.
+- **Duplicate cloud projects**: copy a project with its key and members, for example to use another AWS region or switch between Lightsail and EC2.
+- **Public status pages**: share a page without login that shows whether a server is online, its current map and the player count. Admins choose whether to also show players, the live leaderboard, recent matches and server records under **Server → Status page**. Comes with an embed for websites, a badge and a Discord preview. Shows nicknames only, never logins. Off by default.
+- **Keyboard shortcuts**: `Ctrl+K` opens a command palette with pages, servers and server and plugin actions, `Ctrl+Space` switches servers, and `?` lists every shortcut. Skipping, restarting and pausing a map ask for confirmation. Change, disable or reset shortcuts per account in **Settings**.
+- **Staff chat commands**: moderators and admins can use `//skip`, `//res`, `//endround`, `//pause`, `//unpause`, `//kick`, `//mute`, `//unmute` and `//spec` in game, without a plugin. `//ban` and `//unban` are for admins only, and use the dedicated server's own ban list, which is cleared when that server restarts.
+- **Commands window**: `/commands` opens a list in game of every panel, staff and plugin command. Staff commands are only shown to staff.
+
+### Changes
+
+- **Admin → Hetzner** is now **Admin → Cloud**. Existing projects, roles and permissions keep working, and old links redirect.
+- Server pages moved to a second sidebar next to the main one, which collapses to icons on those pages and expands on hover.
+- Quick setup works with Hetzner, Lightsail and EC2 projects.
+- Watchdog recovery can restart or reboot Lightsail, EC2 and own VPS machines too. It stays away from machines that were stopped on purpose.
+- The dashboard shows the machines of every cloud project with their provider.
+- New cloud machines need at least 2 GB of RAM, because the setup runs out of memory on smaller ones. Smaller plans are no longer listed.
+
+### Bug Fixes
+
+- Tooltips open when you tap them on a touch screen and stay open until you tap again or elsewhere.
+- **Restart** on a cloud machine, and the restart by the health watchdog, now really restart the game server. Before, they only did so when a new image was available, so a server that hung stayed that way.
+- Setup commands that fail on a cloud machine show the output of the script instead of an empty error.
+- A panel that stops while it applies a server snapshot blocks the next one for 2 minutes instead of 15.
+
+### Plugins
+
+Plugins can now use **Plugin SDK 7**. SDK 6 and older plugins keep working. **Local Leaderboard**, **Scoreboard** and the new versions of **Live Round** and **Time Attack Leaderboard** need this panel version.
+
+- **New: Local Leaderboard** (`local-leaderboard` 1.3.1): lists the server's best times on the current map and updates live. Replaces the game's records widget; turn off "Hide the game's records widget" to keep it.
+- **New: Scoreboard** (`scoreboard` 1.2.0): replaces the game's scoreboard with one that shows ranks, flags, points or times, teams and round progress.
+- **Live Round** 2.1.12 → 2.2.0: hides the game's small scores table by default, also for existing installs; turn off "Hide the game's scores table" to keep it. Close finishes show on the right player, and clicking a row no longer leaves a player stuck as a spectator for the next round.
+- **Live Ranking** 2.1.3 → 2.1.5: clicking a row no longer leaves a player stuck as a spectator for the next round.
+- **Time Attack Leaderboard** 2.1.4 → 2.2.2: players who left the server keep their country flag.
+- **Team Score** 2.1.5 → 2.2.0: slides off the top of the screen while driving.
+- **Admin Help** 2.1.2 → 2.1.3, **eCircuitMania** 2.2.1 → 2.2.2, **Map Info** 2.1.10 → 2.1.11, **Match** 2.1.7 → 2.1.8, **Openplanet Control** 2.1.3 → 2.1.4, **Player Info** 2.1.3 → 2.1.4, **Records Info** 2.1.8 → 2.1.9 and **Time Attack Active Runs** 2.1.7 → 2.1.8. Rebuilt with the updated UI kit, with no other changes.
+- For plugin authors: `records.top` returns the best local times on a map, the `hideUiModules` manifest field hides built-in game UI while a plugin runs, and the UI kit has a `CountryFlag` component and a `hideDirection` option on `WidgetFrame`. Plugins can no longer declare a `commands` chat command.
+
+### Documentation
+
+- New guides for cloud providers (AWS setup, IAM policies, costs, schedules, match events and own VPS) and public status pages. The plugin SDK guide covers SDK 7.
+
+### Known Issues
+
+- Restarting the GBX service while a machine is stopped on purpose makes the health watchdog report its servers as offline. It doesn't try to recover them, and the alerts stop once the machine runs again.
+- Deleting a Trackmania server from a cloud machine doesn't free its slot. A machine whose last slot was used takes no new servers; create a new machine instead.
+- On macOS, `Ctrl+Space` also switches the input source. Pick another shortcut for the server switcher in **Settings**.
+
 ## [1.3.0] - 2026-12-03
 
 ### New Features

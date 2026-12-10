@@ -1,10 +1,10 @@
 import type * as Dashboard from "@/services/dashboard";
 import { apiGet } from "./http";
 
-export const getDashboardHetznerProjects = (
+export const getDashboardCloudProjects = (
   signal?: AbortSignal,
-): ReturnType<typeof Dashboard.getDashboardHetznerProjects> =>
-  apiGet("/api/dashboard/hetzner", undefined, { signal });
+): ReturnType<typeof Dashboard.getDashboardCloudProjects> =>
+  apiGet("/api/dashboard/cloud", undefined, { signal });
 
 export const getDashboardActivity = (
   signal?: AbortSignal,

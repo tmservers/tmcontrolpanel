@@ -114,7 +114,8 @@ export interface HetznerImagesResponse {
 }
 
 export interface HetznerServerCache {
-  id: number;
+  // Hetzner server id, or the provider id (Lightsail instance name) of other machines
+  id: number | string;
   projectId: string;
   name: string;
   ip?: string;

@@ -29,7 +29,10 @@ export default function CloudPowerScheduleModal({
   if (!data) return null;
 
   return (
-    <ModalContent aria-describedby="power-schedule-description">
+    <ModalContent
+      aria-describedby="power-schedule-description"
+      className="sm:max-w-[min(36rem,calc(100vw-2rem))]"
+    >
       <DialogHeader className="pr-6">
         <DialogTitle className="break-words">
           Schedule {data.serverName}

@@ -7,10 +7,11 @@ import { Card } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCloudProject, useMatchEvents } from "@/hooks/use-cloud-queries";
-import { getErrorMessage, hasPermissionSync } from "@/lib/utils";
-import { routePermissions } from "@/routes";
+import { generatePath, getErrorMessage, hasPermissionSync } from "@/lib/utils";
+import { routePermissions, routes } from "@/routes";
 import { IconPlus } from "@tabler/icons-react";
 import { useSession } from "next-auth/react";
+import Link from "next/link";
 import { useState } from "react";
 import AddLoginModal from "./add-login-modal";
 import EventsTab from "./events-tab";
@@ -75,7 +76,25 @@ export default function MatchEventsView({ projectId }: { projectId: string }) {
     <div className="flex flex-col gap-6">
       <PageHeader
         title="Match events"
-        description="A match server is created shortly before the start and deleted after the end."
+        description={
+          <>
+            {project && (
+              <>
+                <Link
+                  href={generatePath(routes.admin.cloudProject, {
+                    id: projectId,
+                  })}
+                  className="text-foreground underline underline-offset-4"
+                >
+                  {project.name}
+                </Link>
+                {" · "}
+              </>
+            )}
+            A match server is created shortly before the start and deleted after
+            the end.
+          </>
+        }
         actions={canManage && action}
       />
 

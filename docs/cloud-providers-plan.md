@@ -38,7 +38,7 @@ The branch is based on `dev` (21 commits ahead), so the pull request targets `de
 
 Items 1 to 3 of the earlier list (Postgres migrations, full live setup, schedule and idle stop) passed on 2026-12-09; see "Live tests before merging" below.
 
-1. **Browser pass over the new pages.** Project add and edit forms for every provider, create dialog with billing notes, quick setup, Trackmania servers dialog, schedule modal, own VPS registration and preflight, dashboard cloud card. Look at both themes and a phone width.
+1. ~~Browser pass over the new pages~~ Done on 2026-12-10, light theme on desktop and dark theme at phone width for dialogs, both themes for pages. AWS machines, match events and own VPS states were mocked and no form was submitted, so the own VPS preflight results and the launch views still need the real run below.
 2. **Own VPS against a real machine.** Registration with and without a root password, preflight failures, setup, a second stack, unlink with `down.sh`.
 3. **Changelog and upgrade note.** Write the release notes and `CHANGELOG.md` entry (the `changelog` skill). The upgrade note must say: run migrations before starting the new GBX service, because a Hetzner watchdog target without `20261209120000_watchdog_cloud_target` fails validation and turns that watchdog off.
 4. **Pull request** from `feat/cloud-providers` into `dev`.

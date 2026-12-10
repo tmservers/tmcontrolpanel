@@ -78,21 +78,21 @@ export default function EventsTab({
         cell: ({ row }) => formatWhen(row.original.endsAt),
       },
       {
-        id: "plan",
-        header: () => <span>Plan and location</span>,
-        cell: ({ row }) =>
-          `${row.original.serverType} · ${row.original.location}`,
-      },
-      {
         id: "setup",
-        accessorFn: (row) => row.setup?.name ?? "",
-        header: () => <span>Setup</span>,
-        cell: ({ row }) => row.original.setup?.name ?? dash,
-      },
-      {
-        accessorKey: "login",
-        header: () => <span>Login</span>,
-        cell: ({ row }) => row.original.login ?? dash,
+        // Searchable by setup, machine and login
+        accessorFn: (row) =>
+          [row.setup?.name, row.serverType, row.location, row.login].join(" "),
+        header: () => <span>Setup and machine</span>,
+        cell: ({ row: { original: event } }) => (
+          <div className="flex flex-col">
+            {event.setup?.name ?? dash}
+            <span className="text-xs text-muted-foreground">
+              {[event.serverType, event.location, event.login]
+                .filter(Boolean)
+                .join(" · ")}
+            </span>
+          </div>
+        ),
       },
       {
         id: "actions",

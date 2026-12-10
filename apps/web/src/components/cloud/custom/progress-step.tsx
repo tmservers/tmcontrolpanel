@@ -98,11 +98,13 @@ export default function ProgressStep({
         </pre>
       )}
 
-      <p className="text-sm text-muted-foreground">
-        {stage === "creating"
-          ? "Setup hasn't started on this machine."
-          : "You can close this window. Installation continues on the machine."}
-      </p>
+      {!failed && !connected && (
+        <p className="text-sm text-muted-foreground">
+          {stage === "creating"
+            ? "Setup hasn't started on this machine."
+            : "You can close this window. Installation continues on the machine."}
+        </p>
+      )}
 
       <div className="flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
         <Button type="button" variant="outline" onClick={onClose}>

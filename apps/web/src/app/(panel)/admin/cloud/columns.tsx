@@ -57,7 +57,7 @@ export const createColumns = (
         : provider;
       const regionLabel =
         EC2_REGIONS.find((r) => r.id === region)?.label ?? region;
-      return <span>{regionLabel ? `${label} (${regionLabel})` : label}</span>;
+      return <span>{regionLabel ? `${label} · ${regionLabel}` : label}</span>;
     },
   },
   {

@@ -40,7 +40,7 @@ export default async function ProjectPage({
 
   const project = await getClient().cloudProjects.findUnique({
     where: { id, deletedAt: null },
-    select: { provider: true },
+    select: { name: true, provider: true },
   });
   if (project && project.provider !== "hetzner") {
     return <CloudProjectView projectId={id} />;
@@ -61,7 +61,7 @@ export default async function ProjectPage({
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title="Hetzner Project"
+        title={project?.name ?? "Hetzner Project"}
         description="Servers, networks and volumes in this Hetzner Cloud project, with current pricing."
         actions={
           <Button variant="outline" asChild>

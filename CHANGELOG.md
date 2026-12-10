@@ -23,7 +23,7 @@ Release notes of TMControlPanel, newest first. The entries are the descriptions 
 ### Changes
 
 - **Admin → Hetzner** is now **Admin → Cloud**. Existing projects, roles and permissions keep working, and old links redirect.
-- Server pages moved to a second sidebar next to the main one, which collapses to icons on those pages and expands on hover.
+- Server pages moved to a second sidebar next to the main one, which collapses to icons on those pages and expands on hover. On other pages it's the other way around: the pages of the selected server stay next to the main sidebar as icons, and the two swap sizes when you hover them.
 - Quick setup works with Hetzner, Lightsail and EC2 projects.
 - Watchdog recovery can restart or reboot Lightsail, EC2 and own VPS machines too. It stays away from machines that were stopped on purpose.
 - The dashboard shows the machines of every cloud project with their provider.

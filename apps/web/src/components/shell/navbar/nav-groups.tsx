@@ -465,7 +465,7 @@ export default function NavGroups() {
 
   if (loading) {
     return (
-      <SidebarGroup className="group-data-[collapsible=icon]:hidden select-none">
+      <SidebarGroup className="group-data-[collapsible=icon]:invisible select-none">
         <SidebarGroupContent className="flex flex-col gap-2">
           <span className="sr-only" role="status">
             Loading servers
@@ -490,7 +490,7 @@ export default function NavGroups() {
 
   if (groupsSidebarGroup.length === 0) {
     return (
-      <SidebarGroup className="group-data-[collapsible=icon]:hidden select-none">
+      <SidebarGroup className="group-data-[collapsible=icon]:invisible select-none">
         <SidebarGroupContent className="flex flex-col gap-2">
           <SidebarMenu>
             <SidebarMenuItem>
@@ -507,10 +507,7 @@ export default function NavGroups() {
   }
 
   return groupsSidebarGroup.map((group, index) => (
-    <SidebarGroup
-      className="group-data-[collapsible=icon]:hidden select-none"
-      key={index}
-    >
+    <SidebarGroup className="select-none" key={index}>
       <SidebarGroupLabel className="flex items-center justify-between">
         <span>{group.name}</span>
         <div className="flex items-center gap-1">

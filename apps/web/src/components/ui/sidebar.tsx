@@ -149,6 +149,40 @@ function SidebarProvider({
   );
 }
 
+// Widens an icon rail while it is hovered or focused
+function useRailPeek(active: boolean) {
+  const [peek, setPeek] = React.useState(false);
+  const timer = React.useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  React.useEffect(() => () => clearTimeout(timer.current), []);
+  React.useEffect(() => {
+    if (active) return;
+    // A pending peek would otherwise stick once the rail comes back
+    clearTimeout(timer.current);
+    setPeek(false);
+  }, [active]);
+
+  const schedule = (value: boolean, delay: number) => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setPeek(value), delay);
+  };
+
+  const peekProps: React.HTMLAttributes<HTMLElement> = active
+    ? {
+        onMouseEnter: () => schedule(true, 150),
+        onMouseLeave: () => schedule(false, 200),
+        onFocus: () => schedule(true, 0),
+        onBlur: (e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+            schedule(false, 0);
+          }
+        },
+      }
+    : {};
+
+  return { peek: active && peek, peekProps };
+}
+
 function Sidebar({
   side = "left",
   variant = "sidebar",
@@ -157,6 +191,7 @@ function Sidebar({
   children,
   dir,
   rail = false,
+  width,
   ...props
 }: React.ComponentProps<"div"> & {
   side?: "left" | "right";
@@ -164,21 +199,12 @@ function Sidebar({
   collapsible?: "offcanvas" | "icon" | "none";
   // Desktop: shrink to icons while expanded and widen as an overlay on hover
   rail?: boolean;
+  // Desktop: replaces the provider's --sidebar-width
+  width?: string;
 }) {
   const { isMobile, state, openMobile, setOpenMobile, pinned } = useSidebar();
-  const [peek, setPeek] = React.useState(false);
-  const peekTimer = React.useRef<ReturnType<typeof setTimeout>>(undefined);
   const railActive = rail && state === "expanded";
-
-  React.useEffect(() => () => clearTimeout(peekTimer.current), []);
-  React.useEffect(() => {
-    if (!railActive) setPeek(false);
-  }, [railActive]);
-
-  const schedulePeek = (value: boolean, delay: number) => {
-    clearTimeout(peekTimer.current);
-    peekTimer.current = setTimeout(() => setPeek(value), delay);
-  };
+  const { peek, peekProps } = useRailPeek(railActive);
 
   if (collapsible === "none") {
     return (
@@ -241,6 +267,11 @@ function Sidebar({
       data-variant={variant}
       data-side={side}
       data-slot="sidebar"
+      style={
+        width
+          ? ({ "--sidebar-width": width } as React.CSSProperties)
+          : undefined
+      }
     >
       {/* This is what handles the sidebar gap on desktop */}
       <div
@@ -268,18 +299,7 @@ function Sidebar({
           "group-data-[rail=peek]:z-30 group-data-[rail=peek]:bg-sidebar group-data-[rail=peek]:shadow-2xl",
           className,
         )}
-        onMouseEnter={railActive ? () => schedulePeek(true, 150) : undefined}
-        onMouseLeave={railActive ? () => schedulePeek(false, 200) : undefined}
-        onFocus={railActive ? () => schedulePeek(true, 0) : undefined}
-        onBlur={
-          railActive
-            ? (e) => {
-                if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
-                  schedulePeek(false, 0);
-                }
-              }
-            : undefined
-        }
+        {...peekProps}
         {...props}
       >
         <div
@@ -454,7 +474,7 @@ function SidebarGroupLabel({
       data-slot="sidebar-group-label"
       data-sidebar="group-label"
       className={cn(
-        "flex h-8 shrink-0 items-center rounded-md px-2 text-xs text-sidebar-foreground/70 ring-sidebar-ring outline-hidden transition-[margin,opacity] duration-200 ease-linear group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0 focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
+        "flex h-8 shrink-0 items-center rounded-md px-2 text-xs text-sidebar-foreground/70 ring-sidebar-ring outline-hidden transition-opacity duration-200 ease-linear group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:overflow-hidden group-data-[collapsible=icon]:opacity-0 focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
         className,
       )}
       {...props}
@@ -530,7 +550,8 @@ const sidebarMenuButtonVariants = cva(
       size: {
         default: "h-8 text-xs",
         sm: "h-7 text-xs",
-        lg: "h-12 text-xs group-data-[collapsible=icon]:p-0!",
+        // Same height and icon position in the icon rail
+        lg: "h-12 pl-0.5 text-xs group-data-[collapsible=icon]:h-12! group-data-[collapsible=icon]:p-0.5!",
       },
     },
     defaultVariants: {
@@ -751,5 +772,6 @@ export {
   SidebarRail,
   SidebarSeparator,
   SidebarTrigger,
+  useRailPeek,
   useSidebar,
 };

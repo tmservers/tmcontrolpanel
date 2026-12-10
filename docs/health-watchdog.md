@@ -18,7 +18,7 @@ Set a duration to `0` to turn that check off. The ping check uses its timeout an
 Choose one action for an unhealthy server:
 
 - **Notify only:** report the incident through webhooks without attempting recovery.
-- **Restart:** restart the Trackmania container using the stack's `restart.sh` over SSH.
+- **Restart:** update the stack with its `restart.sh` over SSH and restart the Trackmania container.
 - **Reboot or reset:** a hard reset on Hetzner, a reboot on Lightsail, and a reboot over SSH on an own VPS.
 
 Restart and reboot need a linked cloud project and machine: the numeric server ID for Hetzner projects, the instance ID (`i-…`) for EC2 projects, and the machine name for Lightsail and own-VPS projects. A machine stopped by an EC2 schedule or idle stop is never recovered. Restart also needs the Trackmania server number on that machine; the first server is 0. Only admins of that project can link it.

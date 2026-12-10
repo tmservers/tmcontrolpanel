@@ -4,6 +4,17 @@ import { generateRandomString } from "@/lib/utils";
 export const STACK_DIR_SHELL =
   "$([ -d /root/tmcontrolpanel-master ] && echo /root/tmcontrolpanel-master || echo /root/gocontrolpanel-master)/hetzner";
 
+// restart.sh only pulls images and runs "up -d", which leaves a running container alone. So the
+// game server is restarted here, unless a new image already replaced its container.
+export function restartStackScript(directory: string, n: number): string {
+  return `set -e
+game() { docker ps -q --filter label=com.docker.compose.project=stack-${n} --filter label=com.docker.compose.service=dedicated; }
+before=$(game)
+${directory}/stack-${n}/restart.sh </dev/null
+after=$(game)
+if [ -n "$after" ] && [ "$after" = "$before" ]; then docker restart "$after"; fi`;
+}
+
 // The provider firewall opens ports for stacks 0-9 only (see TRACKMANIA_PORTS)
 export const MAX_STACK_NUMBER = 9;
 

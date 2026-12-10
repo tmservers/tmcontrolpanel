@@ -369,7 +369,7 @@ describe("cloud stack actions", () => {
   it("dispatches restart and stop scripts, rejecting invalid actions and stack numbers", async () => {
     setMachine(tags(0, 1));
     await cloudStackAction("project1", "machine-id", 1, "restart");
-    expect(m.ssh.mock.calls.at(-1)?.[1]).toMatch(/stack-1\/restart\.sh$/);
+    expect(m.ssh.mock.calls.at(-1)?.[1]).toMatch(/stack-1\/restart\.sh/);
     await cloudStackAction("project1", "machine-id", 1, "stop");
     expect(m.ssh.mock.calls.at(-1)?.[1]).toMatch(/stack-1\/down\.sh$/);
     expect(

@@ -1,4 +1,8 @@
-import { STACK_DIR_SHELL, listStacks } from "@/lib/cloud/stacks";
+import {
+  STACK_DIR_SHELL,
+  listStacks,
+  restartStackScript,
+} from "@/lib/cloud/stacks";
 import { executeSSHScript } from "@/lib/ssh";
 import { ServerError } from "@/types/responses";
 import "server-only";
@@ -8,7 +12,7 @@ import {
   getProvisioningProvider,
 } from "./machines";
 
-// Runs restart.sh of one stack on a Lightsail or own-VPS machine; callers check permissions first
+// Restarts one stack on a Lightsail or own-VPS machine; callers check permissions first
 export async function restartCloudStack(
   projectId: string,
   serverId: string,
@@ -28,7 +32,7 @@ export async function restartCloudStack(
   try {
     await executeSSHScript(
       conn,
-      `${STACK_DIR_SHELL}/stack-${serverNumber}/restart.sh`,
+      restartStackScript(STACK_DIR_SHELL, serverNumber),
     );
   } finally {
     conn.end();

@@ -1,4 +1,5 @@
 import { axiosHetzner } from "@/lib/axios/hetzner";
+import { restartStackScript } from "@/lib/cloud/stacks";
 import { assertNumericId } from "@/lib/resource-id";
 import { connectToSSHServer, executeSSHScript } from "@/lib/ssh";
 import { ServerError } from "@/types/responses";
@@ -11,7 +12,7 @@ import {
   setRateLimit,
 } from "../util";
 
-// Runs restart.sh of one Trackmania stack over SSH; callers check permissions first
+// Restarts one Trackmania stack over SSH; callers check permissions first
 export async function restartTrackmaniaStack(
   projectId: string,
   serverId: number,
@@ -58,7 +59,7 @@ export async function restartTrackmaniaStack(
   try {
     const result = await executeSSHScript(
       sshConn,
-      `${HETZNER_DIR_SHELL}/stack-${tmServerNumber}/restart.sh`,
+      restartStackScript(HETZNER_DIR_SHELL, tmServerNumber),
     );
     if (result.stderr) {
       throw new ServerError(

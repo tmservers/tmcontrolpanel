@@ -32,6 +32,7 @@ Release notes of TMControlPanel, newest first. The entries are the descriptions 
 ### Bug Fixes
 
 - Tooltips open when you tap them on a touch screen and stay open until you tap again or elsewhere.
+- **Restart** on a cloud machine, and the restart by the health watchdog, now really restart the game server. Before, they only did so when a new image was available, so a server that hung stayed that way.
 - Setup commands that fail on a cloud machine show the output of the script instead of an empty error.
 - A panel that stops while it applies a server snapshot blocks the next one for 2 minutes instead of 15.
 

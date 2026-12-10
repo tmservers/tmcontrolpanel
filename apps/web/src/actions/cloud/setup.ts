@@ -18,6 +18,7 @@ import {
   listStacks,
   localControllerDatabase,
   nextStackNumber,
+  restartStackScript,
   stackPorts,
   stackTags,
   withoutStackTags,
@@ -375,11 +376,12 @@ export async function cloudStackAction(
           serverId,
           serverNumber,
         );
-        const script = action === "restart" ? "restart.sh" : "down.sh";
         await runOnMachine(
           projectId,
           server,
-          `${STACK_DIR_SHELL}/stack-${serverNumber}/${script}`,
+          action === "restart"
+            ? restartStackScript(STACK_DIR_SHELL, serverNumber)
+            : `${STACK_DIR_SHELL}/stack-${serverNumber}/down.sh`,
         );
       } catch (error) {
         await audit(getErrorMessage(error).slice(-100));

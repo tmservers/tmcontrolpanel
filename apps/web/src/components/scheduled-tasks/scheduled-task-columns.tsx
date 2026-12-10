@@ -112,7 +112,7 @@ function LastRun({ task }: { task: ScheduledTaskRow }) {
       </div>
       {task.lastError && (
         <Tooltip>
-          <TooltipTrigger asChild>
+          <TooltipTrigger asChild openOnTap>
             <button
               type="button"
               className="max-w-56 truncate text-left text-xs text-muted-foreground"

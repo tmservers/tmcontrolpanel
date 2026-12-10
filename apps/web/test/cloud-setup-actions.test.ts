@@ -20,6 +20,7 @@ const m = vi.hoisted(() => ({
   audit: vi.fn(),
   authorize: vi.fn(),
   savePanel: vi.fn(),
+  forgetControllers: vi.fn(),
   ssh: vi.fn(),
   keys: vi.fn(),
   dediTemplate: vi.fn(),
@@ -48,6 +49,9 @@ vi.mock("@/lib/dbclient", () => ({
 }));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn() } }));
 vi.mock("@/actions/cloud/server-only/machines", () => m.machines);
+vi.mock("@/actions/cloud/server-only/controllers", () => ({
+  forgetControllers: m.forgetControllers,
+}));
 vi.mock("@/actions/cloud/server-only/panel-target", () => ({
   authorizePanelTarget: m.authorize,
   savePanelServer: m.savePanel,
@@ -147,6 +151,7 @@ beforeEach(() => {
   m.audit.mockResolvedValue(undefined);
   m.authorize.mockResolvedValue(undefined);
   m.savePanel.mockResolvedValue({});
+  m.forgetControllers.mockResolvedValue(undefined);
   m.ssh.mockImplementation(async (_conn: unknown, script: string) => ({
     stdout: script === "free-slots-script" ? m.freeSlots : "",
     stderr: "",
@@ -363,6 +368,13 @@ describe("cloud stack actions", () => {
     await deleteCloudStack("project1", "machine-id", 0);
     expect(m.ssh.mock.calls[0][1]).toContain("docker compose -p stack-0");
     expect(m.ssh.mock.calls[0][1]).toContain("down -v");
+    expect(m.ssh.mock.calls[0][1]).toContain("--remove-orphans");
+    expect(m.ssh.mock.calls[0][1]).toContain("com.docker.compose.project");
+    expect(m.forgetControllers).toHaveBeenCalledWith(
+      "project1",
+      "machine-id",
+      0,
+    );
     expect(m.provider.setTags).toHaveBeenCalledWith("machine-id", {});
   });
 

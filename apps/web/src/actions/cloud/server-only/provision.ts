@@ -19,6 +19,7 @@ import { dediTemplate } from "@/lib/provisioning-templates";
 import { generateSSHKeyPair } from "@/lib/ssh";
 import { ServerError } from "@/types/responses";
 import "server-only";
+import { forgetControllers } from "./controllers";
 import { encryptPrivateKey } from "./machines";
 import { forgetRecentlyCreated } from "./panel-target";
 
@@ -180,5 +181,6 @@ export async function destroyMachine(
   await db.cloudServers.deleteMany({
     where: { projectId, externalId: serverId },
   });
+  await forgetControllers(projectId, serverId);
   await forgetRecentlyCreated(projectId, serverId).catch(() => undefined);
 }

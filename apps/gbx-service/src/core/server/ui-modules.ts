@@ -138,6 +138,12 @@ export class UiModules {
     return { applied: true };
   }
 
+  // Undoes what another controller changed, then puts the saved layout back
+  async restore(): Promise<void> {
+    const { applied } = await this.reset(await this.currentScript(), []);
+    if (applied) await this.reapply();
+  }
+
   // Connect, mode change and map start; failures are logged, never thrown
   async reapply(): Promise<void> {
     const { repository, serverId, log } = this.deps;
@@ -218,8 +224,11 @@ export class UiModules {
       "XmlRpc.GetApiVersion",
       API_VERSION_CALLBACK,
     );
+    // PyPlanet sets the version as a JSON array: ["3.7.0"]
     const version =
-      typeof payload?.version === "string" ? payload.version : null;
+      typeof payload?.version === "string"
+        ? payload.version.replace(/[[\]"\s]/g, "")
+        : null;
     // A timeout is not cached, so a mode that was still loading gets asked again
     if (version) this.apiVersion = version;
     return version;

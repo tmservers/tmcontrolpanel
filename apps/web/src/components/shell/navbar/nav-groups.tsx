@@ -26,6 +26,7 @@ import {
   IconCalendarTime,
   IconChevronDown,
   IconChevronUp,
+  IconCpu,
   IconDeviceDesktop,
   IconDeviceGamepad,
   IconFileDescription,
@@ -272,6 +273,20 @@ export function getServerGroup(
         auth: hasPermissionSync(
           session,
           routePermissions.servers.watchdog,
+          server.id,
+        ),
+        needsConnection: false,
+      },
+      {
+        section: "automation",
+        name: "Server controller",
+        url: generatePath(routes.servers.controller, {
+          id: server.id,
+        }),
+        icon: IconCpu,
+        auth: hasPermissionSync(
+          session,
+          routePermissions.servers.controller,
           server.id,
         ),
         needsConnection: false,

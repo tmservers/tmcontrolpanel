@@ -51,6 +51,28 @@ export const queryKeys = {
   groupWebhooks: (groupId: string) => ["groups", groupId, "webhooks"] as const,
   serverWatchdog: (serverId: string) =>
     ["servers", serverId, "watchdog"] as const,
+  serverController: {
+    all: (serverId: string) => ["servers", serverId, "controller"] as const,
+    info: (serverId: string) =>
+      ["servers", serverId, "controller", "info"] as const,
+    status: (serverId: string) =>
+      ["servers", serverId, "controller", "status"] as const,
+    logs: (serverId: string, lines: number) =>
+      ["servers", serverId, "controller", "logs", lines] as const,
+    settings: (serverId: string) =>
+      ["servers", serverId, "controller", "settings"] as const,
+    plugins: (serverId: string) =>
+      ["servers", serverId, "controller", "plugins"] as const,
+    targets: (serverId: string, projectId: string, machineId: string) =>
+      [
+        "servers",
+        serverId,
+        "controller",
+        "targets",
+        projectId,
+        machineId,
+      ] as const,
+  },
   serverStatusPage: (serverId: string) =>
     ["servers", serverId, "status-page"] as const,
   publicStatus: (slug: string) => ["public-status", slug] as const,

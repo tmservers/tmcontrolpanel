@@ -10,6 +10,7 @@ import { SimpleServerSetupSchemaType } from "@/forms/admin/cloud/setup-steps/sim
 import { TMServerSchemaType } from "@/forms/admin/cloud/setup-steps/tm-server/tm-server-schema";
 import { doServerActionWithAuth } from "@/lib/actions";
 import { axiosHetzner } from "@/lib/axios/hetzner";
+import { deleteStackScript } from "@/lib/cloud/stacks";
 import { getClient } from "@/lib/dbclient";
 import { publishServerEvent } from "@/lib/gbx-service";
 import { assertProvisioningChoices } from "@/lib/handlebars";
@@ -23,6 +24,10 @@ import { connectToSSHServer, executeSSHScript } from "@/lib/ssh";
 import { generateRandomString, getErrorMessage, sleep } from "@/lib/utils";
 import { HetznerServer, HetznerServerCache } from "@/types/api/hetzner/servers";
 import { ServerError, ServerResponse } from "@/types/responses";
+import {
+  forgetControllers,
+  linkProvisionedController,
+} from "../cloud/server-only/controllers";
 import {
   addPanelServerToGroup,
   authorizePanelTarget,
@@ -39,7 +44,6 @@ import {
   updateHetznerServer,
 } from "./servers";
 import {
-  HETZNER_DIR_SHELL,
   createHetznerSSHKey,
   getApiToken,
   getHetznerServer,
@@ -344,6 +348,15 @@ export async function createAdvancedServerSetup(
               },
             },
           });
+          await linkProvisionedController(
+            newServer.id,
+            {
+              projectId,
+              machineId: String(res.data.server.id),
+              serverNumber: 0,
+            },
+            dediData.server_controller?.type,
+          );
           await publishServerEvent({
             type: "server.created",
             serverId: newServer.id,
@@ -374,6 +387,15 @@ export async function createAdvancedServerSetup(
               ),
             },
           });
+          await linkProvisionedController(
+            data.serverId,
+            {
+              projectId,
+              machineId: String(res.data.server.id),
+              serverNumber: 0,
+            },
+            dediData.server_controller?.type,
+          );
           await publishServerEvent({
             type: "server.updated",
             serverId: data.serverId,
@@ -666,6 +688,15 @@ export async function createSimpleServerSetup(
             },
           });
           panelServerId = newServer.id;
+          await linkProvisionedController(
+            newServer.id,
+            {
+              projectId,
+              machineId: String(res.data.server.id),
+              serverNumber: 0,
+            },
+            dediData.server_controller?.type,
+          );
           await publishServerEvent({
             type: "server.created",
             serverId: newServer.id,
@@ -697,6 +728,15 @@ export async function createSimpleServerSetup(
             },
           });
           panelServerId = data.serverId;
+          await linkProvisionedController(
+            data.serverId,
+            {
+              projectId,
+              machineId: String(res.data.server.id),
+              serverNumber: 0,
+            },
+            dediData.server_controller?.type,
+          );
           await publishServerEvent({
             type: "server.updated",
             serverId: data.serverId,
@@ -947,6 +987,15 @@ export async function addTrackmaniaServer(
             },
           });
           panelServerId = newServer.id;
+          await linkProvisionedController(
+            newServer.id,
+            {
+              projectId,
+              machineId: String(serverId),
+              serverNumber: serverNumber,
+            },
+            serverController?.type,
+          );
           await publishServerEvent({
             type: "server.created",
             serverId: newServer.id,
@@ -978,6 +1027,15 @@ export async function addTrackmaniaServer(
             },
           });
           panelServerId = tmServer.serverId;
+          await linkProvisionedController(
+            tmServer.serverId,
+            {
+              projectId,
+              machineId: String(serverId),
+              serverNumber: serverNumber,
+            },
+            serverController?.type,
+          );
           await publishServerEvent({
             type: "server.updated",
             serverId: tmServer.serverId,
@@ -1060,7 +1118,7 @@ export async function deleteTrackmaniaServer(
         );
       }
 
-      const script = `docker compose -p stack-${tmServerNumber} -f ${HETZNER_DIR_SHELL}/docker-compose.yml down -v`;
+      const script = deleteStackScript(tmServerNumber);
 
       const sshConn = await connectToSSHServer(
         hetznerServer.public_net.ipv4?.ip || "",
@@ -1081,6 +1139,8 @@ export async function deleteTrackmaniaServer(
           "SSHCommandExecutionError",
         );
       }
+
+      await forgetControllers(projectId, String(serverId), tmServerNumber);
 
       // Remove labels of the deleted TM server
       const newLabels = { ...hetznerServer.labels };

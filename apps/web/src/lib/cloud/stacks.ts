@@ -21,6 +21,13 @@ export const MAX_STACK_NUMBER = 9;
 // Pulling and running the dedicated server, MySQL and a controller OOMs below this
 export const MIN_SERVER_MEMORY_GB = 2;
 
+// Removes a stack's containers and data. The base Compose file doesn't know the controller, its
+// database or their volumes, so those go by the project label.
+export const deleteStackScript = (n: number) =>
+  `set -eo pipefail
+docker compose -p stack-${n} -f ${STACK_DIR_SHELL}/docker-compose.yml down -v --remove-orphans
+docker volume ls -q --filter label=com.docker.compose.project=stack-${n} | xargs -r docker volume rm`;
+
 const STACK_KEY = /^(\d+)\./;
 
 export interface StackCredentials {

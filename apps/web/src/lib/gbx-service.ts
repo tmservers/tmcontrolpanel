@@ -215,6 +215,9 @@ export const gbxService = {
       { script, ids },
     ),
 
+  clearControllerUi: (serverId: string) =>
+    request<null>("POST", internalPaths.clearControllerUi(serverId)),
+
   // Changing a long map list makes the game server load every file, so these get the long limit
   addMaps: (serverId: string, filenames: string[]) =>
     request<MapsChangeResult>(

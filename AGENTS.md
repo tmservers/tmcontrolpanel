@@ -19,6 +19,7 @@ The web panel and GBX service share the database and Redis. Server-side panel re
 - **GBX worker cluster:** `apps/gbx-service/src/core/cluster`. Workers (`GBX_WORKERS`) and nodes (`GBX_NODE_ID`) claim servers through Redis leases, so only one process ever holds a server's connection. Keep that guarantee when touching connection or ownership code.
 - **Plugins:** the sandbox (QuickJS) is in `apps/gbx-service/src/core/plugins/sandbox`, capabilities and manifests in `packages/shared/src/plugins`, and the marketplace client in `apps/web/src/lib/marketplace.ts`. See `docs/plugin-sdk.md` and `docs/plugin-marketplace.md`.
 - **Public API:** `/api/v1` routes use `publicApiRoute` from `apps/web/src/lib/public-api`, with endpoints in `packages/shared/src/public-api` and scopes in `packages/shared/src/api-keys.ts`. Not `apiRoute`. See `docs/public-api.md`.
+- **Server controllers:** third-party controllers (PyPlanet, EvoSC, MiniControl, ManiaControl) are managed over SSH from `apps/web/src/lib/controllers`. `scripts.ts` builds every remote script, so quote values with `shellWord` and `envLine`, and mask secrets with `redact` before output leaves the server. See `docs/server-controllers.md`.
 - **Codriver:** the experimental AI assistant. Logic lives in `apps/web/src/lib/codriver`; the in-game `/co` command and window are in `apps/gbx-service/src/core/chat`. Keep it labelled experimental in the UI.
 
 ## Web development conventions

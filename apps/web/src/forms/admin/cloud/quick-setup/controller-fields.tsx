@@ -11,6 +11,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import AdminLoginList from "@/forms/controllers/user-login-field";
 import { IconPlus, IconTrash } from "@tabler/icons-react";
 import { useSession } from "next-auth/react";
 import { useFormContext, useWatch } from "react-hook-form";
@@ -122,12 +123,7 @@ export default function ControllerFields() {
       </div>
 
       {type && type !== "evosc" && (
-        <StringList
-          name="serverController.admins"
-          label="Admins"
-          item="admin"
-          placeholder="Enter admin login"
-        />
+        <AdminLoginList name="serverController.admins" />
       )}
 
       {type === "minicontrol" && (
@@ -172,13 +168,14 @@ function StringList({
   item,
   placeholder,
 }: {
-  name: "serverController.admins" | "serverController.excludedPlugins";
+  // Path to a string array in the surrounding form
+  name: string;
   label: string;
   item: string;
   placeholder: string;
 }) {
-  const form = useFormContext<ControllerValues>();
-  const values = useWatch({ control: form.control, name }) ?? [];
+  const form = useFormContext();
+  const values: string[] = useWatch({ control: form.control, name }) ?? [];
 
   return (
     <fieldset className="flex min-w-0 flex-col gap-2">
@@ -186,7 +183,7 @@ function StringList({
       {values.map((_, index) => (
         <div key={index} className="flex items-start gap-2">
           <div className="min-w-0 flex-1">
-            <FormElement
+            <FormElement<Record<string, unknown>>
               name={`${name}.${index}`}
               placeholder={placeholder}
               rootClassName="max-w-full"
@@ -202,7 +199,9 @@ function StringList({
             onClick={() =>
               form.setValue(
                 name,
-                form.getValues(name)?.filter((_, i) => i !== index) ?? [],
+                (form.getValues(name) as string[] | undefined)?.filter(
+                  (_, i) => i !== index,
+                ) ?? [],
               )
             }
           >
@@ -216,7 +215,10 @@ function StringList({
         size="sm"
         className="self-start"
         onClick={() =>
-          form.setValue(name, [...(form.getValues(name) ?? []), ""])
+          form.setValue(name, [
+            ...((form.getValues(name) as string[] | undefined) ?? []),
+            "",
+          ])
         }
       >
         <IconPlus />

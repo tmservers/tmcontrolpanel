@@ -257,6 +257,24 @@ describe("ServerRuntime updates", () => {
       });
     });
 
+    it.each([true, false])(
+      "connects when another controller holds chat routing (manual routing %s)",
+      async (manualRouting) => {
+        const h = await createHarness({
+          server: stored({ manualRouting }),
+          configure: (s) =>
+            s.respond("ChatEnableManualRouting", () => {
+              throw new Error(
+                "Chat already manually routed by an other controller.",
+              );
+            }),
+        });
+
+        expect(h.runtime.isConnected).toBe(true);
+        expect(h.runtime.state.chat?.manualRouting).toBe(false);
+      },
+    );
+
     it("survives the game server refusing manual routing", async () => {
       const h = await createHarness({
         configure: (s) =>

@@ -1043,8 +1043,7 @@ export class ServerRuntime {
     this.uiModules.resetSession();
     this.manialinks.clear();
 
-    await session.call("ChatEnableManualRouting", server.chat.manualRouting);
-    this.state.chat = server.chat;
+    this.state.chat = await this.applyChatRouting(server.chat, session);
     this.state.enableHelpCommand = server.enableHelpCommand;
     this.state.theme = server.theme;
     this.state.themeData = server.themeData ?? resolvePreset("default");
@@ -1066,6 +1065,20 @@ export class ServerRuntime {
     const held = queued;
     queued = null;
     for (const [method, data] of held) this.onCallback(method, data);
+  }
+
+  // EvoSC and MiniControl claim chat routing for themselves; the panel connects without it
+  private async applyChatRouting(
+    chat: ServerRecord["chat"],
+    session: GbxSession,
+  ): Promise<ServerRecord["chat"]> {
+    try {
+      await session.call("ChatEnableManualRouting", chat.manualRouting);
+      return chat;
+    } catch (error) {
+      this.log.warn({ err: error }, "Chat routing is held by another client");
+      return { ...chat, manualRouting: false };
+    }
   }
 
   // Attached before callbacks are enabled, so the archive also gets the ones that come during setup

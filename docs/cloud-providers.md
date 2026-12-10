@@ -261,6 +261,10 @@ The panel reaches SSH, XML-RPC and the file manager through the Docker gateway. 
 
 `host.docker.internal` means a different machine on every node, so the panel refuses it when GBX workers run on more than one host. Register the machine by an address that every node reaches and that always points to the same machine: a private network IP shared by the nodes (WireGuard, a Hetzner private network) or its public IP. With a private address, ports 5000–5009 and 3300–3309 only need to be open on that network, and setup still detects the public IP for players.
 
+## Server controllers
+
+The panel can manage the PyPlanet, EvoSC, MiniControl or ManiaControl on a machine, and add or switch one later. See [Server controllers](server-controllers.md).
+
 ## Health watchdog
 
 The [health watchdog](health-watchdog.md) can restart a server's stack over SSH or reboot its machine, for every provider. Enter the machine as the watchdog's target: the numeric server ID on Hetzner, the instance ID (`i-…`) on EC2, or the machine name on Lightsail and own VPS projects. On an own VPS, a reboot runs `reboot` over SSH.

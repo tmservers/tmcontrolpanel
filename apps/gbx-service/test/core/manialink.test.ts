@@ -153,6 +153,16 @@ describe("ManialinkService", () => {
     expect(gbx.multicalls.at(-1)).toHaveLength(2);
   });
 
+  it("hides other controllers' pages before sending its own again", async () => {
+    const { gbx, manialinks } = setup();
+    manialinks.display("a", "<a/>");
+    const hidden = manialinks.hideForeign();
+    expect(gbx.calls.at(-1)?.method).toBe("SendHideManialinkPage");
+    expect(gbx.multicalls).toHaveLength(0);
+    await hidden;
+    expect(gbx.multicalls.at(-1)).toHaveLength(1);
+  });
+
   it("rerenders public and personal pages in one multicall", async () => {
     const { gbx, manialinks } = setup();
     manialinks.display(

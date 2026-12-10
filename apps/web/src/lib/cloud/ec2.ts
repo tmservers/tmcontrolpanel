@@ -143,12 +143,14 @@ function isMissing(error: unknown): boolean {
     (error as { name?: string })?.name ?? "",
   );
 }
-function hourlyPrice(item: string): number | undefined {
+function parsePrice(item: string): [type: string, hourly: number] | undefined {
   const data = JSON.parse(item);
+  const type = data.product?.attributes?.instanceType;
+  if (!type) return undefined;
   for (const term of Object.values(data.terms?.OnDemand ?? {}) as any[])
     for (const dim of Object.values(term.priceDimensions ?? {}) as any[]) {
       const price = Number(dim.pricePerUnit?.USD);
-      if (Number.isFinite(price)) return price;
+      if (Number.isFinite(price)) return [type, price];
     }
   return undefined;
 }
@@ -163,6 +165,49 @@ export function createEc2Provider(
   },
 ): CloudProvider {
   const { ec2, cloudwatch, pricing } = clients;
+  // One request for all types: the Pricing API throttles a request per type for many seconds
+  async function hourlyPrices(types: string[]): Promise<Map<string, number>> {
+    const prices = new Map<string, number>();
+    if (types.length === 0) return prices;
+    try {
+      let NextToken: string | undefined;
+      do {
+        const res = await pricing.send(
+          new GetProductsCommand({
+            ServiceCode: "AmazonEC2",
+            Filters: [
+              {
+                Type: "ANY_OF",
+                Field: "instanceType",
+                Value: types.join(","),
+              },
+              ...[
+                ["regionCode", region],
+                ["operatingSystem", "Linux"],
+                ["tenancy", "Shared"],
+                ["preInstalledSw", "NA"],
+                ["capacitystatus", "Used"],
+                ["licenseModel", "No License required"],
+              ].map(([Field, Value]) => ({
+                Type: "TERM_MATCH" as const,
+                Field,
+                Value,
+              })),
+            ],
+            NextToken,
+          }),
+        );
+        for (const item of (res.PriceList ?? []) as string[]) {
+          const price = parsePrice(item);
+          if (price && !prices.has(price[0])) prices.set(...price);
+        }
+        NextToken = res.NextToken;
+      } while (NextToken);
+    } catch (error) {
+      warn("prices", error);
+    }
+    return prices;
+  }
   async function instance(id: string) {
     try {
       return (
@@ -628,55 +673,30 @@ export function createEc2Provider(
           offered.has(t.InstanceType) &&
           (t.MemoryInfo?.SizeInMiB ?? 0) / 1024 >= MIN_SERVER_MEMORY_GB,
       );
-      const types = await Promise.all(
-        filtered.map(async (t): Promise<CloudServerType> => {
-          const id = t.InstanceType!;
-          let prices: CloudServerType["prices"] = [];
-          try {
-            const res = await pricing.send(
-              new GetProductsCommand({
-                ServiceCode: "AmazonEC2",
-                Filters: [
-                  ["instanceType", id],
-                  ["regionCode", region],
-                  ["operatingSystem", "Linux"],
-                  ["tenancy", "Shared"],
-                  ["preInstalledSw", "NA"],
-                  ["capacitystatus", "Used"],
-                  ["licenseModel", "No License required"],
-                ].map(([Field, Value]) => ({
-                  Type: "TERM_MATCH",
-                  Field,
-                  Value,
+      const hourly = await hourlyPrices(filtered.map((t) => t.InstanceType!));
+      const types = filtered.map((t): CloudServerType => {
+        const id = t.InstanceType!;
+        const price = hourly.get(id);
+        return {
+          id,
+          name: id,
+          description: id,
+          cores: t.VCpuInfo?.DefaultVCpus ?? 0,
+          memoryGb: (t.MemoryInfo?.SizeInMiB ?? 0) / 1024,
+          diskGb: ROOT_VOLUME_GB,
+          architecture: "x86",
+          includedTrafficGb: null,
+          prices:
+            price === undefined
+              ? []
+              : (offered.get(id) ?? []).map((zone) => ({
+                  location: zone,
+                  hourly: price,
+                  monthly: price * 730,
+                  currency: "USD" as const,
                 })),
-              }),
-            );
-            const hourly = (res.PriceList as string[] | undefined)
-              ?.map((p: string) => hourlyPrice(p))
-              .find((p: number | undefined) => p !== undefined);
-            if (hourly !== undefined)
-              prices = (offered.get(id) ?? []).map((zone) => ({
-                location: zone,
-                hourly,
-                monthly: hourly * 730,
-                currency: "USD" as const,
-              }));
-          } catch (error) {
-            warn(`price:${id}`, error);
-          }
-          return {
-            id,
-            name: id,
-            description: id,
-            cores: t.VCpuInfo?.DefaultVCpus ?? 0,
-            memoryGb: (t.MemoryInfo?.SizeInMiB ?? 0) / 1024,
-            diskGb: ROOT_VOLUME_GB,
-            architecture: "x86",
-            includedTrafficGb: null,
-            prices,
-          };
-        }),
-      );
+        };
+      });
       // Unpriced types go last
       const monthly = (t: CloudServerType) =>
         t.prices[0]?.monthly ?? Number.POSITIVE_INFINITY;
@@ -693,15 +713,13 @@ export function createEc2Provider(
       );
       return (res.AvailabilityZones ?? [])
         .filter((z) => z.ZoneName)
-        .map(
-          (z): CloudLocation => ({
-            id: z.ZoneName!,
-            name: z.ZoneName!,
-            description: `${region} zone ${z.ZoneName!.slice(-1)}`,
-            country: null,
-            city: null,
-          }),
-        );
+        .map((z): CloudLocation => ({
+          id: z.ZoneName!,
+          name: z.ZoneName!,
+          description: `${region} zone ${z.ZoneName!.slice(-1)}`,
+          country: null,
+          city: null,
+        }));
     },
     async getMetrics(id, start, end) {
       const [cpuPercent, networkInBytes, networkOutBytes] = await Promise.all([

@@ -314,22 +314,27 @@ describe("EC2 cloud provider", () => {
           ),
         };
       if (name === "GetProductsCommand") {
-        const type = input.Filters[0].Value;
-        const usd = priced[type];
+        // Two pages, one price each
+        const types = input.Filters[0].Value.split(",").filter(
+          (type: string) => priced[type],
+        );
+        const page = Number(input.NextToken ?? 0);
         return {
-          PriceList: usd
-            ? [
-                JSON.stringify({
-                  terms: {
-                    OnDemand: {
-                      a: {
-                        priceDimensions: { b: { pricePerUnit: { USD: usd } } },
-                      },
+          PriceList: [
+            JSON.stringify({
+              product: { attributes: { instanceType: types[page] } },
+              terms: {
+                OnDemand: {
+                  a: {
+                    priceDimensions: {
+                      b: { pricePerUnit: { USD: priced[types[page]] } },
                     },
                   },
-                }),
-              ]
-            : [],
+                },
+              },
+            }),
+          ],
+          NextToken: page === 0 ? "1" : undefined,
         };
       }
       return {};

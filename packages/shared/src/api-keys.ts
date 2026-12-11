@@ -21,6 +21,8 @@ export const API_KEY_SCOPES = [
   "matches:read",
   // Audit trail of the key's servers, secrets redacted
   "audit:read",
+  // Live WebSocket tickets; the players channel also needs players:read
+  "live:read",
 ] as const;
 
 export type ApiKeyScope = (typeof API_KEY_SCOPES)[number];
@@ -50,6 +52,7 @@ export const API_KEY_SCOPE_DESCRIPTIONS: Record<ApiKeyScope, string> = {
     "Create, change, move and delete files on the dedicated server",
   "matches:read": "Recorded matches",
   "audit:read": "Audit log entries, secrets redacted",
+  "live:read": "Live WebSocket tickets for chat, map, match and server events",
 };
 
 // Every token starts with this, so leaked keys are easy to recognise and scan for

@@ -151,6 +151,7 @@ async function readBody(
   }
 }
 
+// Throws a 429 with Retry-After when the bucket is empty; handlers use it for tighter limits
 export async function takeBucket(
   key: string,
   ratePerMinute = RATE_PER_MINUTE,

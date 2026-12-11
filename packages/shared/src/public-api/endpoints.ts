@@ -1237,6 +1237,49 @@ export const listAuditLogs = defineEndpoint({
   response: pageOf(AuditLogSchema),
 });
 
+export const LIVE_TICKET_CHANNELS = [
+  "live",
+  "players",
+  "map",
+  "servers",
+] as const;
+
+export const liveTicketBody = z
+  .object({
+    channel: z.enum(LIVE_TICKET_CHANNELS).meta({
+      description:
+        "live: chat and match events; players: the player list; map: map changes; servers: connection state of every reachable server",
+    }),
+    serverId: resourceId.optional().meta({
+      description: "Required for every channel except servers",
+    }),
+  })
+  .refine((body) => body.channel === "servers" || body.serverId, {
+    message: "serverId is required for this channel",
+    path: ["serverId"],
+  });
+
+export const createLiveTicket = defineEndpoint({
+  id: "createLiveTicket",
+  method: "post",
+  path: "/live-tickets",
+  scope: "live:read",
+  tag: "Live",
+  summary: "Get a ticket for a live WebSocket channel",
+  description:
+    "Connect to `url + path + ?ticket=<ticket>` within 60 seconds; a ticket opens one socket on that channel only. The players channel also needs players:read. Limited to 30 tickets a minute per key.",
+  body: liveTicketBody,
+  status: 201,
+  response: dataOf(
+    z.object({
+      ticket: z.string(),
+      url: z.string().meta({ example: "wss://gbx.example.com" }),
+      path: z.string().meta({ example: "/ws/live/3f1c2a9e" }),
+      expiresAt: z.iso.datetime(),
+    }),
+  ),
+});
+
 export const publicApiEndpoints = [
   getMeta,
   listServers,
@@ -1317,4 +1360,5 @@ export const publicApiEndpoints = [
   listMatches,
   getMatch,
   listAuditLogs,
+  createLiveTicket,
 ] as const;

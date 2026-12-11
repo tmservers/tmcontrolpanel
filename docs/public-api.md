@@ -60,6 +60,7 @@ Every key has one or more scopes:
 | `files:write`    | Creating, changing, moving and deleting files on the dedicated server                                                                                |
 | `matches:read`   | Recorded matches and their records                                                                                                                   |
 | `audit:read`     | The audit log of the key's servers, secrets redacted                                                                                                 |
+| `live:read`      | Tickets for the live WebSocket channels: chat, map, match and server events; the `players` channel also needs `players:read`                         |
 
 `GET /api/v1/servers` works with any key.
 
@@ -206,6 +207,104 @@ Personal tokens also share a per-user limit of 240 requests a minute, with burst
 - `discordBot` reflects `DISCORD_BOT_URL` on the web container: the official bot by default, `enabled: false` and `url: null` when it is set to an empty value.
 
 The response holds no private data and may be cached for 60 seconds. It is rate limited to 30 requests a minute per client IP (bursts of 10), read from the `X-Real-IP` or `X-Forwarded-For` header set by the reverse proxy.
+
+## Live data
+
+Live events (chat, players, map and match changes) are not served by the panel. Get a short-lived ticket from the panel and connect to the GBX service's WebSocket channels with it, like the panel's own pages do.
+
+### Tickets
+
+`POST /api/v1/live-tickets` (`live:read`) returns a ticket for one channel:
+
+```sh
+curl -X POST -H "Authorization: Bearer tmcp_…" -H "Content-Type: application/json" \
+  -d '{"channel":"live","serverId":"<server id>"}' \
+  https://panel.example.com/api/v1/live-tickets
+```
+
+```json
+{
+  "data": {
+    "ticket": "eyJ…",
+    "url": "wss://gbx.example.com",
+    "path": "/ws/live/<server id>",
+    "expiresAt": "2026-12-11T10:01:00.000Z"
+  }
+}
+```
+
+| Channel   | Path               | Streams                                               | Needs                          |
+| --------- | ------------------ | ----------------------------------------------------- | ------------------------------ |
+| `live`    | `/ws/live/<id>`    | Chat, players joining and leaving, rounds and matches | `live:read`                    |
+| `players` | `/ws/players/<id>` | The connected player list                             | `live:read` and `players:read` |
+| `map`     | `/ws/map/<id>`     | The current map and map changes                       | `live:read`                    |
+| `servers` | `/ws/servers`      | Connection state of the servers the key reaches       | `live:read`                    |
+
+`serverId` is required for every channel except `servers`, and must be a server the key can reach. The `servers` channel lists the servers reachable through a group, so it is empty for a server key.
+
+Open `url + path + "?ticket=" + ticket`. A ticket:
+
+- is valid for 60 seconds and opens one socket;
+- only opens the channel and server it was issued for;
+- carries the key's access, never more than the key itself.
+
+Each key may request 30 tickets a minute, on top of the general request limit. A non-browser client should not send an `Origin` header; a socket with an origin outside the service's `WS_ALLOWED_ORIGINS` is closed with `4403`.
+
+### Lifetime and reconnecting
+
+Access is checked when the socket opens. The service closes every socket after about 10 minutes (with up to 10% jitter) with code `4001`, so a revoked key or a lost scope ends at the next reconnect at the latest. Request a new ticket for every connection:
+
+| Close code | Meaning                                                                           | What to do                                   |
+| ---------- | --------------------------------------------------------------------------------- | -------------------------------------------- |
+| `4001`     | The socket reached its lifetime                                                   | Reconnect at once with a new ticket          |
+| `4401`     | Missing, invalid, expired or already used ticket, or a ticket for another channel | Get a new ticket; stop if that keeps failing |
+| `4403`     | The ticket's access does not include this server, or the origin is not allowed    | Stop; reconnecting will not help             |
+| `4404`     | The GBX service does not manage this server (yet)                                 | Retry a few times with a growing delay       |
+| `1001`     | The server was removed                                                            | Stop                                         |
+| other      | Network failure, restart or deploy                                                | Reconnect with a growing delay               |
+
+The service pings every 30 seconds; standard WebSocket clients answer automatically.
+
+Every channel sends its current state first, so a fresh connection never needs older messages. When a server moves to another GBX worker (failover, restart), open sockets stay connected and receive a fresh snapshot once the new worker owns the server; a client that was disconnected instead gets the snapshot when it reconnects.
+
+### Messages
+
+Messages are JSON objects:
+
+```json
+{ "type": "playerChat", "data": { "chat": { … } }, "v": 1 }
+```
+
+`v` is the protocol version, currently `1`. New message types and new fields can appear within a version, so ignore what you do not know. A breaking change to the messages below comes with a new version. The messages integrations may rely on:
+
+| Channel   | Type                                                                                                         | `data`                                                                                                    |
+| --------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
+| `live`    | `beginMatch`                                                                                                 | `{ info: LiveInfo }`; also the snapshot sent on open and after a failover                                 |
+| `live`    | `playerChat`                                                                                                 | `{ chat: { PlayerUid, Login, Name, Text, IsRegistredCmd, Options } }`                                     |
+| `live`    | `playerConnect`                                                                                              | `{ live: LiveInfo }`                                                                                      |
+| `live`    | `playerDisconnect`                                                                                           | `{ round: ActiveRound }`                                                                                  |
+| `live`    | `beginMap`, `endMap`                                                                                         | `{ mapUid }`                                                                                              |
+| `live`    | `beginRound`, `checkpoint`, `finish`, `giveUp`, `playerInfoChanged`                                          | `{ round: ActiveRound }`                                                                                  |
+| `live`    | `endRound`, `personalBest`, `warmUpStart`, `warmUpStartRound`, `warmUpEnd`, `updatedSettings`, `elimination` | `{ info: LiveInfo }`                                                                                      |
+| `live`    | `playerUpdated`                                                                                              | `{ round: PlayerRound }`                                                                                  |
+| `live`    | `teamUpdated`                                                                                                | `{ team: { id, name, … } }`                                                                               |
+| `players` | `playerList`                                                                                                 | `PlayerInfo[]`; also the snapshot                                                                         |
+| `players` | `playerConnect`, `playerInfo`                                                                                | `PlayerInfo`                                                                                              |
+| `players` | `playerDisconnect`                                                                                           | `{ login }`                                                                                               |
+| `map`     | `activeMap`                                                                                                  | The current map's UID, or absent when unknown; the snapshot                                               |
+| `map`     | `startMap`, `endMap`                                                                                         | `{ mapUid }`                                                                                              |
+| `servers` | `servers`                                                                                                    | `[{ id, name, hasFileManager, isConnected }]`; the snapshot                                               |
+| `servers` | `connect`, `disconnect`                                                                                      | `{ serverId }`: the dedicated server connected or disconnected                                            |
+| `servers` | `handover`                                                                                                   | `{ serverId, kind, workerId, previous }`; `kind` is `moved`, `restarted`, `resumed`, `lease` or `crashed` |
+
+The shapes used above:
+
+- `PlayerInfo`: `{ login, nickName, playerId, spectatorStatus, teamId }`.
+- `LiveInfo`: the match state: `mode`, `type` (such as `rounds` or `timeattack`, empty until detected), `currentMap`, `isWarmUp`, `isPaused`, the mode's limits (`pointsLimit`, `roundsLimit`, `mapLimit`, `nbWinners`), `pointsRepartition`, `maps`, `teams`, `players` (by login, each a `PlayerRound`) and `activeRound`.
+- `PlayerRound`: `{ login, accountId, name, team, rank, roundPoints, matchPoints, bestTime, bestCheckpoints, prevTime, prevCheckpoints, finalist, lastChance, winner, eliminated, connected }`.
+- `ActiveRound`: `{ players }`, by login, each `{ login, accountId, time, checkpoint, hasFinished, hasGivenUp, isFinalist, isLastChance, isEliminated }`.
+
+The TypeScript definitions are in `packages/shared/src/ws/channels.ts` and `packages/shared/src/types`.
 
 ## Contributing an endpoint
 

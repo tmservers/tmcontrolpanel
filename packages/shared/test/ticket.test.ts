@@ -14,6 +14,16 @@ describe("ws tickets", () => {
     expect(verified.claims).toEqual(claims);
     expect(verified.ticketId).toMatch(/[0-9a-f-]{36}/);
     expect(verified.expiresAt).toBeGreaterThan(Date.now());
+    expect(verified.path).toBeUndefined();
+  });
+
+  it("carries the channel path a ticket is bound to", async () => {
+    const ticket = await signWsTicket(makeClaims(), secret, 60, {
+      path: "/ws/live/server-1",
+    });
+    expect((await verifyWsTicket(ticket, secret)).path).toBe(
+      "/ws/live/server-1",
+    );
   });
 
   it("rejects a ticket signed with another secret", async () => {

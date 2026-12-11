@@ -10,9 +10,14 @@ export class TicketVerifier {
     private readonly clock: Pick<Clock, "now">,
   ) {}
 
-  async verify(ticket: string): Promise<SessionClaims> {
+  // path: the channel path being opened; a ticket bound to another path is rejected
+  async verify(ticket: string, path?: string): Promise<SessionClaims> {
     const verified = await verifyWsTicket(ticket, this.secret);
     this.prune();
+
+    if (verified.path !== undefined && verified.path !== path) {
+      throw new Error("WS ticket is bound to another channel");
+    }
 
     if (this.used.has(verified.ticketId)) {
       throw new Error("WS ticket was already used");

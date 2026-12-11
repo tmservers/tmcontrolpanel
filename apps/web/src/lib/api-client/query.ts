@@ -1,3 +1,4 @@
+import type { ControllerMachineRef } from "@/lib/controllers/definitions";
 import { ServerError, ServerResponse } from "@/types/responses";
 
 // TanStack Query wants a thrown error to mark a query failed, the API client returns { data, error }
@@ -63,14 +64,14 @@ export const queryKeys = {
       ["servers", serverId, "controller", "settings"] as const,
     plugins: (serverId: string) =>
       ["servers", serverId, "controller", "plugins"] as const,
-    targets: (serverId: string, projectId: string, machineId: string) =>
+    targets: (serverId: string, machine: ControllerMachineRef) =>
       [
         "servers",
         serverId,
         "controller",
         "targets",
-        projectId,
-        machineId,
+        machine?.projectId ?? null,
+        machine?.machineId ?? null,
       ] as const,
   },
   serverStatusPage: (serverId: string) =>

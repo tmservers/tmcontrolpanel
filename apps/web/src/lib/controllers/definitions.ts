@@ -180,13 +180,30 @@ export interface ControllerProject {
 
 export interface ControllerLink {
   type: ControllerType;
-  projectId: string;
-  projectName: string;
-  machineId: string;
+  // Null when the controller runs on the server's own machine, outside a cloud project
+  projectId: string | null;
+  projectName: string | null;
+  // Null together with projectId
+  machineId: string | null;
   container: string;
   // True when the user has the cloud project rights to switch or remove the controller
   canManage: boolean;
 }
+
+// A machine outside a cloud project that the panel reaches with its own SSH key
+export interface ControllerMachine {
+  host: string;
+  sshPort: number;
+  username: string;
+  // To add to the user's authorized_keys
+  publicKey: string;
+}
+
+// Where to look for controllers: a cloud machine, or the server's own machine
+export type ControllerMachineRef = {
+  projectId: string;
+  machineId: string;
+} | null;
 
 export interface ServerControllerInfo {
   link: ControllerLink | null;
@@ -196,6 +213,7 @@ export interface ServerControllerInfo {
   // Machine that other settings of this server already point at
   suggestion: { projectId: string; machineId: string } | null;
   projects: ControllerProject[];
+  machine: ControllerMachine | null;
   // Enabled panel plugins that run next to the controller
   panelPlugins: string[];
 }

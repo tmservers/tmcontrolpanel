@@ -97,6 +97,7 @@ const rekeyHetzner = (stored: Buffer, what: string) =>
 const db = createPrismaClient();
 const counts = {
   servers: 0,
+  serverMachines: 0,
   codriver: 0,
   hetznerProjects: 0,
   hetznerServers: 0,
@@ -125,6 +126,21 @@ try {
             data: { password, filemanagerPassword },
           });
         counts.servers++;
+      }
+
+      for (const row of await tx.serverMachines.findMany({
+        select: { serverId: true, privateKey: true },
+      })) {
+        const privateKey = rekeyServerCredential(
+          row.privateKey,
+          `SSH key of server ${row.serverId}`,
+        );
+        if (!dryRun)
+          await tx.serverMachines.update({
+            where: { serverId: row.serverId },
+            data: { privateKey },
+          });
+        counts.serverMachines++;
       }
 
       for (const row of await tx.codriverPanelSettings.findMany()) {
@@ -201,7 +217,7 @@ try {
   );
   console.log(
     `${dryRun ? "Dry run, nothing written. Would re-encrypt" : "Re-encrypted"}: ` +
-      `${counts.servers} servers, ${counts.codriver} Codriver keys, ` +
+      `${counts.servers} servers, ${counts.serverMachines} server SSH keys, ${counts.codriver} Codriver keys, ` +
       `${counts.hetznerProjects} Hetzner projects, ${counts.hetznerServers} Hetzner SSH keys.`,
   );
 } finally {

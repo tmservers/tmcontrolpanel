@@ -1,3 +1,4 @@
+import type { ControllerMachineRef } from "@/lib/controllers/definitions";
 import type * as Controllers from "@/services/controllers";
 import { apiGet } from "./http";
 
@@ -37,8 +38,7 @@ export const getServerControllerPlugins = (
 
 export const getControllerTargets = (
   serverId: string,
-  projectId: string,
-  machineId: string,
+  machine: ControllerMachineRef,
   signal?: AbortSignal,
 ): ReturnType<typeof Controllers.getControllerTargets> =>
-  apiGet(`${server(serverId)}/targets`, { projectId, machineId }, { signal });
+  apiGet(`${server(serverId)}/targets`, { ...machine }, { signal });

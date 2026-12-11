@@ -8,10 +8,10 @@ If you would rather keep the old keys, skip the re-encryption: copy the old `SEC
 
 Both keys are hashed into an AES-256-GCM key. A value encrypted under one key can't be read with another, and the panel fails closed instead of guessing.
 
-| Key           | Encrypts                                                                                                                            |
-| ------------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `SECRETS_KEY` | Dedicated server XML-RPC and file manager passwords (`servers`), Codriver API keys (`codriver_panel_settings`, `codriver_settings`) |
-| `HETZNER_KEY` | Hetzner project API tokens (`hetzner_projects`), SSH private keys of provisioned servers (`hetzner_servers`)                        |
+| Key           | Encrypts                                                                                                                                                                                             |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `SECRETS_KEY` | Dedicated server XML-RPC and file manager passwords (`servers`), SSH keys of servers outside a cloud project (`server_machines`), Codriver API keys (`codriver_panel_settings`, `codriver_settings`) |
+| `HETZNER_KEY` | Hetzner project API tokens (`hetzner_projects`), SSH private keys of provisioned servers (`hetzner_servers`)                                                                                         |
 
 `scripts/rotate-encryption-keys.ts` decrypts all of these with the old keys and encrypts them with the new ones. It does this in a single transaction. If any value doesn't decrypt, nothing is written.
 

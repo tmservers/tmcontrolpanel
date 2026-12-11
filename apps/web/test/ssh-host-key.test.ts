@@ -1,15 +1,26 @@
+import { execFileSync } from "node:child_process";
 import { generateKeyPairSync } from "node:crypto";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import type { AddressInfo } from "node:net";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { Server } from "ssh2";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const updateMany = vi.hoisted(() => vi.fn());
+const save = vi.hoisted(() => vi.fn());
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/dbclient", () => ({
   getClient: () => ({ cloudServers: { updateMany } }),
 }));
 
-import { connectToSSHServer } from "@/lib/ssh";
+import { connectToSSHServer, installKeyScript } from "@/lib/ssh";
 
 const pem = () =>
   generateKeyPairSync("rsa", {
@@ -70,4 +81,40 @@ describe("SSH host key pinning", () => {
       }),
     ).rejects.toThrow(/host key changed/);
   });
+
+  it("saves the first fingerprint through a custom pin callback", async () => {
+    const conn = await connectToSSHServer(
+      "127.0.0.1",
+      port,
+      "root",
+      clientKey,
+      {
+        hostKeyFingerprint: null,
+        save,
+      },
+    );
+    conn.end();
+    expect(save).toHaveBeenCalledOnce();
+    expect(save.mock.calls[0][0]).toMatch(/^SHA256:/);
+  });
+});
+
+it("adds the key once, without breaking a last key that has no newline", () => {
+  const home = mkdtempSync(join(tmpdir(), "tmcp-key-"));
+  const file = join(home, ".ssh/authorized_keys");
+  mkdirSync(join(home, ".ssh"));
+  writeFileSync(file, "ssh-ed25519 AAAAold me@home");
+  try {
+    for (let i = 0; i < 2; i++) {
+      execFileSync("bash", ["-s"], {
+        input: installKeyScript("ssh-rsa AAAAnew"),
+        env: { ...process.env, HOME: home },
+      });
+    }
+    expect(readFileSync(file, "utf-8")).toBe(
+      "ssh-ed25519 AAAAold me@home\nssh-rsa AAAAnew\n",
+    );
+  } finally {
+    rmSync(home, { recursive: true });
+  }
 });

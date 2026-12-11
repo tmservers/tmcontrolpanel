@@ -19,7 +19,6 @@ import {
 } from "@/lib/cloud/preflight";
 import {
   PROVISION_STATE_SCRIPT,
-  isNodeLocalHost,
   isPrivateIpv4,
   parseProvisionState,
   startProvisioningScript,
@@ -34,7 +33,6 @@ import {
 } from "@/lib/cloud/stacks";
 import type { CloudServer } from "@/lib/cloud/types";
 import { getClient } from "@/lib/dbclient";
-import { gbxService } from "@/lib/gbx-service";
 import { assertProvisioningChoices } from "@/lib/handlebars";
 import { controllerForProvisioning } from "@/lib/hetzner-controller";
 import { dediTemplate } from "@/lib/provisioning-templates";
@@ -44,6 +42,7 @@ import {
   connectToSSHServer,
   executeSSHScript,
   generateSSHKeyPair,
+  installKeyScript,
   runSSHScript,
 } from "@/lib/ssh";
 import { getErrorMessage } from "@/lib/utils";
@@ -57,6 +56,7 @@ import {
   getCloudMachine,
   getProvisioningProvider,
 } from "./server-only/machines";
+import { assertReachableFromEveryNode } from "./server-only/node-local-host";
 import {
   authorizePanelTarget,
   savePanelServer,
@@ -91,31 +91,6 @@ async function getCustomMachine(
     );
   }
   return getCloudMachine(provider, serverId);
-}
-
-function installKeyScript(publicKey: string): string {
-  // OpenSSH public keys are base64 plus a type prefix, so single quotes are safe
-  if (!/^ssh-[a-z0-9-]+ [A-Za-z0-9+/=]+$/.test(publicKey)) {
-    throw new ServerError("Unexpected public key format", "SSHKeyInvalid");
-  }
-  return `set -e
-[ "$(id -u)" = 0 ] || { echo "Log in as root to install the key"; exit 1; }
-mkdir -p /root/.ssh && chmod 700 /root/.ssh
-touch /root/.ssh/authorized_keys && chmod 600 /root/.ssh/authorized_keys
-grep -qxF '${publicKey}' /root/.ssh/authorized_keys || echo '${publicKey}' >> /root/.ssh/authorized_keys`;
-}
-
-// With GBX workers on several hosts, "this host" points at a different machine per node
-async function assertReachableFromEveryNode(host: string): Promise<void> {
-  if (!isNodeLocalHost(host)) return;
-  const overview = await gbxService.clusterOverview().catch(() => null);
-  const nodes = new Set(overview?.workers.map((w) => w.nodeId));
-  if (nodes.size > 1) {
-    throw new ServerError(
-      `${host} means a different machine on each of the ${nodes.size} GBX nodes. Use an address every node reaches, such as a private network (WireGuard) IP or the public IP.`,
-      "CloudHostNodeLocal",
-    );
-  }
 }
 
 export async function registerCustomMachine(

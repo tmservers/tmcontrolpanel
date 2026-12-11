@@ -395,6 +395,7 @@ model Servers {
   snapshots        ServerSnapshots[]
   statusPage       ServerStatusPages?
   controller       ServerControllers?
+  machine          ServerMachines?
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -941,10 +942,11 @@ model ServerControllers {
   server        Servers       @relation(fields: [serverId], references: [id], onDelete: Cascade)
   // One of CONTROLLER_TYPES in apps/web/src/lib/controllers/definitions.ts
   type          String        @db.VarChar(32)
-  projectId     String
-  project       CloudProjects @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  // Machine id at the cloud provider, as in cloud_servers.externalId
-  cloudServerId String        @db.VarChar(128)
+  // Null when the controller runs on the server's own machine in server_machines
+  projectId     String?
+  project       CloudProjects? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  // Machine id at the cloud provider, as in cloud_servers.externalId; null together with projectId
+  cloudServerId String?       @db.VarChar(128)
   container     String        @db.VarChar(128)
 
   createdAt DateTime @default(now())
@@ -952,6 +954,25 @@ model ServerControllers {
 
   @@index([projectId])
   @@map("server_controllers")
+}
+
+// SSH access to the machine of one server, for servers outside a cloud project
+model ServerMachines {
+  serverId           String  @id
+  server             Servers @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  host               String  @db.VarChar(255)
+  sshPort            Int
+  username           String  @db.VarChar(64)
+  publicKey          String  @db.Text
+  // Encrypted with SECRETS_KEY
+  privateKey         String  @db.Text
+  // Set by the first connection when it wasn't given
+  hostKeyFingerprint String? @db.VarChar(64)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("server_machines")
 }
 
 // Opt-in public status page; slug is the unguessable public URL segment

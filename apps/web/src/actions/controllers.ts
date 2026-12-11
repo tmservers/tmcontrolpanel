@@ -1,6 +1,10 @@
 "use server";
 
 import { ServerControllerSchema } from "@/forms/admin/cloud/setup-steps/simple/server-controller-schema";
+import {
+  ConnectMachineSchema,
+  type ConnectMachineSchemaType,
+} from "@/forms/controllers/connect-machine-schema";
 import { doServerActionWithAuth } from "@/lib/actions";
 import { parseInput } from "@/lib/admin-inputs";
 import { MAX_STACK_NUMBER, localControllerDatabase } from "@/lib/cloud/stacks";
@@ -12,6 +16,7 @@ import {
   controllerPluginIdsSchema,
   controllerSettingsSchema,
   keptOwners,
+  type ControllerMachineRef,
   type ControllerPowerAction,
   type ControllerSettings,
   type ControllerType,
@@ -51,6 +56,16 @@ import {
 } from "@/lib/hetzner-controller";
 import { logger } from "@/lib/logger";
 import { assertResourceId } from "@/lib/resource-id";
+import {
+  encryptServerPassword,
+  requireServerCredentialsKey,
+} from "@/lib/server-credentials";
+import {
+  connectToSSHServer,
+  executeSSHScript,
+  generateSSHKeyPair,
+  installKeyScript,
+} from "@/lib/ssh";
 import { getErrorMessage, hasPermissionSync } from "@/lib/utils";
 import { assertCloudServerId } from "@/services/cloud/servers";
 import { ServerError, type ServerResponse } from "@/types/responses";
@@ -67,13 +82,16 @@ import {
   runControllerScript,
   stackContainer,
   stackTemplates,
+  withLinkedMachine,
   withMachine,
+  withServerMachine,
 } from "./cloud/server-only/controllers";
+import { assertReachableFromEveryNode } from "./cloud/server-only/node-local-host";
 import { logAudit } from "./database/server-only/audit-logs";
 
 export interface LinkControllerInput {
-  projectId: string;
-  machineId: string;
+  // Null for a controller on the server's own machine
+  machine: ControllerMachineRef;
   container: string;
 }
 
@@ -138,9 +156,7 @@ async function onLinkedMachine<T>(
   run: (conn: Client, link: Link) => Promise<T>,
 ): Promise<T> {
   const link = await requireControllerLink(serverId);
-  return withMachine(link.projectId, link.cloudServerId, (conn) =>
-    run(conn, link),
-  );
+  return withLinkedMachine(serverId, link, (conn) => run(conn, link));
 }
 
 // What the container supports right now, and the environment it runs with
@@ -174,16 +190,26 @@ export async function linkServerController(
   input: LinkControllerInput,
 ): Promise<ServerResponse> {
   return audited(serverId, "link", async (session, describe) => {
-    const { projectId, machineId } = input;
-    assertResourceId(projectId);
-    assertCloudServerId(machineId);
+    const { machine } = input;
+    if (machine) {
+      assertResourceId(machine.projectId);
+      assertCloudServerId(machine.machineId);
+    }
     const container = parseInput(containerNameSchema, input.container);
-    describe({ projectId, machineId, container });
-    assertProjectAccess(session, projectId);
+    describe({
+      ...(machine && {
+        projectId: machine.projectId,
+        machineId: machine.machineId,
+      }),
+      container,
+    });
+    if (machine) assertProjectAccess(session, machine.projectId);
     // The type comes from the machine, so a link never points at some other container
-    const targets = await withMachine(projectId, machineId, async (conn) =>
-      parseTargets(await runControllerScript(conn, TARGETS_SCRIPT)),
-    );
+    const read = async (conn: Client) =>
+      parseTargets(await runControllerScript(conn, TARGETS_SCRIPT));
+    const targets = await (machine
+      ? withMachine(machine.projectId, machine.machineId, read)
+      : withServerMachine(serverId, read));
     const found = targets.find(
       (target) => target.controller?.container === container,
     )?.controller;
@@ -193,14 +219,13 @@ export async function linkServerController(
         "NotFound",
       );
     }
-    await saveLink(serverId, projectId, machineId, container, found.type);
+    await saveLink(serverId, machine, container, found.type);
   });
 }
 
 async function saveLink(
   serverId: string,
-  projectId: string,
-  machineId: string,
+  machine: ControllerMachineRef,
   container: string,
   type: ControllerType,
 ) {
@@ -210,12 +235,95 @@ async function saveLink(
     select: { id: true },
   });
   if (!server) throw new ServerError("Server not found", "NotFound");
-  const data = { type, projectId, cloudServerId: machineId, container };
+  const data = {
+    type,
+    projectId: machine?.projectId ?? null,
+    cloudServerId: machine?.machineId ?? null,
+    container,
+  };
   await db.serverControllers.upsert({
     where: { serverId },
     create: { serverId, ...data },
     update: data,
   });
+}
+
+// Gives the panel SSH access to the machine of a server that is in no cloud project. Every
+// connection gets a new key, so a key never works for another host than it was made for.
+export async function connectServerMachine(
+  serverId: string,
+  input: ConnectMachineSchemaType,
+): Promise<ServerResponse<{ keyInstalled: boolean }>> {
+  return audited(serverId, "machine.connect", async (_, describe) => {
+    const { host, sshPort, username, password, ...rest } = parseInput(
+      ConnectMachineSchema,
+      input,
+    );
+    describe({ host, sshPort, username, withPassword: !!password });
+    requireServerCredentialsKey();
+    await assertReachableFromEveryNode(host);
+    await assertMachineUnused(serverId);
+
+    const keys = generateSSHKeyPair();
+    let hostKeyFingerprint = rest.hostKeyFingerprint || null;
+    if (password) {
+      const conn = await connectToSSHServer(
+        host,
+        sshPort,
+        username,
+        { password },
+        {
+          hostKeyFingerprint,
+          save: async (fingerprint) => {
+            hostKeyFingerprint = fingerprint;
+          },
+        },
+      );
+      try {
+        await executeSSHScript(conn, installKeyScript(keys.publicKey));
+      } finally {
+        conn.end();
+      }
+    }
+    const data = {
+      host,
+      sshPort,
+      username,
+      publicKey: keys.publicKey,
+      privateKey: encryptServerPassword(keys.privateKey),
+      hostKeyFingerprint,
+    };
+    await getClient().serverMachines.upsert({
+      where: { serverId },
+      create: { serverId, ...data },
+      update: data,
+    });
+    return { keyInstalled: !!password };
+  });
+}
+
+export async function disconnectServerMachine(
+  serverId: string,
+): Promise<ServerResponse> {
+  return audited(serverId, "machine.disconnect", async () => {
+    await assertMachineUnused(serverId);
+    await getClient().serverMachines.deleteMany({ where: { serverId } });
+  });
+}
+
+// Also refuses deleted servers, which keep their id
+async function assertMachineUnused(serverId: string) {
+  const server = await getClient().servers.findFirst({
+    where: { id: serverId, deletedAt: null },
+    select: { controller: { select: { projectId: true } } },
+  });
+  if (!server) throw new ServerError("Server not found", "NotFound");
+  if (server.controller && !server.controller.projectId) {
+    throw new ServerError(
+      "Unlink the controller before changing its machine",
+      "ValidationError",
+    );
+  }
 }
 
 export async function unlinkServerController(
@@ -453,8 +561,7 @@ export async function installServerController(
       await clearControllerUi(serverId);
       await saveLink(
         serverId,
-        projectId,
-        machineId,
+        { projectId, machineId },
         stackContainer(serverNumber, controller.type),
         controller.type,
       );
@@ -469,19 +576,22 @@ export async function removeServerController(
   return audited(serverId, "remove", async (session, describe) => {
     const link = await requireControllerLink(serverId);
     describe({ type: link.type, container: link.container });
-    assertProjectAccess(session, link.projectId);
+    const { projectId, cloudServerId } = link;
+    if (!projectId || !cloudServerId) {
+      throw new ServerError(
+        "The panel can only remove controllers from machines in a cloud project. Unlink it instead.",
+        "ControllerUnsupported",
+      );
+    }
+    assertProjectAccess(session, projectId);
     const serverNumber = Number(link.container.match(/^stack-(\d)-/)?.[1]);
     assertServerNumber(serverNumber);
-    await withMachine(
-      link.projectId,
-      link.cloudServerId,
-      async (conn, machine) => {
-        await changeStack(conn, serverNumber, null);
-        await clearControllerUi(serverId);
-        await getClient().serverControllers.deleteMany({ where: { serverId } });
-        await tagStack(machine, serverNumber, null);
-      },
-    );
+    await withMachine(projectId, cloudServerId, async (conn, machine) => {
+      await changeStack(conn, serverNumber, null);
+      await clearControllerUi(serverId);
+      await getClient().serverControllers.deleteMany({ where: { serverId } });
+      await tagStack(machine, serverNumber, null);
+    });
   });
 }
 

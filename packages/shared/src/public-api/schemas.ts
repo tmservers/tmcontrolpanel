@@ -321,6 +321,28 @@ export const MatchDetailSchema = MatchSchema.extend({
   records: z.array(MatchRecordSchema),
 }).meta({ id: "MatchDetail" });
 
+export const AuditLogSchema = z
+  .object({
+    id: resourceId,
+    action: z.string().meta({ example: "server.settings.edit" }),
+    actor: z
+      .object({ login: z.string(), nickName: z.string() })
+      .nullable()
+      .meta({
+        description: "Panel user who made the change; null when unknown",
+      }),
+    via: z.string().nullable().meta({
+      description: "Name of the API key the change came through, if any",
+    }),
+    details: z.unknown().meta({
+      description:
+        "What changed; values under secret-looking keys are redacted",
+    }),
+    error: z.string().nullable().meta({ description: "Set when it failed" }),
+    createdAt: z.iso.datetime(),
+  })
+  .meta({ id: "AuditLog" });
+
 export const PaginationSchema = z
   .object({
     page: z.int().min(1),
@@ -359,6 +381,7 @@ export type ApiServerScriptPlugin = z.output<typeof ServerScriptPluginSchema>;
 export type ApiFileEntry = z.output<typeof FileEntrySchema>;
 export type ApiMatch = z.output<typeof MatchSchema>;
 export type ApiMatchDetail = z.output<typeof MatchDetailSchema>;
+export type ApiAuditLog = z.output<typeof AuditLogSchema>;
 export type ApiErrorBody = z.output<typeof ApiErrorSchema>;
 
 export const PanelMetaSchema = z

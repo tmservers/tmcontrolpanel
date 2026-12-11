@@ -59,6 +59,7 @@ Every key has one or more scopes:
 | `files:read`     | Reading files on the dedicated server, configs included                                                                                              |
 | `files:write`    | Creating, changing, moving and deleting files on the dedicated server                                                                                |
 | `matches:read`   | Recorded matches and their records                                                                                                                   |
+| `audit:read`     | The audit log of the key's servers, secrets redacted                                                                                                 |
 
 `GET /api/v1/servers` works with any key.
 
@@ -131,6 +132,16 @@ Responses wrap their result in `data`. Lists of matches are paged with `page` (f
 The match list only holds matches with at least one finished (non-DNF) record. A match without one is not listed, but can still be fetched by its id.
 
 Times are in milliseconds and `-1` is a DNF. Names can contain Trackmania formatting tags.
+
+### Audit logs
+
+`GET /api/v1/servers/<server id>/audit-logs` lists a server's audit log, newest first, paged like matches. It holds the server's entries that its admins see under **Admin → Audit logs**, never another server's or group's, and needs a key whose creator is still an admin of the server. Filters:
+
+- `actor`: login of the panel user who made the change.
+- `action`: an exact action such as `server.settings.edit`, or a family such as `server.players.*`.
+- `from` and `to`: ISO 8601 times; `from` is inclusive, `to` exclusive.
+
+Values under secret-looking keys in `details` (passwords, secrets, tokens, API keys) are replaced with `[redacted]`. Changes made through an API key name the key in `via`; it is `null` for changes made in the panel.
 
 ### Errors
 

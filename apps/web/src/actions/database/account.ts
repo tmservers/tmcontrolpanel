@@ -82,6 +82,14 @@ export async function deleteOwnAccount(
           where: { createdById: userId },
           data: { createdById: null },
         });
+        await tx.matchSetups.updateMany({
+          where: { createdById: userId },
+          data: { createdById: null },
+        });
+        await tx.matchEvents.updateMany({
+          where: { createdById: userId },
+          data: { createdById: null },
+        });
         await tx.codriverAccessRules.updateMany({
           where: { createdById: userId },
           data: { createdById: null },

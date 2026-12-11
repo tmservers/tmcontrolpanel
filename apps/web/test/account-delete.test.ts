@@ -16,6 +16,8 @@ const mocks = vi.hoisted(() => {
       "auditLogs.create",
       "webhooks.updateMany",
       "serverSnapshots.updateMany",
+      "matchSetups.updateMany",
+      "matchEvents.updateMany",
       "codriverAccessRules.updateMany",
       "groupBans.updateMany",
       "plugins.updateMany",
@@ -141,6 +143,12 @@ describe("deleteOwnAccount", () => {
       where: { userId: "user-1" },
       data: { userId: null },
     });
+    for (const model of ["matchSetups", "matchEvents"]) {
+      expect(mocks.tx[model].updateMany).toHaveBeenCalledWith({
+        where: { createdById: "user-1" },
+        data: { createdById: null },
+      });
+    }
     expect(mocks.disconnectTmevents).toHaveBeenCalledWith("user-1");
   });
 });

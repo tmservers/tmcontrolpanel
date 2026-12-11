@@ -3,8 +3,8 @@
 import { ModalContent } from "@/components/modals/modal";
 import FormSkeleton from "@/components/skeletons/form";
 import { DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import AdvancedServerSetupForm from "@/forms/admin/hetzner/setup-steps/advanced/server-setup-form";
-import SimpleServerSetupForm from "@/forms/admin/hetzner/setup-steps/simple/server-setup-form";
+import AdvancedServerSetupForm from "@/forms/admin/cloud/setup-steps/advanced/server-setup-form";
+import SimpleServerSetupForm from "@/forms/admin/cloud/setup-steps/simple/server-setup-form";
 import {
   useHetznerDatabases,
   useHetznerLocations,

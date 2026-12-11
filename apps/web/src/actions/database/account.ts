@@ -6,6 +6,7 @@ import { getClient } from "@/lib/dbclient";
 import { logger } from "@/lib/logger";
 import { disconnectTmevents } from "@/lib/tmevents/oauth";
 import { ServerError, ServerResponse } from "@/types/responses";
+import { Prisma } from "@tmcontrolpanel/db";
 import { auditLogData } from "./server-only/audit-logs";
 
 /**
@@ -53,7 +54,7 @@ export async function deleteOwnAccount(
         // Account data: access, roles, notifications and API keys (dead without the creator's roles anyway)
         await tx.notifications.deleteMany({ where: { userId } });
         await tx.groupMember.deleteMany({ where: { userId } });
-        await tx.hetznerProjectUser.deleteMany({ where: { userId } });
+        await tx.cloudProjectUser.deleteMany({ where: { userId } });
         await tx.userServers.deleteMany({ where: { userId } });
         await tx.apiKeys.deleteMany({ where: { createdById: userId } });
 
@@ -78,6 +79,14 @@ export async function deleteOwnAccount(
           data: { createdById: null },
         });
         await tx.serverSnapshots.updateMany({
+          where: { createdById: userId },
+          data: { createdById: null },
+        });
+        await tx.matchSetups.updateMany({
+          where: { createdById: userId },
+          data: { createdById: null },
+        });
+        await tx.matchEvents.updateMany({
           where: { createdById: userId },
           data: { createdById: null },
         });
@@ -111,6 +120,7 @@ export async function deleteOwnAccount(
             authenticated: false,
             ubiUid: null,
             guideCompletedAt: null,
+            hotkeys: Prisma.DbNull,
             path: "",
           },
         });

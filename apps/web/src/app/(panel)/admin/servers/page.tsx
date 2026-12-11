@@ -18,7 +18,7 @@ export default async function AdminServersPage() {
   const [canCreate, canQuickSetup, session, { data: recentlyCreatedServers }] =
     await Promise.all([
       hasPermission(routePermissions.admin.servers.create),
-      hasPermission(routePermissions.admin.hetzner.create),
+      hasPermission(routePermissions.admin.cloud.create),
       auth(),
       getRecentlyCreatedHetznerServers(),
     ]);

@@ -14,7 +14,8 @@ const nextConfig: NextConfig = {
   // Trace from the monorepo root so workspace packages end up in the standalone build
   outputFileTracingRoot: path.join(__dirname, "../../"),
   // Extra hosts allowed to load dev assets, e.g. a Tailscale name: ALLOWED_DEV_ORIGINS=host.ts.net
-  allowedDevOrigins: process.env.ALLOWED_DEV_ORIGINS?.split(",").filter(Boolean),
+  allowedDevOrigins:
+    process.env.ALLOWED_DEV_ORIGINS?.split(",").filter(Boolean),
   transpilePackages: ["@tmcontrolpanel/db", "@tmcontrolpanel/shared"],
   images: {
     remotePatterns: [
@@ -65,12 +66,39 @@ const nextConfig: NextConfig = {
         destination: "/api/v1/docs",
         permanent: false,
       },
+      // Projects moved from the Hetzner-only page when more providers arrived
+      {
+        source: "/admin/hetzner/:path*",
+        destination: "/admin/cloud/:path*",
+        permanent: true,
+      },
     ];
   },
   async headers() {
-    return [
+    const shared = [
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
       {
-        source: "/:path*",
+        key: "Permissions-Policy",
+        value: "camera=(), microphone=(), geolocation=()",
+      },
+      // Ignored by browsers over plain http
+      { key: "Strict-Transport-Security", value: "max-age=31536000" },
+    ];
+    return [
+      // Public status embeds are the only pages other sites may frame
+      {
+        source: "/status/:slug/embed",
+        headers: [
+          {
+            key: "Content-Security-Policy",
+            value: "frame-ancestors *; object-src 'none'; base-uri 'self'",
+          },
+          ...shared,
+        ],
+      },
+      {
+        source: "/:path((?!status/[^/]+/embed/?$).*)",
         headers: [
           // Scripts aren't restricted yet: Next.js needs nonces for that
           {
@@ -78,17 +106,7 @@ const nextConfig: NextConfig = {
             value: "frame-ancestors 'none'; object-src 'none'; base-uri 'self'",
           },
           { key: "X-Frame-Options", value: "DENY" },
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          {
-            key: "Permissions-Policy",
-            value: "camera=(), microphone=(), geolocation=()",
-          },
-          // Ignored by browsers over plain http
-          {
-            key: "Strict-Transport-Security",
-            value: "max-age=31536000",
-          },
+          ...shared,
         ],
       },
     ];

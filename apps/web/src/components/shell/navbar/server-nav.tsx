@@ -1,12 +1,6 @@
 "use client";
 
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import {
-  Collapsible,
-  CollapsibleContent,
-  CollapsibleTrigger,
-} from "@/components/ui/collapsible";
 import { Hint } from "@/components/ui/hint";
 import {
   SidebarGroup,
@@ -19,14 +13,13 @@ import {
   SidebarMenuSubButton,
   SidebarMenuSubItem,
   SidebarSeparator,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { cn } from "@/lib/utils";
 import { useServers } from "@/providers/servers-provider";
-import { ChevronRight } from "lucide-react";
 import { useSession } from "next-auth/react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
 import NavAdminGroups from "./nav-admin-groups";
 import NavGroups, {
   getServerGroup,
@@ -35,7 +28,11 @@ import NavGroups, {
 } from "./nav-groups";
 import { useServerSwitcher } from "./server-switcher";
 
-const AUTOMATION_OPEN_KEY = "sidebar-automation-open";
+const NAV_SECTIONS: { section: ServerNavSection; title?: string }[] = [
+  { section: "main" },
+  { section: "config", title: "Configuration" },
+  { section: "automation", title: "Automation & integrations" },
+];
 
 function NavLink({
   item,
@@ -48,6 +45,7 @@ function NavLink({
   active: boolean;
   sub?: boolean;
 }) {
+  const { state, isMobile } = useSidebar();
   const content = (
     <>
       {item.icon && <item.icon />}
@@ -71,9 +69,19 @@ function NavLink({
   );
 
   const button = sub ? (
-    <SidebarMenuSubButton asChild isActive={active} aria-disabled={disabled}>
-      {inner}
-    </SidebarMenuSubButton>
+    <Hint
+      label={state === "collapsed" && !isMobile && !disabled ? item.name : ""}
+      side="right"
+    >
+      <SidebarMenuSubButton
+        asChild
+        isActive={active}
+        aria-disabled={disabled}
+        className="group-data-[collapsible=icon]:flex"
+      >
+        {inner}
+      </SidebarMenuSubButton>
+    </Hint>
   ) : (
     <SidebarMenuButton
       asChild
@@ -88,7 +96,7 @@ function NavLink({
   if (!disabled) return button;
   return (
     <Hint
-      label="Unavailable while the server is offline"
+      label={`${item.name} is unavailable while the server is offline`}
       side="right"
       wrap
       className="flex w-full"
@@ -128,7 +136,7 @@ function NavItemList({
             <SidebarMenuItem key={item.name}>
               <NavLink {...props(item)} />
               {children.length > 0 && (
-                <SidebarMenuSub>
+                <SidebarMenuSub className="group-data-[collapsible=icon]:mx-0 group-data-[collapsible=icon]:flex group-data-[collapsible=icon]:border-transparent group-data-[collapsible=icon]:px-0">
                   {children.map((child) => (
                     <SidebarMenuSubItem key={child.name}>
                       <NavLink {...props(child)} sub />
@@ -144,16 +152,11 @@ function NavItemList({
 }
 
 // Pages of the server picked in the switcher
-function NavActiveServer() {
+export function NavActiveServer() {
   const { data: session } = useSession();
   const pathname = usePathname();
   const { servers } = useServers();
   const { selectedId } = useServerSwitcher();
-  const [automationOpen, setAutomationOpen] = useState(false);
-
-  useEffect(() => {
-    setAutomationOpen(localStorage.getItem(AUTOMATION_OPEN_KEY) === "true");
-  }, []);
 
   const server = servers.find((s) => s.id === selectedId);
   if (!server) return null;
@@ -161,76 +164,25 @@ function NavActiveServer() {
   const items = getServerGroup(server, session, selectedId).items.filter(
     (i) => i.auth || i.auth === undefined,
   );
-  const section = (s: ServerNavSection) => items.filter((i) => i.section === s);
-  const main = section("main");
-  const config = section("config");
-  const automation = section("automation");
-  // Never hide the page you're on inside a closed group
-  const automationActive = automation.some((i) => pathname.startsWith(i.url));
-
-  const toggleAutomation = (open: boolean) => {
-    setAutomationOpen(open);
-    localStorage.setItem(AUTOMATION_OPEN_KEY, String(open));
-  };
-
-  const groupClass = "group-data-[collapsible=icon]:hidden select-none";
+  const groups = NAV_SECTIONS.map((group) => ({
+    ...group,
+    items: items.filter((i) => i.section === group.section),
+  })).filter((group) => group.items.length > 0);
 
   return (
     <div data-tour="server-nav">
-      {main.length > 0 && (
-        <SidebarGroup className={groupClass}>
+      {groups.map(({ section, title, items }) => (
+        <SidebarGroup key={section} className="select-none">
+          {title && <SidebarGroupLabel>{title}</SidebarGroupLabel>}
           <SidebarGroupContent>
             <NavItemList
-              items={main}
+              items={items}
               isConnected={server.isConnected}
               pathname={pathname}
             />
           </SidebarGroupContent>
         </SidebarGroup>
-      )}
-      {config.length > 0 && (
-        <SidebarGroup className={groupClass}>
-          <SidebarGroupLabel>Configuration</SidebarGroupLabel>
-          <SidebarGroupContent>
-            <NavItemList
-              items={config}
-              isConnected={server.isConnected}
-              pathname={pathname}
-            />
-          </SidebarGroupContent>
-        </SidebarGroup>
-      )}
-      {automation.length > 0 && (
-        <SidebarGroup className={groupClass}>
-          <Collapsible
-            open={automationOpen || automationActive}
-            onOpenChange={toggleAutomation}
-            className="group/collapsible"
-          >
-            <SidebarGroupLabel asChild>
-              <CollapsibleTrigger asChild>
-                <Button
-                  type="button"
-                  variant="ghost"
-                  className="w-full justify-start gap-2 text-left text-xs font-normal"
-                >
-                  <span>Automation & integrations</span>
-                  <ChevronRight className="ml-auto transition-transform duration-200 group-data-[state=open]/collapsible:rotate-90" />
-                </Button>
-              </CollapsibleTrigger>
-            </SidebarGroupLabel>
-            <CollapsibleContent>
-              <SidebarGroupContent>
-                <NavItemList
-                  items={automation}
-                  isConnected={server.isConnected}
-                  pathname={pathname}
-                />
-              </SidebarGroupContent>
-            </CollapsibleContent>
-          </Collapsible>
-        </SidebarGroup>
-      )}
+      ))}
     </div>
   );
 }
@@ -242,6 +194,8 @@ export default function ServerNav({
 }) {
   const { open } = useServerSwitcher();
   const { servers, loading } = useServers();
+  // Desktop shows server pages in the second sidebar instead
+  const { isMobile } = useSidebar();
   // Nothing to pick from when the user has no servers
   const showList = open && (loading || servers.length > 0);
 
@@ -257,7 +211,7 @@ export default function ServerNav({
           </>
         )}
       </div>
-      <NavActiveServer />
+      {isMobile && <NavActiveServer />}
     </>
   );
 }

@@ -1,5 +1,6 @@
 import { doServerActionWithAuth } from "@/lib/actions";
 import { getClient } from "@/lib/dbclient";
+import { HotkeySettings, readHotkeySettings } from "@/lib/hotkeys";
 import { ServerResponse } from "@/types/responses";
 import "server-only";
 
@@ -60,7 +61,7 @@ export async function getAccountDeletionImpact(): Promise<
             },
           },
         }),
-        db.hetznerProjectUser.findMany({
+        db.cloudProjectUser.findMany({
           where: { userId, role: "Admin", project: { deletedAt: null } },
           select: { project: { select: { id: true, name: true } } },
         }),
@@ -114,7 +115,7 @@ export async function getAccountDeletionImpact(): Promise<
     const projects = await Promise.all(
       projectUsers.map(async ({ project }) => ({
         ...project,
-        otherAdmins: await db.hetznerProjectUser.count({
+        otherAdmins: await db.cloudProjectUser.count({
           where: {
             projectId: project.id,
             role: "Admin",
@@ -137,5 +138,18 @@ export async function getAccountDeletionImpact(): Promise<
       apiKeys,
       lastAdmin,
     };
+  });
+}
+
+// Keyboard shortcut settings of the signed-in user
+export async function getHotkeySettings(): Promise<
+  ServerResponse<HotkeySettings>
+> {
+  return doServerActionWithAuth([], async (session) => {
+    const user = await getClient().users.findUnique({
+      where: { id: session.user.id },
+      select: { hotkeys: true },
+    });
+    return readHotkeySettings(user?.hotkeys);
   });
 }

@@ -1,0 +1,1 @@
+ALTER TABLE "cloud_servers" ADD COLUMN "host" VARCHAR(255), ADD COLUMN "sshPort" INTEGER, ADD COLUMN "tags" JSONB;

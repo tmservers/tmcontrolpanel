@@ -32,7 +32,7 @@ const row = {
   permissions: ["users:view"],
   groupMembers: [],
   userServers: [],
-  hetznerProjectUsers: [],
+  cloudProjectUsers: [],
 };
 const token = {
   id: "u",

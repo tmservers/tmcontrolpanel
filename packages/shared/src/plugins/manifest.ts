@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { GAME_MODE_TYPES } from "../types/live";
+import { uiModuleIdSchema } from "../ui-modules";
 import { isCapability, isHttpCapability } from "./capabilities";
 import {
   configSchemaNeedsSdk2,
@@ -61,6 +62,8 @@ export const NATIVE_COMMANDS = [
   "ai",
   // The built-in game window
   "game",
+  // The commands window
+  "commands",
 ] as const;
 
 export const PLUGIN_COMMAND = /^[a-z0-9][a-z0-9_-]{0,31}$/;
@@ -137,6 +140,18 @@ export const pluginManifestSchema = z
       )
       .default([]),
     configSchema: pluginConfigSchemaSchema.optional(),
+    // Game UI modules hidden while the plugin runs; `setting` names a boolean config field that toggles it
+    hideUiModules: z
+      .object({
+        modules: z
+          .array(uiModuleIdSchema)
+          .min(1)
+          .max(20)
+          .refine(unique, "Duplicate UI module"),
+        setting: z.string().min(1).max(100).optional(),
+      })
+      .strict()
+      .optional(),
     helpText: z.string().max(1000).optional(),
   })
   .strict()
@@ -168,6 +183,24 @@ export const pluginManifestSchema = z
         code: z.ZodIssueCode.custom,
         path: ["sdk"],
         message: "The files:read capability requires SDK 6",
+      });
+    }
+    const hide = manifest.hideUiModules;
+    if (hide && manifest.sdk < 7) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["sdk"],
+        message: "hideUiModules requires SDK 7",
+      });
+    }
+    if (
+      hide?.setting &&
+      manifest.configSchema?.properties[hide.setting]?.type !== "boolean"
+    ) {
+      ctx.addIssue({
+        code: z.ZodIssueCode.custom,
+        path: ["hideUiModules", "setting"],
+        message: "Must name a boolean field in configSchema",
       });
     }
   });

@@ -49,7 +49,7 @@ export const createWebhookColumns = (
       const { events } = row.original;
       return (
         <Tooltip>
-          <TooltipTrigger asChild>
+          <TooltipTrigger asChild openOnTap>
             <button type="button" className="underline decoration-dotted">
               {events.length} {events.length === 1 ? "event" : "events"}
             </button>

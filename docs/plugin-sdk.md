@@ -82,6 +82,7 @@ A package may be at most 5 MB, unpack to at most 10 MB and hold at most 500 file
 | `commands`                          | Chat commands the plugin may register, without the slash. At most 20, each 1-32 lowercase letters, digits, `-` or `_`. `help`, `version`, `uptime`, `status`, `plugins`, `ping`, `sysinfo`, `diagnostics`, `co` and `ai` belong to the panel.                                                                                                                                                      |
 | `capabilities`                      | What the plugin may do. See [Capabilities](#capabilities).                                                                                                                                                                                                                                                                                                                                         |
 | `configSchema`                      | The plugin's settings form. See [Settings](#settings).                                                                                                                                                                                                                                                                                                                                             |
+| `hideUiModules`                     | SDK 7 only. For example, `{ "modules": ["Race_Record"], "setting": "hideNativeRecords" }` hides that game UI module while the boolean setting (default `true`) is enabled. Plugin hiding takes precedence over the server HUD layout; modules are restored when the plugin is disabled or uninstalled, or the setting is turned off.                                                               |
 | `helpText`                          | Shown by `/help <slug>`. At most 1000 characters.                                                                                                                                                                                                                                                                                                                                                  |
 
 The manifest is strict: a field that isn't in this table makes the package invalid.
@@ -141,7 +142,7 @@ Callbacks may be `async`. A callback that throws or rejects is logged with the p
 | `ui.widget(options)`, `ui.window(options)`, `ui.addButton(button)`, `ui.removeButton(name)`                                                                                                                                      | `ui`            | Widgets, windows and the shared button bar.                                                           |
 | `chat.send(message)`, `chat.sendTo(login, message)`                                                                                                                                                                              | `chat:send`     | Chat messages.                                                                                        |
 | `storage.get/set/delete/keys`                                                                                                                                                                                                    | `storage`       | JSON values kept per server.                                                                          |
-| `records.local(mapUid)`, `records.forPlayers(mapUid, logins)`                                                                                                                                                                    | `records:read`  | Records stored by the panel.                                                                          |
+| `records.local(mapUid)`, `records.forPlayers(mapUid, logins)`, `records.top(mapUid, limit)`                                                                                                                                      | `records:read`  | Records stored by the panel. `top` returns each player's best, fastest first, 1-100 entries (SDK 7).  |
 | `maps.findByUid(uid)`, `maps.findByFileNames(names)`                                                                                                                                                                             | `maps:read`     | Maps stored by the panel.                                                                             |
 | `nadeo.worldRecord`, `nadeo.personalBests`, `nadeo.accountNames`                                                                                                                                                                 | `nadeo:read`    | Nadeo leaderboards and names, through the panel's Nadeo account.                                      |
 | `files.scripts()`, `files.maps()`                                                                                                                                                                                                | `files:read`    | Mode script and map paths from the server's file manager (SDK 6).                                     |
@@ -348,7 +349,10 @@ Instead of a Handlebars template, a widget or window can be a TSX component. The
 Name the entry `src/index.tsx` and import the SDK as usual. The UI kit and maniatsx come with the SDK, so a plugin project installs nothing extra.
 
 ```tsx
-import { definePlugin, type WidgetRenderProps } from "@tmcontrolpanel/plugin-sdk";
+import {
+  definePlugin,
+  type WidgetRenderProps,
+} from "@tmcontrolpanel/plugin-sdk";
 import { Label, Panel, WidgetFrame } from "@tmcontrolpanel/plugin-sdk/ui";
 import { Manialink } from "maniatsx";
 import { client, Publish, type Integer } from "maniatsx/client";
@@ -366,7 +370,11 @@ export default definePlugin({
       return (
         <WidgetFrame {...props}>
           <Panel tone="surface" size={[40, 10]} />
-          <Label tone="text" pos={[2, -2]} text={client.bind(() => `${score.value.points}`)} />
+          <Label
+            tone="text"
+            pos={[2, -2]}
+            text={client.bind(() => `${score.value.points}`)}
+          />
         </WidgetFrame>
       );
     }
@@ -382,7 +390,14 @@ export default definePlugin({
 
     return {
       start() {
-        ctx.ui.widget({ id: "board", component: Board, updateComponent: BoardUpdate, data: { points: 0 } }).display();
+        ctx.ui
+          .widget({
+            id: "board",
+            component: Board,
+            updateComponent: BoardUpdate,
+            data: { points: 0 },
+          })
+          .display();
       },
     };
   },
@@ -416,6 +431,16 @@ export default definePlugin({
 />
 ```
 
+### CountryFlag
+
+`CountryFlag` from `@tmcontrolpanel/plugin-sdk/ui` (SDK 7) draws a player's country flag in a quad, including players who are no longer connected. Props: `size`, and optionally `pos`, `login`, `id` and `z-index`. It renders `<quad class="tmcp-flag" data-login="...">` with the World flag, and a shared script (included once per page, however many flags it has) keeps the image in step with the quad's `login` data attribute. Set `login` statically, or change it from client code with `quad.DataAttributeSet("login", login)`; an empty login, a fake player (`*...`) or anything that isn't a 22-character account login shows the World flag.
+
+The script uses the flag of a connected player at once, otherwise a cached result, otherwise it queues the account for one batched zone lookup and shows `ZoneFlags/Login` until the answer arrives. It checks about every 250 ms, and re-checks the connected players every second while a flag is unresolved or a miss.
+
+```tsx
+<CountryFlag pos={[6.25, -1]} size={[4.5, 3]} />
+```
+
 ### Client code
 
 Client code is TypeScript that runs in the game, compiled to ManiaScript at build time: `client.state`, `client.bind`, `client.handler` (for `onClick` and friends), `client.ref`, `client.shared`, `client.watch`, `client.onInit` and `client.onFrame`. It is a strict subset: numbers must be typed `Integer` or `Real`, there are no classes, closures, async code or try/catch, and only game API methods can be called. The build reports anything outside the subset with a file, line and a suggested fix.
@@ -428,9 +453,11 @@ Storage keys of `client.shared` and persisted `client.state` are prefixed with y
 
 ```tsx
 const pick = ctx.ui.action("pick");
-ctx.action("pick", (answer, params) => ctx.chat.sendTo(answer.Login, `Picked ${params.args[0]}`));
+ctx.action("pick", (answer, params) =>
+  ctx.chat.sendTo(answer.Login, `Picked ${params.args[0]}`),
+);
 // in a component:
-<quad size={[6, 6]} onClick={client.handler(() => pick.trigger("42"))} />
+<quad size={[6, 6]} onClick={client.handler(() => pick.trigger("42"))} />;
 ```
 
 Arguments are joined with `|` and not escaped, so an argument must not contain `|`.
@@ -543,23 +570,23 @@ The answer is `{ status, headers, body, json() }`.
 
 Every plugin runs in its own QuickJS interpreter inside a WebAssembly instance, without Node.js, network or file access, and without the service's environment variables.
 
-| Limit                                             | Value                        | When it's crossed   |
-| ------------------------------------------------- | ---------------------------- | ------------------- |
-| Memory                                            | 32 MB                        | turned off          |
-| Loading (evaluating the bundle and `create`)      | 2 s                          | turned off          |
-| One callback, timer or promise continuation       | 500 ms                       | interrupted, warned |
-| CPU per minute, all callbacks together            | 6 s                          | turned off          |
-| `start()` and `stop()` finishing their async work | 10 s                         | load fails / logged |
-| Uncaught errors                                   | 100 per minute               | turned off          |
-| Rate limit rejections                             | 300 per minute               | turned off          |
-| Server calls                                      | 20 per second, bursts of 50  | `RateLimitError`    |
-| Chat messages                                     | 2 per second, bursts of 10   | `RateLimitError`    |
-| Widget updates                                    | 40 per second, bursts of 100 | `RateLimitError`    |
-| Storage writes                                    | 10 per second, bursts of 50  | `RateLimitError`    |
-| Web and Nadeo requests                            | 1 per second, bursts of 10   | `RateLimitError`    |
+| Limit                                             | Value                          | When it's crossed   |
+| ------------------------------------------------- | ------------------------------ | ------------------- |
+| Memory                                            | 32 MB                          | turned off          |
+| Loading (evaluating the bundle and `create`)      | 2 s                            | turned off          |
+| One callback, timer or promise continuation       | 500 ms                         | interrupted, warned |
+| CPU per minute, all callbacks together            | 6 s                            | turned off          |
+| `start()` and `stop()` finishing their async work | 10 s                           | load fails / logged |
+| Uncaught errors                                   | 100 per minute                 | turned off          |
+| Rate limit rejections                             | 300 per minute                 | turned off          |
+| Server calls                                      | 20 per second, bursts of 50    | `RateLimitError`    |
+| Chat messages                                     | 2 per second, bursts of 10     | `RateLimitError`    |
+| Widget updates                                    | 40 per second, bursts of 100   | `RateLimitError`    |
+| Storage writes                                    | 10 per second, bursts of 50    | `RateLimitError`    |
+| Web and Nadeo requests                            | 1 per second, bursts of 10     | `RateLimitError`    |
 | File manager lists                                | 1 every 2 seconds, bursts of 5 | `RateLimitError`    |
-| Admin notifications                               | 1 per minute, bursts of 3    | `RateLimitError`    |
-| Timers / handlers / widgets / calls in flight     | 100 / 1000 / 200 / 100       | `LimitError`        |
+| Admin notifications                               | 1 per minute, bursts of 3      | `RateLimitError`    |
+| Timers / handlers / widgets / calls in flight     | 100 / 1000 / 200 / 100         | `LimitError`        |
 
 A plugin that is turned off stays off on that server until an admin turns it back on. The admins get a notification saying why. A callback that runs too long is stopped where it is, but the plugin keeps running; the admins get a warning notification, at most one per plugin every 10 minutes. A plugin that keeps doing it runs into the CPU budget and is turned off.
 

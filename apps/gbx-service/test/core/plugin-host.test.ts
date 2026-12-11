@@ -109,6 +109,37 @@ describe("PluginHost", () => {
     expect(stub.configs.get("p")).toEqual({ a: 2 });
   });
 
+  it("tracks hidden modules across load, config changes and unload", async () => {
+    const changed = vi.fn();
+    const stub = stubContextFactory();
+    const host = new PluginHost(
+      [
+        definePlugin({
+          id: "p",
+          hideUiModules: {
+            modules: ["Race_Record", "Race_Chrono"],
+            enabled: (config) => (config as { hide?: boolean }).hide === true,
+          },
+          create: () => ({}),
+        }),
+      ],
+      stub.factory,
+      silentLogger,
+      undefined,
+      undefined,
+      changed,
+    );
+    expect(host.hiddenUiModules()).toEqual([]);
+    await host.sync([pluginRecord("p", { hide: true })], "rounds");
+    expect(host.hiddenUiModules()).toEqual(["Race_Chrono", "Race_Record"]);
+    expect(changed).toHaveBeenCalledTimes(1);
+    await host.sync([pluginRecord("p", { hide: false })], "rounds");
+    expect(host.hiddenUiModules()).toEqual([]);
+    expect(changed).toHaveBeenCalledTimes(2);
+    await host.unloadAll();
+    expect(changed).toHaveBeenCalledTimes(3);
+  });
+
   it("keeps going when a plugin fails to start", async () => {
     const stub = stubContextFactory();
     const host = new PluginHost(

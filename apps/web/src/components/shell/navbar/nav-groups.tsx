@@ -26,6 +26,7 @@ import {
   IconCalendarTime,
   IconChevronDown,
   IconChevronUp,
+  IconCpu,
   IconDeviceDesktop,
   IconDeviceGamepad,
   IconFileDescription,
@@ -40,6 +41,7 @@ import {
   IconStopwatch,
   IconUsers,
   IconWebhook,
+  IconWorld,
 } from "@tabler/icons-react";
 import { ServerInfo } from "@tmcontrolpanel/shared";
 import { Session } from "next-auth";
@@ -277,6 +279,34 @@ export function getServerGroup(
       },
       {
         section: "automation",
+        name: "Server controller",
+        url: generatePath(routes.servers.controller, {
+          id: server.id,
+        }),
+        icon: IconCpu,
+        auth: hasPermissionSync(
+          session,
+          routePermissions.servers.controller,
+          server.id,
+        ),
+        needsConnection: false,
+      },
+      {
+        section: "automation",
+        name: "Status page",
+        url: generatePath(routes.servers.statusPage, {
+          id: server.id,
+        }),
+        icon: IconWorld,
+        auth: hasPermissionSync(
+          session,
+          routePermissions.servers.statusPage,
+          server.id,
+        ),
+        needsConnection: false,
+      },
+      {
+        section: "automation",
         name: "Webhooks",
         url: generatePath(routes.servers.webhooks, {
           id: server.id,
@@ -450,7 +480,7 @@ export default function NavGroups() {
 
   if (loading) {
     return (
-      <SidebarGroup className="group-data-[collapsible=icon]:hidden select-none">
+      <SidebarGroup className="group-data-[collapsible=icon]:invisible select-none">
         <SidebarGroupContent className="flex flex-col gap-2">
           <span className="sr-only" role="status">
             Loading servers
@@ -475,7 +505,7 @@ export default function NavGroups() {
 
   if (groupsSidebarGroup.length === 0) {
     return (
-      <SidebarGroup className="group-data-[collapsible=icon]:hidden select-none">
+      <SidebarGroup className="group-data-[collapsible=icon]:invisible select-none">
         <SidebarGroupContent className="flex flex-col gap-2">
           <SidebarMenu>
             <SidebarMenuItem>
@@ -492,10 +522,7 @@ export default function NavGroups() {
   }
 
   return groupsSidebarGroup.map((group, index) => (
-    <SidebarGroup
-      className="group-data-[collapsible=icon]:hidden select-none"
-      key={index}
-    >
+    <SidebarGroup className="select-none" key={index}>
       <SidebarGroupLabel className="flex items-center justify-between">
         <span>{group.name}</span>
         <div className="flex items-center gap-1">

@@ -2,15 +2,15 @@
 
 import { ModalContent } from "@/components/modals/modal";
 import { DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import EditProjectForm from "@/forms/admin/hetzner/edit-project-form";
-import type { HetznerProjectsWithUsers } from "@/services/database/hetzner-projects";
+import EditProjectForm from "@/forms/admin/cloud/edit-project-form";
+import type { ClientProject } from "@/services/database/cloud-projects";
 import { DefaultModalProps } from "../default-props";
 
 export default function EditProjectModal({
   closeModal,
   onSubmit,
   data,
-}: DefaultModalProps<HetznerProjectsWithUsers>) {
+}: DefaultModalProps<ClientProject>) {
   if (!data) return null;
 
   const handleCallback = () => {

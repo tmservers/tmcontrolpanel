@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => {
     [
       "notifications.deleteMany",
       "groupMember.deleteMany",
-      "hetznerProjectUser.deleteMany",
+      "cloudProjectUser.deleteMany",
       "userServers.deleteMany",
       "apiKeys.deleteMany",
       "codriverRequests.deleteMany",
@@ -16,6 +16,8 @@ const mocks = vi.hoisted(() => {
       "auditLogs.create",
       "webhooks.updateMany",
       "serverSnapshots.updateMany",
+      "matchSetups.updateMany",
+      "matchEvents.updateMany",
       "codriverAccessRules.updateMany",
       "groupBans.updateMany",
       "plugins.updateMany",
@@ -110,7 +112,7 @@ describe("deleteOwnAccount", () => {
     expect(mocks.tx.groupMember.deleteMany).toHaveBeenCalledWith({
       where: { userId: "user-1" },
     });
-    expect(mocks.tx.hetznerProjectUser.deleteMany).toHaveBeenCalledWith({
+    expect(mocks.tx.cloudProjectUser.deleteMany).toHaveBeenCalledWith({
       where: { userId: "user-1" },
     });
     expect(mocks.tx.userServers.deleteMany).toHaveBeenCalledWith({
@@ -141,6 +143,12 @@ describe("deleteOwnAccount", () => {
       where: { userId: "user-1" },
       data: { userId: null },
     });
+    for (const model of ["matchSetups", "matchEvents"]) {
+      expect(mocks.tx[model].updateMany).toHaveBeenCalledWith({
+        where: { createdById: "user-1" },
+        data: { createdById: null },
+      });
+    }
     expect(mocks.disconnectTmevents).toHaveBeenCalledWith("user-1");
   });
 });

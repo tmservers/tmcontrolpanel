@@ -92,7 +92,7 @@ export async function stopTrackmaniaServer(
         );
       }
 
-      const dbHetznerServer = await getDBHetznerServer(serverId);
+      const dbHetznerServer = await getDBHetznerServer(projectId, serverId);
 
       if (!dbHetznerServer) {
         la("DB Server not found");
@@ -164,7 +164,7 @@ export async function updateServerContainers(
         throw new ServerError("Server not found", "HetznerServerNotFound");
       }
 
-      const dbHetznerServer = await getDBHetznerServer(serverId);
+      const dbHetznerServer = await getDBHetznerServer(projectId, serverId);
 
       if (!dbHetznerServer) {
         la("DB Server not found");

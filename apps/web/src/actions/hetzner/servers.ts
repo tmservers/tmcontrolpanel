@@ -5,7 +5,8 @@ import { AddHetznerDatabaseSchemaType } from "@/forms/admin/hetzner/database/add
 import { AttachHetznerServerToNetworkSchemaType } from "@/forms/admin/hetzner/server/attach-hetzner-server-to-network-schema";
 import { doServerActionWithAuth } from "@/lib/actions";
 import { axiosHetzner } from "@/lib/axios/hetzner";
-import { assertProvisioningChoices, HandlebarsServer } from "@/lib/handlebars";
+import { assertProvisioningChoices } from "@/lib/handlebars";
+import { dbTemplate } from "@/lib/provisioning-templates";
 import {
   getKeyHetznerRecentlyCreatedServers,
   getRedisClient,
@@ -13,9 +14,6 @@ import {
 import { generateRandomString } from "@/lib/utils";
 import { HetznerServer, HetznerServerCache } from "@/types/api/hetzner/servers";
 import { ServerResponse } from "@/types/responses";
-import { readFileSync } from "fs";
-import path from "path";
-import { packageDirectorySync } from "pkg-dir";
 import { logAudit } from "../database/server-only/audit-logs";
 import {
   createDBHetznerServer,
@@ -29,31 +27,6 @@ import {
   setRateLimit,
 } from "./util";
 
-const root = packageDirectorySync() || process.cwd();
-
-// Dedi template
-const dediTemplatePath = path.join(root, "hetzner", "server-init.sh.hbs");
-
-const dediTemplateContent = readFileSync(dediTemplatePath, "utf-8");
-
-export const dediTemplate = HandlebarsServer.compile(dediTemplateContent);
-
-// Database template
-const dbTemplatePath = path.join(root, "hetzner", "database-init.sh.hbs");
-
-const dbTemplateContent = readFileSync(dbTemplatePath, "utf-8");
-
-export const dbTemplate = HandlebarsServer.compile(dbTemplateContent);
-
-// Trackmania server template
-const tmServerTemplatePath = path.join(root, "hetzner", "add-server.sh.hbs");
-
-const tmServerTemplateContent = readFileSync(tmServerTemplatePath, "utf-8");
-
-export const tmServerTemplate = HandlebarsServer.compile(
-  tmServerTemplateContent,
-);
-
 export async function deleteHetznerServer(
   projectId: string,
   serverId: number,
@@ -64,6 +37,8 @@ export async function deleteHetznerServer(
     ["hetzner:servers:delete", `hetzner:${projectId}:admin`],
     async (session) => {
       const token = await getApiToken(projectId);
+      // Read first: copying an old key record needs the machine to still exist
+      const dbServer = await getDBHetznerServer(projectId, serverId);
 
       const res = await axiosHetzner.delete(`/servers/${serverId}`, {
         headers: {
@@ -72,11 +47,10 @@ export async function deleteHetznerServer(
       });
 
       // The key must outlive provisioning (SSH, file managers, logs), so it goes with the server
-      const dbServer = await getDBHetznerServer(serverId);
       if (dbServer?.publicKey) {
         await deleteHetznerSSHKeyByPublicKey(projectId, dbServer.publicKey);
       }
-      await deleteDBHetznerServer(serverId);
+      await deleteDBHetznerServer(projectId, serverId);
 
       await logAudit(
         session.user.id,
@@ -161,7 +135,7 @@ export async function createHetznerDatabase(
         },
       });
 
-      await createDBHetznerServer({
+      await createDBHetznerServer(projectId, {
         hetznerId: res.data.server.id,
         publicKey: keys.publicKey,
         privateKey: keys.privateKey,

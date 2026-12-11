@@ -1,5 +1,5 @@
 // MiniControl's worldrecords plugin exits the whole controller without API credentials
-const WORLD_RECORDS_PLUGIN = "tm2020/worldrecords";
+export const WORLD_RECORDS_PLUGIN = "tm2020/worldrecords";
 
 export function controllerForProvisioning<
   T extends {

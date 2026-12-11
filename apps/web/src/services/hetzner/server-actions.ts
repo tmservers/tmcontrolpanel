@@ -35,7 +35,7 @@ export async function getLogs(
         );
       }
 
-      const dbHetznerServer = await getDBHetznerServer(serverId);
+      const dbHetznerServer = await getDBHetznerServer(projectId, serverId);
 
       if (!dbHetznerServer) {
         la("DB Server not found");

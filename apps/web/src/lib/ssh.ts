@@ -13,7 +13,13 @@ export function generateSSHKeyPair() {
   });
 
   // Convert public key to OpenSSH format (ssh-rsa AAAAB3...)
-  const pubKeySSH = sshpk.parseKey(publicKey, "pem").toString("ssh");
+  // without the "(unnamed)" comment that sshpk adds
+  const pubKeySSH = sshpk
+    .parseKey(publicKey, "pem")
+    .toString("ssh")
+    .split(" ")
+    .slice(0, 2)
+    .join(" ");
 
   return {
     publicKey: pubKeySSH,
@@ -25,20 +31,33 @@ export function hostKeyFingerprint(key: Buffer): string {
   return `SHA256:${createHash("sha256").update(key).digest("base64").replace(/=+$/, "")}`;
 }
 
-// The host key a provisioned server must present. Hetzner doesn't publish host keys, so the
+// The host key a provisioned server must present. Providers don't publish host keys, so the
 // first connection pins it (trust on first use) and every later one must match.
-export interface HostKeyPin {
-  hetznerId: number;
+// Pins live on cloud_servers, for Hetzner machines too.
+export type HostKeyPin = {
   hostKeyFingerprint: string | null;
+  cloudServerId: string;
+};
+
+async function savePin(pin: HostKeyPin, fingerprint: string): Promise<void> {
+  await getClient().cloudServers.updateMany({
+    where: { id: pin.cloudServerId, hostKeyFingerprint: null },
+    data: { hostKeyFingerprint: fingerprint },
+  });
 }
 
 export function connectToSSHServer(
   host: string,
   port: number,
   username: string,
-  privateKey: string | Buffer,
+  // A password is only used once, to install the panel's key on a registered machine
+  auth: string | Buffer | { password: string },
   pin: HostKeyPin,
 ): Promise<Client> {
+  const credentials =
+    typeof auth === "object" && "password" in auth
+      ? { password: auth.password, tryKeyboard: false }
+      : { privateKey: auth };
   let presented: string | null = null;
   return new Promise<Client>((resolve, reject) => {
     const conn = new Client();
@@ -58,7 +77,7 @@ export function connectToSSHServer(
         host,
         port,
         username,
-        privateKey,
+        ...credentials,
         readyTimeout: 20_000,
         hostVerifier: (key: Buffer) => {
           presented = hostKeyFingerprint(key);
@@ -69,10 +88,7 @@ export function connectToSSHServer(
       });
   }).then(async (conn) => {
     if (!pin.hostKeyFingerprint && presented) {
-      await getClient().hetznerServers.updateMany({
-        where: { hetznerId: pin.hetznerId, hostKeyFingerprint: null },
-        data: { hostKeyFingerprint: presented },
-      });
+      await savePin(pin, presented);
     }
     return conn;
   });
@@ -92,7 +108,14 @@ export function executeSSHScript(
       stream
         .on("close", (code: number) => {
           if (code === 0) resolve({ stdout, stderr });
-          else reject(new Error(stderr));
+          // The script's stderr is merged into stdout, so stderr alone is usually empty
+          else
+            reject(
+              new Error(
+                (stderr || stdout).trim().slice(-2000) ||
+                  `Command exited with code ${code}`,
+              ),
+            );
         })
         .on("data", (data: Buffer) => {
           stdout += data.toString();

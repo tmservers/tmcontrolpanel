@@ -13,7 +13,7 @@ import * as React from "react";
 
 type Side = React.ComponentProps<typeof TooltipContent>["side"];
 
-// Shows a short tooltip on hover and keyboard focus. Renders the child unchanged when label is empty.
+// Shows a short tooltip on hover, keyboard focus, or a tap on non-interactive content. Renders the child unchanged when label is empty.
 // Set `wrap` for disabled controls or non-focusable content: disabled elements get no pointer events.
 // Other props (from an asChild parent such as DialogTrigger) are forwarded to the child.
 function Hint({
@@ -78,7 +78,7 @@ function InfoHint({
 }) {
   return (
     <Tooltip>
-      <TooltipTrigger asChild>
+      <TooltipTrigger asChild openOnTap>
         <button
           type="button"
           aria-label={label}

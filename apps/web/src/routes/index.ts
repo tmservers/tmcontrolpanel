@@ -20,6 +20,8 @@ export const routes = {
     scheduledTasks: "/server/:id/scheduled-tasks",
     webhooks: "/server/:id/webhooks",
     watchdog: "/server/:id/watchdog",
+    controller: "/server/:id/controller",
+    statusPage: "/server/:id/status-page",
     snapshots: "/server/:id/snapshots",
   },
   admin: {
@@ -27,8 +29,9 @@ export const routes = {
     servers: "/admin/servers",
     groups: "/admin/groups",
     roles: "/admin/roles",
-    hetzner: "/admin/hetzner",
-    hetznerServers: "/admin/hetzner/:id",
+    cloud: "/admin/cloud",
+    cloudProject: "/admin/cloud/:id",
+    cloudMatchEvents: "/admin/cloud/:id/match-events",
     auditLogs: "/admin/audit-logs",
     codriver: "/admin/codriver",
     apiKeys: "/admin/api-keys",
@@ -142,6 +145,8 @@ export const routePermissions = {
     scheduledTasks: ["servers:id:admin", "group:servers:id:admin"],
     webhooks: ["servers:id:admin", "group:servers:id:admin"],
     watchdog: ["servers:id:admin", "group:servers:id:admin"],
+    controller: ["servers:id:admin", "group:servers:id:admin"],
+    statusPage: ["servers:id:admin", "group:servers:id:admin"],
     snapshots: ["servers:id:admin", "group:servers:id:admin"],
   },
   admin: {
@@ -186,7 +191,7 @@ export const routePermissions = {
       edit: ["roles:edit"],
       delete: ["roles:delete"],
     },
-    hetzner: {
+    cloud: {
       view: [
         "hetzner:view",
         "hetzner:create",
@@ -443,6 +448,28 @@ export const breadCrumbs: {
     ],
   },
   {
+    path: routes.servers.controller,
+    breadCrumbs: [
+      {
+        label: "Server",
+      },
+      {
+        label: "Server controller",
+      },
+    ],
+  },
+  {
+    path: routes.servers.statusPage,
+    breadCrumbs: [
+      {
+        label: "Server",
+      },
+      {
+        label: "Status page",
+      },
+    ],
+  },
+  {
     path: routes.servers.snapshots,
     breadCrumbs: [
       {
@@ -498,28 +525,43 @@ export const breadCrumbs: {
     ],
   },
   {
-    path: routes.admin.hetzner,
+    path: routes.admin.cloud,
     breadCrumbs: [
       {
         label: "Admin",
       },
       {
-        label: "Hetzner",
+        label: "Cloud",
       },
     ],
   },
   {
-    path: routes.admin.hetznerServers,
+    path: routes.admin.cloudProject,
     breadCrumbs: [
       {
         label: "Admin",
       },
       {
-        label: "Hetzner",
-        path: routes.admin.hetzner,
+        label: "Cloud",
+        path: routes.admin.cloud,
       },
       {
         label: "Project",
+      },
+    ],
+  },
+  {
+    path: routes.admin.cloudMatchEvents,
+    breadCrumbs: [
+      {
+        label: "Admin",
+      },
+      {
+        label: "Cloud",
+        path: routes.admin.cloud,
+      },
+      {
+        label: "Match events",
       },
     ],
   },

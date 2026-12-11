@@ -1,6 +1,6 @@
 {
   "name": "@tmcontrolpanel/web",
-  "version": "1.2.0",
+  "version": "1.4.0",
   "private": true,
   "scripts": {
     "dev": "next dev --webpack | pino-pretty",
@@ -14,6 +14,10 @@
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.132.0",
+    "@aws-sdk/client-cloudwatch": "^3.1185.0",
+    "@aws-sdk/client-ec2": "^3.1185.0",
+    "@aws-sdk/client-lightsail": "^3.1185.0",
+    "@aws-sdk/client-pricing": "^3.1185.0",
     "@codemirror/lang-cpp": "^6.0.2",
     "@codemirror/lang-xml": "^6.1.0",
     "@dnd-kit/core": "^6.3.1",

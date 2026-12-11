@@ -18,8 +18,12 @@ import {
 } from "../chat/codriver-command";
 import { CodriverDrafts } from "../chat/codriver-drafts";
 import { CodriverWindows } from "../chat/codriver-window";
+import { listCommands } from "../chat/command-catalog";
 import { CommandRouter } from "../chat/command-router";
+import { CommandsWindows } from "../chat/commands-windows";
+import { StaffCommands, type StaffRole } from "../chat/staff-commands";
 import {
+  SYSTEM_COMMAND_HELP,
   SystemCommands,
   type SystemCommandServices,
 } from "../chat/system-commands";
@@ -142,6 +146,9 @@ export interface RuntimeDependencies {
 }
 
 const API_VERSION = "2023-04-24";
+const COMMANDS_HELP = {
+  commands: "lists every command and the plugin it belongs to",
+};
 
 type ConnectionTarget = Pick<
   ServerRecord,
@@ -177,6 +184,7 @@ export class ServerRuntime {
   private readonly chat: ChatService;
   private readonly codriverWindows: CodriverWindows | null;
   private readonly gameWindows: GameWindows;
+  private readonly commandsWindows: CommandsWindows;
   private readonly liveSync: LiveSync;
   private readonly handler: GameEventHandler;
   private readonly supervisor: ConnectionSupervisor;
@@ -305,6 +313,27 @@ export class ServerRuntime {
       services: deps.systemCommands,
     });
 
+    // Not cached, so a role removed in the panel stops working on the next command
+    const staffRole = async (login: string): Promise<StaffRole | null> => {
+      const services = deps.systemCommands;
+      if (!services?.staffRole || !login) return null;
+      try {
+        return await services.staffRole(serverId, login);
+      } catch (error) {
+        log.warn({ err: error, login }, "Staff role lookup failed");
+        return null;
+      }
+    };
+    const staffCommands = new StaffCommands({
+      gbx,
+      state,
+      log,
+      role: staffRole,
+      setPaused: (paused) => this.commands.setPaused(paused),
+      reply: (login, message) => chat.sendTo(login, message),
+      broadcast: (message) => chat.send(message),
+    });
+
     // /co+ in chat and Add in the window build the same draft
     const codriverDrafts = new CodriverDrafts(() => clock.now());
     const codriverWindows = deps.codriver
@@ -341,13 +370,45 @@ export class ServerRuntime {
         : undefined,
     });
 
+    const extraHelp = () => ({
+      ...GAME_HELP,
+      ...COMMANDS_HELP,
+      ...(deps.codriver ? CODRIVER_HELP : {}),
+    });
+    const commandsWindows = new CommandsWindows({
+      deps: manialinkDeps,
+      actions,
+      log,
+      entries: async (login) =>
+        listCommands({
+          native: {
+            help: "lists native commands and plugins, or a plugin's help",
+            version: "shows the control panel app version",
+            ...SYSTEM_COMMAND_HELP,
+            ...extraHelp(),
+          },
+          plugins: commandRouter.list(),
+          pluginName: (id) =>
+            state.plugins.find((plugin) => plugin.pluginId === id)?.name ?? id,
+          role: await staffRole(login),
+        }),
+    });
+    this.commandsWindows = commandsWindows;
+
     const commandRouter = new CommandRouter(
       log,
       (login, message) => chat.sendTo(login, message),
       () => ({ enabled: state.enableHelpCommand, provider: this.plugins }),
       async (name, login, args) => {
+        // "//skip" parses as "/skip"
+        if (name.startsWith("/"))
+          return staffCommands.dispatch(name.slice(1), args, login);
         if (name === "game") {
           await gameWindows.open(login);
+          return true;
+        }
+        if (name === "commands") {
+          await commandsWindows.open(login);
           return true;
         }
         return (
@@ -355,7 +416,7 @@ export class ServerRuntime {
           systemCommands.dispatch(name, login)
         );
       },
-      () => ({ ...GAME_HELP, ...(deps.codriver ? CODRIVER_HELP : {}) }),
+      extraHelp,
     );
 
     this.chatCommands = commandRouter;
@@ -400,6 +461,7 @@ export class ServerRuntime {
       async (record) => (deps.packages ? deps.packages.resolve(record) : null),
       (pluginId, error) =>
         notifier?.pluginCrashed(pluginId, errorMessage(error)),
+      () => void this.uiModules.setPluginHidden(this.plugins.hiddenUiModules()),
     );
 
     this.handler = new GameEventHandler({
@@ -430,6 +492,7 @@ export class ServerRuntime {
       admins.playerDisconnected(login);
       this.codriverWindows?.forget(login);
       gameWindows.forget(login);
+      commandsWindows.forget(login);
       this.manialinks.onPlayerDisconnect(login);
     });
     bus.on("modeChange", () => this.syncPlugins(false));
@@ -980,8 +1043,7 @@ export class ServerRuntime {
     this.uiModules.resetSession();
     this.manialinks.clear();
 
-    await session.call("ChatEnableManualRouting", server.chat.manualRouting);
-    this.state.chat = server.chat;
+    this.state.chat = await this.applyChatRouting(server.chat, session);
     this.state.enableHelpCommand = server.enableHelpCommand;
     this.state.theme = server.theme;
     this.state.themeData = server.themeData ?? resolvePreset("default");
@@ -1003,6 +1065,20 @@ export class ServerRuntime {
     const held = queued;
     queued = null;
     for (const [method, data] of held) this.onCallback(method, data);
+  }
+
+  // EvoSC and MiniControl claim chat routing for themselves; the panel connects without it
+  private async applyChatRouting(
+    chat: ServerRecord["chat"],
+    session: GbxSession,
+  ): Promise<ServerRecord["chat"]> {
+    try {
+      await session.call("ChatEnableManualRouting", chat.manualRouting);
+      return chat;
+    } catch (error) {
+      this.log.warn({ err: error }, "Chat routing is held by another client");
+      return { ...chat, manualRouting: false };
+    }
   }
 
   // Attached before callbacks are enabled, so the archive also gets the ones that come during setup
@@ -1058,6 +1134,7 @@ export class ServerRuntime {
     this.manialinks.clear();
     this.codriverWindows?.reset();
     this.gameWindows.reset();
+    this.commandsWindows.reset();
     this.events.emit("disconnect");
     this.supervisor.handleConnectionLost();
   }
@@ -1074,6 +1151,7 @@ export class ServerRuntime {
       this.connectedAt = null;
       this.codriverWindows?.reset();
       this.gameWindows.reset();
+      this.commandsWindows.reset();
       this.events.emit("disconnect");
     }
 

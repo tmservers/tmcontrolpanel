@@ -111,6 +111,21 @@ describe("CommandRouter", () => {
     expect(await router.dispatch("not a command", "abc")).toBe(false);
   });
 
+  it("lists owned handlers and skips handlers without an owner", () => {
+    const router = new CommandRouter(
+      silentLogger,
+      async () => {},
+      () => ({
+        enabled: true,
+        provider: helpProvider,
+      }),
+    );
+    router.register("owned", vi.fn(), "plugin-a");
+    router.register("local", vi.fn());
+
+    expect(router.list()).toEqual([{ name: "owned", owner: "plugin-a" }]);
+  });
+
   it("runs only the owning plugin's handler for a command", async () => {
     const router = new CommandRouter(
       silentLogger,
@@ -220,6 +235,9 @@ describe("CommandRouter", () => {
     expect(reply).toHaveBeenLastCalledWith(
       "abc",
       expect.stringContaining("match, ecm"),
+    );
+    expect((reply.mock.calls[0] as unknown[])[1]).toContain(
+      ". Staff commands start with //, see /commands.",
     );
 
     await router.dispatch("/help ecm", "abc");

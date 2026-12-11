@@ -1,6 +1,6 @@
 import {
+  CloudProjectRole,
   GroupRole,
-  HetznerProjectRole,
   Servers,
   UserServerRole,
 } from "@tmcontrolpanel/db";
@@ -21,7 +21,9 @@ export interface UserGroup {
 export interface UserProject {
   id: string;
   name: string;
-  role: HetznerProjectRole;
+  role: CloudProjectRole;
+  // Missing on sessions issued before providers existed; treat as Hetzner
+  provider?: string;
 }
 
 export interface UserServer {

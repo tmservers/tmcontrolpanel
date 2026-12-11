@@ -50,6 +50,57 @@ export async function installedRow(serverId: string, pluginId: string) {
   return row;
 }
 
+const pluginCommandArgs = z.object({
+  pluginId: id,
+  command: z.string().regex(/^[a-z0-9_-]{1,32}$/i),
+  args: z.array(z.string().min(1).max(100)).max(20),
+});
+
+// Runs a chat command a plugin declares in its manifest, as the actor's login
+export async function runServerPluginCommandAs(
+  actor: Actor,
+  serverId: string,
+  pluginId: string,
+  command: string,
+  commandArgs: string[],
+): Promise<void> {
+  requirePermission(actor, serverPermissions.admin, serverId);
+  const args = parse(pluginCommandArgs, {
+    pluginId,
+    command,
+    args: commandArgs,
+  });
+  const row = await installedRow(serverId, args.pluginId);
+  const manifest = storedManifest(row.version?.manifest);
+  if (!manifest?.commands?.includes(args.command)) {
+    throw new ServerError(
+      `The plugin has no command /${args.command}`,
+      "PluginCommandNotFound",
+    );
+  }
+  if (!row.enabled) {
+    throw new ServerError("The plugin is turned off", "PluginDisabled");
+  }
+
+  const { handled } = await gbxService.runPluginCommand(serverId, {
+    pluginId: args.pluginId,
+    command: args.command,
+    args: args.args,
+    login: actor.login,
+  });
+  if (!handled) {
+    throw new ServerError(
+      "The plugin isn't running on the server",
+      "PluginNotRunning",
+    );
+  }
+  await logAudit(actor.userId, serverId, "server.plugins.command", {
+    slug: row.plugin.name,
+    command: args.command,
+    args: args.args,
+  });
+}
+
 export async function setServerPluginEnabledAs(
   actor: Actor,
   serverId: string,

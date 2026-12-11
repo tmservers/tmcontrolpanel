@@ -12,6 +12,8 @@ services:
   tmcontrolpanel:
     image: marijnregterschot/tmcontrolpanel:${IMAGE_TAG:-latest}
     restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # Lets an own-VPS machine be this host
     environment:
       - SERVICE_URL_TMCONTROLPANEL_3000
       - NEXTAUTH_URL=${SERVICE_URL_TMCONTROLPANEL}
@@ -62,6 +64,8 @@ services:
   gbx-service:
     image: marijnregterschot/tmcontrolpanel-gbx-service:${IMAGE_TAG:-latest}
     restart: unless-stopped
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # Lets an own-VPS machine be this host
     # Workers hand their servers over cleanly on stop
     stop_grace_period: 20s
     environment:

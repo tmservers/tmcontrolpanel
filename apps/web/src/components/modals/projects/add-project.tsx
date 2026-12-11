@@ -2,7 +2,7 @@
 
 import { ModalContent } from "@/components/modals/modal";
 import { DialogHeader, DialogTitle } from "@/components/ui/dialog";
-import AddProjectForm from "@/forms/admin/hetzner/add-project-form";
+import AddProjectForm from "@/forms/admin/cloud/add-project-form";
 import { DefaultModalProps } from "../default-props";
 
 export default function AddProjectModal({

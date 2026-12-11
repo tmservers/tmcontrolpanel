@@ -1,6 +1,6 @@
 import { doServerActionWithAuth } from "@/lib/actions";
 import { type Actor, actorFromSession, requirePermission } from "@/lib/actor";
-import { getGbxClient } from "@/lib/gbx-service";
+import { gbxService, getGbxClient } from "@/lib/gbx-service";
 import { ModeScriptInfo } from "@/types/gbx";
 import { ServerResponse } from "@/types/responses";
 import { serverPermissions } from "@tmcontrolpanel/shared";
@@ -99,4 +99,27 @@ export async function getModeScript(
     ]);
     return { info, settings };
   });
+}
+
+export type PauseState = { isPaused: boolean; pauseAvailable: boolean };
+
+// Pause state from the service's live state, used to pick pause or resume
+export async function getPauseStateAs(
+  actor: Actor,
+  serverId: string,
+): Promise<PauseState> {
+  requirePermission(actor, serverPermissions.moderator, serverId);
+  const { liveInfo } = await gbxService.liveSnapshot(serverId);
+  return {
+    isPaused: liveInfo.isPaused,
+    pauseAvailable: liveInfo.pauseAvailable,
+  };
+}
+
+export async function getPauseState(
+  serverId: string,
+): Promise<ServerResponse<PauseState>> {
+  return doServerActionWithAuth(MODERATOR(serverId), (session) =>
+    getPauseStateAs(actorFromSession(session), serverId),
+  );
 }

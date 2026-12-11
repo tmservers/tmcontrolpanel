@@ -2,12 +2,20 @@
 
 set -x -e
 
+export DEBIAN_FRONTEND=noninteractive
 apt update
-apt install -y docker.io docker-compose-v2 curl unzip dnsutils
+apt install -y curl unzip dnsutils
+# Own machines may already run Docker; fresh cloud images get Ubuntu's packages
+if ! command -v docker >/dev/null 2>&1; then
+  apt install -y docker.io docker-compose-v2 || curl -fsSL https://get.docker.com | sh
+fi
+if ! docker compose version >/dev/null 2>&1; then
+  apt install -y docker-compose-v2 || apt install -y docker-compose-plugin
+fi
 
 cd /root
 curl -sSLf -o tmcp.zip https://github.com/tmservers/tmcontrolpanel/archive/refs/heads/master.zip
-unzip tmcp.zip
+unzip -o -q tmcp.zip
 # The archive folder is named after the repository; keep one stable name
 TOP_DIR=$(unzip -Z1 tmcp.zip | head -n1 | cut -d/ -f1)
 if [ "$TOP_DIR" != "tmcontrolpanel-master" ]; then
@@ -29,7 +37,12 @@ CONTROLLER_TYPE={{sh server_controller.type}}
 COMPOSE_DIR="$BASE_DIR/hetzner/$CONTROLLER_TYPE"
 COMPOSE_FILES="-f $COMPOSE_DIR/docker-compose.yml"
 
+{{#if public_ip}}
+# The provider reserved this address up front (static IP), so it is known before boot
+TM_SYSTEM_FORCE_IP_ADDRESS={{sh public_ip}}
+{{else}}
 TM_SYSTEM_FORCE_IP_ADDRESS=$(dig +short myip.opendns.com @resolver1.opendns.com)
+{{/if}}
 
 if [ -z "$TM_SYSTEM_FORCE_IP_ADDRESS" ]; then
     echo "Warning: Could not get public IP via DNS, using local interface IP"

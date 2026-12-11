@@ -5,29 +5,33 @@ import {
   requireServerCredentialsKey,
 } from "@/lib/server-credentials";
 
-import { AdvancedServerSetupSchemaType } from "@/forms/admin/hetzner/setup-steps/advanced/server-setup-schema";
-import { SimpleServerSetupSchemaType } from "@/forms/admin/hetzner/setup-steps/simple/server-setup-schema";
-import { TMServerSchemaType } from "@/forms/admin/hetzner/setup-steps/tm-server/tm-server-schema";
+import { AdvancedServerSetupSchemaType } from "@/forms/admin/cloud/setup-steps/advanced/server-setup-schema";
+import { SimpleServerSetupSchemaType } from "@/forms/admin/cloud/setup-steps/simple/server-setup-schema";
+import { TMServerSchemaType } from "@/forms/admin/cloud/setup-steps/tm-server/tm-server-schema";
 import { doServerActionWithAuth } from "@/lib/actions";
 import { axiosHetzner } from "@/lib/axios/hetzner";
+import { deleteStackScript } from "@/lib/cloud/stacks";
 import { getClient } from "@/lib/dbclient";
 import { publishServerEvent } from "@/lib/gbx-service";
 import { assertProvisioningChoices } from "@/lib/handlebars";
 import { controllerForProvisioning } from "@/lib/hetzner-controller";
+import { dediTemplate, tmServerTemplate } from "@/lib/provisioning-templates";
 import {
   getKeyHetznerRecentlyCreatedServers,
   getRedisClient,
 } from "@/lib/redis";
 import { connectToSSHServer, executeSSHScript } from "@/lib/ssh";
-import {
-  generateRandomString,
-  getErrorMessage,
-  hasPermissionSync,
-  sleep,
-} from "@/lib/utils";
+import { generateRandomString, getErrorMessage, sleep } from "@/lib/utils";
 import { HetznerServer, HetznerServerCache } from "@/types/api/hetzner/servers";
 import { ServerError, ServerResponse } from "@/types/responses";
-import { Session } from "next-auth";
+import {
+  forgetControllers,
+  linkProvisionedController,
+} from "../cloud/server-only/controllers";
+import {
+  addPanelServerToGroup,
+  authorizePanelTarget,
+} from "../cloud/server-only/panel-target";
 import { logAudit } from "../database/server-only/audit-logs";
 import {
   createDBHetznerServer,
@@ -37,12 +41,9 @@ import { createHetznerNetwork } from "./networks";
 import {
   attachHetznerServerToNetwork,
   createHetznerDatabase,
-  dediTemplate,
-  tmServerTemplate,
   updateHetznerServer,
 } from "./servers";
 import {
-  HETZNER_DIR_SHELL,
   createHetznerSSHKey,
   getApiToken,
   getHetznerServer,
@@ -303,7 +304,7 @@ export async function createAdvancedServerSetup(
         },
       });
 
-      await createDBHetznerServer({
+      await createDBHetznerServer(projectId, {
         hetznerId: res.data.server.id,
         publicKey: keys.publicKey,
         privateKey: keys.privateKey,
@@ -347,6 +348,15 @@ export async function createAdvancedServerSetup(
               },
             },
           });
+          await linkProvisionedController(
+            newServer.id,
+            {
+              projectId,
+              machineId: String(res.data.server.id),
+              serverNumber: 0,
+            },
+            dediData.server_controller?.type,
+          );
           await publishServerEvent({
             type: "server.created",
             serverId: newServer.id,
@@ -377,6 +387,15 @@ export async function createAdvancedServerSetup(
               ),
             },
           });
+          await linkProvisionedController(
+            data.serverId,
+            {
+              projectId,
+              machineId: String(res.data.server.id),
+              serverNumber: 0,
+            },
+            dediData.server_controller?.type,
+          );
           await publishServerEvent({
             type: "server.updated",
             serverId: data.serverId,
@@ -622,7 +641,7 @@ export async function createSimpleServerSetup(
         },
       });
 
-      await createDBHetznerServer({
+      await createDBHetznerServer(projectId, {
         hetznerId: res.data.server.id,
         publicKey: keys.publicKey,
         privateKey: keys.privateKey,
@@ -669,6 +688,15 @@ export async function createSimpleServerSetup(
             },
           });
           panelServerId = newServer.id;
+          await linkProvisionedController(
+            newServer.id,
+            {
+              projectId,
+              machineId: String(res.data.server.id),
+              serverNumber: 0,
+            },
+            dediData.server_controller?.type,
+          );
           await publishServerEvent({
             type: "server.created",
             serverId: newServer.id,
@@ -700,6 +728,15 @@ export async function createSimpleServerSetup(
             },
           });
           panelServerId = data.serverId;
+          await linkProvisionedController(
+            data.serverId,
+            {
+              projectId,
+              machineId: String(res.data.server.id),
+              serverNumber: 0,
+            },
+            dediData.server_controller?.type,
+          );
           await publishServerEvent({
             type: "server.updated",
             serverId: data.serverId,
@@ -816,7 +853,7 @@ export async function addTrackmaniaServer(
         throw new ServerError("Server not found", "HetznerServerNotFound");
       }
 
-      const dbHetznerServer = await getDBHetznerServer(serverId);
+      const dbHetznerServer = await getDBHetznerServer(projectId, serverId);
 
       if (!dbHetznerServer) {
         la("DB Server not found");
@@ -950,6 +987,15 @@ export async function addTrackmaniaServer(
             },
           });
           panelServerId = newServer.id;
+          await linkProvisionedController(
+            newServer.id,
+            {
+              projectId,
+              machineId: String(serverId),
+              serverNumber: serverNumber,
+            },
+            serverController?.type,
+          );
           await publishServerEvent({
             type: "server.created",
             serverId: newServer.id,
@@ -981,6 +1027,15 @@ export async function addTrackmaniaServer(
             },
           });
           panelServerId = tmServer.serverId;
+          await linkProvisionedController(
+            tmServer.serverId,
+            {
+              projectId,
+              machineId: String(serverId),
+              serverNumber: serverNumber,
+            },
+            serverController?.type,
+          );
           await publishServerEvent({
             type: "server.updated",
             serverId: tmServer.serverId,
@@ -1048,7 +1103,7 @@ export async function deleteTrackmaniaServer(
         throw new ServerError("Server not found", "HetznerServerNotFound");
       }
 
-      const dbHetznerServer = await getDBHetznerServer(serverId);
+      const dbHetznerServer = await getDBHetznerServer(projectId, serverId);
 
       if (!dbHetznerServer) {
         la("DB Server not found");
@@ -1063,7 +1118,7 @@ export async function deleteTrackmaniaServer(
         );
       }
 
-      const script = `docker compose -p stack-${tmServerNumber} -f ${HETZNER_DIR_SHELL}/docker-compose.yml down -v`;
+      const script = deleteStackScript(tmServerNumber);
 
       const sshConn = await connectToSSHServer(
         hetznerServer.public_net.ipv4?.ip || "",
@@ -1085,6 +1140,8 @@ export async function deleteTrackmaniaServer(
         );
       }
 
+      await forgetControllers(projectId, String(serverId), tmServerNumber);
+
       // Remove labels of the deleted TM server
       const newLabels = { ...hetznerServer.labels };
       delete newLabels[`${tmServerNumber}.authorization.admin.password`];
@@ -1099,92 +1156,4 @@ export async function deleteTrackmaniaServer(
       la(undefined, result.stdout);
     },
   );
-}
-
-// Files a new panel server under the chosen group; quick setup (newGroup) falls back
-// to a fresh group named after the server so it always shows in the sidebar
-async function addPanelServerToGroup(
-  session: Session,
-  server: { id: string; name: string },
-  target: { groupId?: string; newGroup?: boolean },
-) {
-  const db = getClient();
-
-  if (target.groupId) {
-    await db.groups.update({
-      where: { id: target.groupId },
-      data: { groupServers: { create: [{ serverId: server.id }] } },
-    });
-    return;
-  }
-
-  if (target.newGroup !== true) return;
-
-  const group = await db.groups.create({
-    data: {
-      name: server.name,
-      description: "",
-      groupServers: { create: [{ serverId: server.id }] },
-      groupMembers: { create: [{ userId: session.user.id, role: "Admin" }] },
-    },
-  });
-  await logAudit(session.user.id, group.id, "group.create", {
-    name: group.name,
-    groupServers: [server.id],
-    source: "hetzner.quickSetup",
-  });
-}
-
-// Checked before any paid cloud call: provisioning may only touch panel servers and groups
-// the caller already administers
-async function authorizePanelTarget(
-  session: Session,
-  target: {
-    createServer?: boolean;
-    updateServer?: boolean;
-    serverId?: string;
-    groupId?: string;
-  },
-) {
-  const db = getClient();
-
-  if (target.createServer && target.groupId) {
-    const group = await db.groups.findFirst({
-      where: { id: target.groupId, deletedAt: null },
-      select: { id: true },
-    });
-    if (
-      !group ||
-      !hasPermissionSync(
-        session,
-        ["groups:edit", "groups:id:admin"],
-        target.groupId,
-      )
-    ) {
-      throw new ServerError(
-        "You can only add servers to groups you administer",
-        "Unauthorized",
-      );
-    }
-  }
-
-  if (!target.createServer && target.updateServer && target.serverId) {
-    const server = await db.servers.findFirst({
-      where: { id: target.serverId, deletedAt: null },
-      select: { id: true },
-    });
-    if (
-      !server ||
-      !hasPermissionSync(
-        session,
-        ["servers:edit", "servers:id:admin"],
-        target.serverId,
-      )
-    ) {
-      throw new ServerError(
-        "You can only update servers you administer",
-        "Unauthorized",
-      );
-    }
-  }
 }

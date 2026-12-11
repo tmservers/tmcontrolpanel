@@ -15,6 +15,9 @@ export async function unwrap<T>(
 // One place for the cache keys, so a write can invalidate the reads it affects
 export const queryKeys = {
   accountDeletionImpact: () => ["account", "deletion-impact"] as const,
+  hotkeySettings: () => ["account", "hotkeys"] as const,
+  pauseState: (serverId: string) =>
+    ["servers", serverId, "pause-state"] as const,
   server: (serverId: string) => ["servers", serverId] as const,
   banlist: (serverId: string) => ["servers", serverId, "banlist"] as const,
   blacklist: (serverId: string) => ["servers", serverId, "blacklist"] as const,
@@ -28,6 +31,10 @@ export const queryKeys = {
   mapList: (serverId: string) => ["servers", serverId, "maps"] as const,
   localMaps: (serverId: string) => ["servers", serverId, "local-maps"] as const,
   scripts: (serverId: string) => ["servers", serverId, "scripts"] as const,
+  palettePlugins: (serverId: string) =>
+    ["servers", serverId, "plugins", "palette"] as const,
+  matchSettings: (serverId: string) =>
+    ["servers", serverId, "match-settings"] as const,
   settings: (serverId: string) => ["servers", serverId, "settings"] as const,
   uiModules: (serverId: string) => ["servers", serverId, "ui-modules"] as const,
   serverPlugin: (serverId: string) =>
@@ -44,6 +51,31 @@ export const queryKeys = {
   groupWebhooks: (groupId: string) => ["groups", groupId, "webhooks"] as const,
   serverWatchdog: (serverId: string) =>
     ["servers", serverId, "watchdog"] as const,
+  serverController: {
+    all: (serverId: string) => ["servers", serverId, "controller"] as const,
+    info: (serverId: string) =>
+      ["servers", serverId, "controller", "info"] as const,
+    status: (serverId: string) =>
+      ["servers", serverId, "controller", "status"] as const,
+    logs: (serverId: string, lines: number) =>
+      ["servers", serverId, "controller", "logs", lines] as const,
+    settings: (serverId: string) =>
+      ["servers", serverId, "controller", "settings"] as const,
+    plugins: (serverId: string) =>
+      ["servers", serverId, "controller", "plugins"] as const,
+    targets: (serverId: string, projectId: string, machineId: string) =>
+      [
+        "servers",
+        serverId,
+        "controller",
+        "targets",
+        projectId,
+        machineId,
+      ] as const,
+  },
+  serverStatusPage: (serverId: string) =>
+    ["servers", serverId, "status-page"] as const,
+  publicStatus: (slug: string) => ["public-status", slug] as const,
   serverSnapshots: (serverId: string) =>
     ["servers", serverId, "snapshots"] as const,
   serverSnapshot: (serverId: string, snapshotId: string) =>
@@ -85,10 +117,71 @@ export const queryKeys = {
   displayNames: (logins: string[]) => ["displayNames", ...logins] as const,
   hetzner: (projectId: string, what: string) =>
     ["hetzner", projectId, what] as const,
+  cloud: {
+    matchEvents: (projectId: string) =>
+      ["cloud", projectId, "match-events"] as const,
+    project: (projectId: string) => ["cloud", projectId, "project"] as const,
+    servers: (projectId: string) => ["cloud", projectId, "servers"] as const,
+    metrics: (
+      projectId: string,
+      serverId: string,
+      start: Date,
+      end: Date | undefined,
+    ) =>
+      [
+        "cloud",
+        projectId,
+        "servers",
+        serverId,
+        "metrics",
+        start.toISOString(),
+        end?.toISOString(),
+      ] as const,
+    stacks: (projectId: string, serverId: string) =>
+      ["cloud", projectId, "servers", serverId, "stacks"] as const,
+    access: (projectId: string, serverId: string) =>
+      ["cloud", projectId, "servers", serverId, "access"] as const,
+    powerSchedule: (projectId: string, serverId: string) =>
+      ["cloud", projectId, "servers", serverId, "power-schedule"] as const,
+    // Outside "servers", so refreshing the list doesn't rerun the checks
+    provisioning: (
+      projectId: string,
+      serverId: string,
+      panelServerId?: string,
+    ) =>
+      [
+        "cloud",
+        projectId,
+        "servers",
+        serverId,
+        "provisioning",
+        panelServerId,
+      ] as const,
+    stackLogs: (
+      projectId: string,
+      serverId: string,
+      serverNumber: number,
+      target: string,
+    ) =>
+      [
+        "cloud",
+        projectId,
+        "servers",
+        serverId,
+        "stacks",
+        serverNumber,
+        "logs",
+        target,
+      ] as const,
+    serverTypes: (projectId: string) =>
+      ["cloud", projectId, "server-types"] as const,
+    locations: (projectId: string) =>
+      ["cloud", projectId, "locations"] as const,
+  },
   tmeventsStatus: () => ["tmevents", "status"] as const,
   tmeventsEvents: () => ["tmevents", "events"] as const,
   tmeventsEvent: (eventId: string) => ["tmevents", "events", eventId] as const,
-  dashboard: (what: "hetzner" | "activity" | "admin") =>
+  dashboard: (what: "cloud" | "activity" | "admin") =>
     ["dashboard", what] as const,
   club: (clubId: number, what: string, ...rest: (string | number)[]) =>
     ["nadeo", "clubs", clubId, what, ...rest] as const,

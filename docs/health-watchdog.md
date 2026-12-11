@@ -18,10 +18,12 @@ Set a duration to `0` to turn that check off. The ping check uses its timeout an
 Choose one action for an unhealthy server:
 
 - **Notify only:** report the incident through webhooks without attempting recovery.
-- **Restart:** restart the Trackmania container using the stack's `restart.sh` over SSH.
-- **Power-cycle:** request a Hetzner hard reset of the machine.
+- **Restart:** update the stack with its `restart.sh` over SSH and restart the Trackmania container.
+- **Reboot or reset:** a hard reset on Hetzner, a reboot on Lightsail, and a reboot over SSH on an own VPS.
 
-Restart and power-cycle require a linked Hetzner project and machine. Restart also requires the Trackmania server number on that machine. Only users with Hetzner admin rights on the project can link it.
+Restart and reboot need a linked cloud project and machine: the numeric server ID for Hetzner projects, the instance ID (`i-…`) for EC2 projects, and the machine name for Lightsail and own-VPS projects. A machine stopped by an EC2 schedule or idle stop is never recovered. Restart also needs the Trackmania server number on that machine; the first server is 0. Only admins of that project can link it.
+
+When the panel stops a cloud machine on purpose (the power menu, a schedule or idle auto-stop), it disconnects the machine's panel servers so the watchdog stands down, and refuses recovery until the machine is started again.
 
 The GBX service needs `PANEL_INTERNAL_URL` and `PANEL_INTERNAL_TOKEN` to request restart or power-cycle actions. The token must meet the minimum secret length. If either setting is missing, recovery attempts are reported as failed.
 

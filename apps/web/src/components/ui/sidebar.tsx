@@ -30,7 +30,6 @@ const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;
 const SIDEBAR_WIDTH = "16rem";
 const SIDEBAR_WIDTH_MOBILE = "18rem";
 const SIDEBAR_WIDTH_ICON = "3rem";
-const SIDEBAR_KEYBOARD_SHORTCUT = "b";
 
 type SidebarContextProps = {
   state: "expanded" | "collapsed";
@@ -97,21 +96,7 @@ function SidebarProvider({
     return isMobile ? setOpenMobile((open) => !open) : setOpen((open) => !open);
   }, [isMobile, setOpen, setOpenMobile]);
 
-  // Adds a keyboard shortcut to toggle the sidebar.
-  React.useEffect(() => {
-    const handleKeyDown = (event: KeyboardEvent) => {
-      if (
-        event.key === SIDEBAR_KEYBOARD_SHORTCUT &&
-        (event.metaKey || event.ctrlKey)
-      ) {
-        event.preventDefault();
-        toggleSidebar();
-      }
-    };
-
-    window.addEventListener("keydown", handleKeyDown);
-    return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [toggleSidebar]);
+  // Ctrl/Cmd+B is handled by the configurable panel hotkeys
 
   // We add a state so that we can do data-state="expanded" or "collapsed".
   // This makes it easier to style the sidebar with Tailwind classes.
@@ -164,6 +149,40 @@ function SidebarProvider({
   );
 }
 
+// Widens an icon rail while it is hovered or focused
+function useRailPeek(active: boolean) {
+  const [peek, setPeek] = React.useState(false);
+  const timer = React.useRef<ReturnType<typeof setTimeout>>(undefined);
+
+  React.useEffect(() => () => clearTimeout(timer.current), []);
+  React.useEffect(() => {
+    if (active) return;
+    // A pending peek would otherwise stick once the rail comes back
+    clearTimeout(timer.current);
+    setPeek(false);
+  }, [active]);
+
+  const schedule = (value: boolean, delay: number) => {
+    clearTimeout(timer.current);
+    timer.current = setTimeout(() => setPeek(value), delay);
+  };
+
+  const peekProps: React.HTMLAttributes<HTMLElement> = active
+    ? {
+        onMouseEnter: () => schedule(true, 150),
+        onMouseLeave: () => schedule(false, 200),
+        onFocus: () => schedule(true, 0),
+        onBlur: (e) => {
+          if (!e.currentTarget.contains(e.relatedTarget as Node | null)) {
+            schedule(false, 0);
+          }
+        },
+      }
+    : {};
+
+  return { peek: active && peek, peekProps };
+}
+
 function Sidebar({
   side = "left",
   variant = "sidebar",
@@ -171,13 +190,21 @@ function Sidebar({
   className,
   children,
   dir,
+  rail = false,
+  width,
   ...props
 }: React.ComponentProps<"div"> & {
   side?: "left" | "right";
   variant?: "sidebar" | "floating" | "inset";
   collapsible?: "offcanvas" | "icon" | "none";
+  // Desktop: shrink to icons while expanded and widen as an overlay on hover
+  rail?: boolean;
+  // Desktop: replaces the provider's --sidebar-width
+  width?: string;
 }) {
   const { isMobile, state, openMobile, setOpenMobile, pinned } = useSidebar();
+  const railActive = rail && state === "expanded";
+  const { peek, peekProps } = useRailPeek(railActive);
 
   if (collapsible === "none") {
     return (
@@ -233,10 +260,18 @@ function Sidebar({
     <div
       className="group peer hidden text-sidebar-foreground md:block"
       data-state={state}
-      data-collapsible={state === "collapsed" ? collapsible : ""}
+      data-collapsible={
+        state === "collapsed" ? collapsible : railActive && !peek ? "icon" : ""
+      }
+      data-rail={railActive ? (peek ? "peek" : "rail") : undefined}
       data-variant={variant}
       data-side={side}
       data-slot="sidebar"
+      style={
+        width
+          ? ({ "--sidebar-width": width } as React.CSSProperties)
+          : undefined
+      }
     >
       {/* This is what handles the sidebar gap on desktop */}
       <div
@@ -248,6 +283,8 @@ function Sidebar({
           variant === "floating" || variant === "inset"
             ? "group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4)))]"
             : "group-data-[collapsible=icon]:w-(--sidebar-width-icon)",
+          // The gap keeps the rail width while the sidebar peeks over the page
+          "group-data-[rail]:w-[calc(var(--sidebar-width-icon)+(--spacing(4)))]",
         )}
       />
       <div
@@ -259,8 +296,10 @@ function Sidebar({
           variant === "floating" || variant === "inset"
             ? "p-2 group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4))+2px)]"
             : "group-data-[collapsible=icon]:w-(--sidebar-width-icon) group-data-[side=left]:border-r group-data-[side=right]:border-l",
+          "group-data-[rail=peek]:z-30 group-data-[rail=peek]:bg-sidebar group-data-[rail=peek]:shadow-2xl",
           className,
         )}
+        {...peekProps}
         {...props}
       >
         <div
@@ -435,7 +474,7 @@ function SidebarGroupLabel({
       data-slot="sidebar-group-label"
       data-sidebar="group-label"
       className={cn(
-        "flex h-8 shrink-0 items-center rounded-md px-2 text-xs text-sidebar-foreground/70 ring-sidebar-ring outline-hidden transition-[margin,opacity] duration-200 ease-linear group-data-[collapsible=icon]:-mt-8 group-data-[collapsible=icon]:opacity-0 focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
+        "flex h-8 shrink-0 items-center rounded-md px-2 text-xs text-sidebar-foreground/70 ring-sidebar-ring outline-hidden transition-opacity duration-200 ease-linear group-data-[collapsible=icon]:pointer-events-none group-data-[collapsible=icon]:overflow-hidden group-data-[collapsible=icon]:opacity-0 focus-visible:ring-2 [&>svg]:size-4 [&>svg]:shrink-0",
         className,
       )}
       {...props}
@@ -511,7 +550,8 @@ const sidebarMenuButtonVariants = cva(
       size: {
         default: "h-8 text-xs",
         sm: "h-7 text-xs",
-        lg: "h-12 text-xs group-data-[collapsible=icon]:p-0!",
+        // Same height and icon position in the icon rail
+        lg: "h-12 pl-0.5 text-xs group-data-[collapsible=icon]:h-12! group-data-[collapsible=icon]:p-0.5!",
       },
     },
     defaultVariants: {
@@ -732,5 +772,6 @@ export {
   SidebarRail,
   SidebarSeparator,
   SidebarTrigger,
+  useRailPeek,
   useSidebar,
 };

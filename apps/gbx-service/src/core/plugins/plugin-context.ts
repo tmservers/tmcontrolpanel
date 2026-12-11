@@ -233,6 +233,8 @@ export function createPluginContext(
         services.records.findLocalRecord(services.serverId, mapUid),
       forPlayers: (mapUid, logins) =>
         services.records.findPlayerRecords(services.serverId, mapUid, logins),
+      top: (mapUid, limit) =>
+        services.records.findTopRecords(services.serverId, mapUid, limit),
     },
     disable: (reason) =>
       services.disablePlugin(record.pluginId, definition.id, reason),

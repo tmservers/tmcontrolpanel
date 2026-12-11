@@ -47,13 +47,15 @@ model Users {
   authenticated Boolean @default(false)
   // Set once the user finishes or dismisses the first-visit guide
   guideCompletedAt DateTime?
+  // Keyboard shortcut overrides, null means defaults
+  hotkeys Json?
   deletedAt DateTime?
 
   notifications Notifications[]
   auditLogs     AuditLogs[]
 
   groupMembers        GroupMember[]
-  hetznerProjectUsers HetznerProjectUser[]
+  cloudProjectUsers CloudProjectUser[]
   userServers         UserServers[]
   records             Records[]
   ownedPlugins        Plugins[]
@@ -63,6 +65,8 @@ model Users {
   webhooks            Webhooks[]
   groupBans           GroupBans[]
   serverSnapshots     ServerSnapshots[]
+  matchSetups       MatchSetups[]
+  matchEvents       MatchEvents[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -143,11 +147,18 @@ enum GroupRole {
   Member
 }
 
-model HetznerProjects {
+model CloudProjects {
   id                  String               @id @default(uuid())
   name                String
   apiTokens           Json
-  hetznerProjectUsers HetznerProjectUser[]
+  provider            String               @default("hetzner") @db.VarChar(32)
+  region              String?              @db.VarChar(32)
+  cloudProjectUsers CloudProjectUser[]
+  cloudServers        CloudServers[]
+  matchLogins       MatchServerLogins[]
+  matchSetups       MatchSetups[]
+  matchEvents       MatchEvents[]
+  serverControllers ServerControllers[]
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -157,21 +168,182 @@ model HetznerProjects {
   @@map("hetzner_projects")
 }
 
-model HetznerProjectUser {
+// Provider-agnostic machine record; Hetzner still uses HetznerServers until migrated.
+model CloudServers {
+  id                  String          @id @default(uuid())
+  projectId           String
+  project             CloudProjects @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  provider            String          @db.VarChar(32)
+  externalId          String          @db.VarChar(128)
+  publicKey           String? @db.LongText
+  privateKey          Bytes?
+  hostKeyFingerprint  String?
+  keyPairName         String?         @db.VarChar(255)
+  staticIpName        String?         @db.VarChar(255)
+  host                String?         @db.VarChar(255)
+  sshPort             Int?
+  tags                Json?
+  // Set when the panel stopped the machine on purpose (schedule, idle or power off)
+  stoppedOnPurposeAt  DateTime?
+  powerSchedule       CloudPowerSchedules?
+
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  @@unique([projectId, externalId])
+  @@index([deletedAt])
+  @@index([projectId])
+  @@map("cloud_servers")
+}
+
+// Weekly start/stop windows and idle auto-stop of one cloud machine
+model CloudPowerSchedules {
+  cloudServerId   String       @id
+  cloudServer     CloudServers @relation(fields: [cloudServerId], references: [id], onDelete: Cascade)
+  enabled         Boolean      @default(false)
+  timezone        String       @default("UTC") @db.VarChar(64)
+  // [{ day: 0-6 (Sunday 0), start: "HH:MM", stop: "HH:MM" }]; a stop at or before start ends the next day
+  windows         Json
+  idleStopMinutes Int          @default(0)
+  // Last window state the scheduler applied ("on" or "off"); it acts only on changes
+  scheduleState   String?      @db.VarChar(8)
+  lastActiveAt    DateTime?
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("cloud_power_schedules")
+}
+
+// Trackmania dedicated server logins that match events take turns using
+model MatchServerLogins {
+  id        String        @id @default(uuid())
+  projectId String
+  project   CloudProjects @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  login     String        @db.VarChar(100)
+  password  String        @db.Text
+  events    MatchEvents[]
+
+  createdAt DateTime @default(now())
+
+  @@unique([projectId, login])
+  @@map("match_server_logins")
+}
+
+// A server's configuration with its map and script files, so a new machine can be set up without it
+model MatchSetups {
+  id          String            @id @default(uuid())
+  projectId   String
+  project     CloudProjects     @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name        String            @db.VarChar(100)
+  sourceName  String            @db.VarChar(191)
+  // ServerSnapshotData in @tmcontrolpanel/shared
+  data        Json
+  createdById String?
+  createdBy   Users?            @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  files       MatchSetupFiles[]
+  events      MatchEvents[]
+
+  createdAt DateTime @default(now())
+
+  @@index([projectId])
+  @@index([createdById])
+  @@map("match_setups")
+}
+
+model MatchSetupFiles {
+  id      String      @id @default(uuid())
+  setupId String
+  setup   MatchSetups @relation(fields: [setupId], references: [id], onDelete: Cascade)
+  // Absolute file manager path, such as /UserData/Maps/a.Map.Gbx
+  path    String      @db.VarChar(1000)
+  size    Int
+  data    Bytes       @db.LongBlob
+
+  @@index([setupId])
+  @@map("match_setup_files")
+}
+
+// A planned match server: the machine is created before the start and deleted after the end
+model MatchEvents {
+  id                 String             @id @default(uuid())
+  projectId          String
+  project            CloudProjects      @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  name               String             @db.VarChar(100)
+  setupId            String?
+  setup              MatchSetups?       @relation(fields: [setupId], references: [id], onDelete: SetNull)
+  loginId            String?
+  login              MatchServerLogins? @relation(fields: [loginId], references: [id], onDelete: SetNull)
+  groupId            String?
+  serverType         String             @db.VarChar(64)
+  location           String             @db.VarChar(64)
+  joinPassword       String?            @db.Text
+  includePlugins     Boolean            @default(false)
+  allowFallback      Boolean            @default(true)
+  startsAt           DateTime
+  endsAt             DateTime
+  leadMinutes        Int                @default(20)
+  idleMinutes        Int                @default(15)
+  maxOvertimeMinutes Int                @default(180)
+
+  // One of MATCH_EVENT_STATUSES in the web app
+  status           String    @default("scheduled") @db.VarChar(16)
+  endRequested     Boolean   @default(false)
+  attempts         Int       @default(0)
+  // Machines that never came online and were replaced
+  replacements     Int       @default(0)
+  note             String?   @db.Text
+  // Held by the web host working on the event; renewed while it works
+  leaseUntil       DateTime?
+  // Proves that a step still holds the event, so a step that hung can't overwrite newer work
+  leaseToken       String?   @db.VarChar(36)
+  // Name of the machine being created, saved first so a crash can't leave an unknown machine
+  machineName      String?   @db.VarChar(64)
+  cloudServerId    String?
+  panelServerId    String?
+  machineCreatedAt DateTime?
+  readyAt          DateTime?
+  lastActiveAt     DateTime?
+  finishedAt       DateTime?
+  checkedAt        DateTime?
+  unreachableSince DateTime?
+  // When the game server started, to notice a restart
+  bootedAt         DateTime?
+  // When the planner was told about the current outage
+  outageNoticeAt   DateTime?
+  warnedAt         DateTime?
+  createdById      String?
+  createdBy        Users?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([projectId, startsAt])
+  @@index([status])
+  @@index([setupId])
+  @@index([loginId])
+  @@index([createdById])
+  @@map("match_events")
+}
+
+model CloudProjectUser {
   userId    String
   projectId String
-  role      HetznerProjectRole
+  role      CloudProjectRole
 
   user    Users           @relation(fields: [userId], references: [id], onDelete: Cascade)
-  project HetznerProjects @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  project CloudProjects @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@id([userId, projectId])
   @@map("hetzner_project_users")
 }
 
-enum HetznerProjectRole {
+enum CloudProjectRole {
   Admin
   Moderator
+
+  @@map("HetznerProjectRole")
 }
 
 model Servers {
@@ -221,6 +393,8 @@ model Servers {
   playerSessions   PlayerSessions[]
   watchdog         ServerWatchdogs?
   snapshots        ServerSnapshots[]
+  statusPage       ServerStatusPages?
+  controller       ServerControllers?
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -735,7 +909,7 @@ model ServerSnapshots {
   @@map("server_snapshots")
 }
 
-// Health watchdog of one server; recovery targets a Hetzner machine and stack when one is linked
+// Health watchdog of one server; recovery targets a cloud machine and stack when one is linked
 model ServerWatchdogs {
   serverId          String   @id
   server            Servers  @relation(fields: [serverId], references: [id], onDelete: Cascade)
@@ -750,13 +924,51 @@ model ServerWatchdogs {
   maxAttempts       Int      @default(3)
   backoffSec        Int      @default(120)
   hetznerProjectId  String?
+  // Superseded by cloudServerId; still written for rollbacks until it is dropped
   hetznerServerId   Int?
+  cloudServerId     String?  @db.VarChar(128)
   tmServerNumber    Int?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
   @@map("server_watchdogs")
+}
+
+// Third-party server controller (PyPlanet, EvoSC, ...) that runs in Docker next to a server
+model ServerControllers {
+  serverId      String        @id
+  server        Servers       @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  // One of CONTROLLER_TYPES in apps/web/src/lib/controllers/definitions.ts
+  type          String        @db.VarChar(32)
+  projectId     String
+  project       CloudProjects @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  // Machine id at the cloud provider, as in cloud_servers.externalId
+  cloudServerId String        @db.VarChar(128)
+  container     String        @db.VarChar(128)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([projectId])
+  @@map("server_controllers")
+}
+
+// Opt-in public status page; slug is the unguessable public URL segment
+model ServerStatusPages {
+  serverId        String  @id
+  server          Servers @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  slug            String  @unique @db.VarChar(64)
+  enabled         Boolean @default(false)
+  showPlayers     Boolean @default(true)
+  showLeaderboard Boolean @default(true)
+  showMatches     Boolean @default(true)
+  showRecords     Boolean @default(true)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("server_status_pages")
 }
 
 // A player banned on every server of a group; unbanning deletes the row, the audit log keeps history

@@ -50,8 +50,8 @@ import {
 } from "@tabler/icons-react";
 import type { PluginConfig } from "@tmcontrolpanel/shared";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { CapabilityBadges } from "./capability-list";
 import { InstallDialog } from "./install-dialog";
@@ -65,7 +65,17 @@ function ConfigDialog({
   plugin: InstalledPlugin;
 }) {
   const router = useRouter();
+  const pathname = usePathname();
+  const configure = useSearchParams().get("configure");
   const [open, setOpen] = useState(false);
+
+  // Opened from a link such as the command palette's "Open plugin settings"
+  useEffect(() => {
+    if (configure !== plugin.pluginId || !plugin.configSchema) return;
+    setOpen(true);
+    router.replace(pathname, { scroll: false });
+  }, [configure, plugin.pluginId, plugin.configSchema, router, pathname]);
+
   if (!plugin.configSchema) return null;
 
   async function save(config: PluginConfig, cleared: string[]) {

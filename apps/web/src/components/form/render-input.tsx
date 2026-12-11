@@ -43,6 +43,7 @@ interface RenderInputProps<TControl extends FieldValues> {
   isDisabled?: boolean;
   isLoading?: boolean;
   autoFocus?: boolean;
+  autoComplete?: string;
   step?: number;
   min?: number;
   max?: number;
@@ -62,6 +63,7 @@ export default function RenderInput<TControl extends FieldValues>({
   isDisabled = false,
   isLoading = false,
   autoFocus = false,
+  autoComplete,
   step,
   min,
   max,
@@ -93,6 +95,7 @@ export default function RenderInput<TControl extends FieldValues>({
           min={min}
           max={max}
           autoFocus={autoFocus}
+          autoComplete={autoComplete}
         />
       );
     case "password":
@@ -107,6 +110,7 @@ export default function RenderInput<TControl extends FieldValues>({
             className={"pr-10"}
             error={!!error}
             autoFocus={autoFocus}
+            autoComplete={autoComplete}
           />
           <IconButton
             size="icon-sm"

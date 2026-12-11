@@ -64,6 +64,12 @@ export class ManialinkService {
     }
   }
 
+  // Also removes pages of other controllers; the game keeps those after their connection is gone
+  async hideForeign(): Promise<void> {
+    await this.gbx.call("SendHideManialinkPage");
+    await this.resendAll();
+  }
+
   // Re-sends everything currently displayed (public and per player)
   async resendAll(): Promise<void> {
     const calls: GbxCall[] = [];

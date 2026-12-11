@@ -40,7 +40,7 @@ const includeGroupsWithServers = Prisma.validator<Prisma.UsersInclude>()({
       },
     },
   },
-  hetznerProjectUsers: {
+  cloudProjectUsers: {
     where: {
       project: {
         deletedAt: null,
@@ -52,6 +52,7 @@ const includeGroupsWithServers = Prisma.validator<Prisma.UsersInclude>()({
         select: {
           id: true,
           name: true,
+          provider: true,
         },
       },
     },
@@ -143,7 +144,12 @@ export async function getUserByLogin(
 export async function upsertUserAuth(
   user: Omit<
     Users,
-    "id" | "createdAt" | "updatedAt" | "deletedAt" | "guideCompletedAt"
+    | "id"
+    | "createdAt"
+    | "updatedAt"
+    | "deletedAt"
+    | "guideCompletedAt"
+    | "hotkeys"
   >,
 ): Promise<UsersWithGroupsWithServers> {
   const db = getClient();

@@ -83,3 +83,19 @@ describe("controller env in provisioning scripts", () => {
     expect(script).not.toContain("{{");
   });
 });
+
+describe("server-init public IP", () => {
+  it("pins a provider-reserved IP instead of looking it up", () => {
+    const script = template("server-init.sh.hbs")({
+      ...base,
+      public_ip: "203.0.113.8",
+    });
+    expect(script).toContain("TM_SYSTEM_FORCE_IP_ADDRESS='203.0.113.8'");
+    expect(script).not.toContain("myip.opendns.com");
+  });
+
+  it("looks the IP up when none is given", () => {
+    const script = template("server-init.sh.hbs")(base);
+    expect(script).toContain("myip.opendns.com");
+  });
+});

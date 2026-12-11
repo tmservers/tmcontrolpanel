@@ -86,6 +86,29 @@ describe("UiModules", () => {
     });
   });
 
+  it("reads the version PyPlanet sets as a JSON array", async () => {
+    const { uiModules } = setup({ version: '["3.7.0"]' });
+    expect(await uiModules.getState()).toMatchObject({
+      supported: true,
+      apiVersion: "3.7.0",
+    });
+  });
+
+  it("restores the defaults and then the saved layout", async () => {
+    const { uiModules, calls } = setup({
+      repository: {
+        find: async () => [{ id: "Race_Chrono", visible: false }],
+      },
+    });
+    await uiModules.restore();
+    const methods = calls.map(([method]) => method);
+    const reset = methods.indexOf("Common.UIModules.ResetProperties");
+    expect(reset).toBeGreaterThan(-1);
+    expect(
+      methods.lastIndexOf("Common.UIModules.SetProperties"),
+    ).toBeGreaterThan(reset);
+  });
+
   it("does not query module properties below the minimum API version", async () => {
     const { uiModules, calls } = setup({ version: "3.1.0" });
     const state = await uiModules.getState();
@@ -183,5 +206,48 @@ describe("UiModules", () => {
     (broken.uiModules as any).deps.log = { ...silentLogger, warn } as Logger;
     await expect(broken.uiModules.reapply()).resolves.toBeUndefined();
     expect(warn).toHaveBeenCalled();
+  });
+
+  it("hides plugin modules, restores saved overrides when removed, and wins over layouts", async () => {
+    const script = "Trackmania/TimeAttack.Script.txt";
+    const repository = {
+      find: async () => [{ id: "Race_Record", visible: true }],
+    };
+    const { uiModules, calls } = setup({ script, repository });
+    const payloads = (method: string) =>
+      calls
+        .filter(([name]) => name === method)
+        .map(([, payload]) => JSON.parse(payload as string));
+
+    await uiModules.setPluginHidden(["Race_Record"]);
+    expect(payloads("Common.UIModules.SetProperties").at(-1).uimodules).toEqual(
+      [expect.objectContaining({ id: "Race_Record", visible: false })],
+    );
+    calls.length = 0;
+    await uiModules.setPluginHidden([]);
+    expect(
+      payloads("Common.UIModules.ResetProperties").at(-1).uimodules,
+    ).toContain("Race_Record");
+    expect(payloads("Common.UIModules.SetProperties").at(-1).uimodules).toEqual(
+      [expect.objectContaining({ id: "Race_Record", visible: true })],
+    );
+
+    await uiModules.setPluginHidden(["Race_Record"]);
+    calls.length = 0;
+    await uiModules.reapply();
+    const reapplySets = payloads("Common.UIModules.SetProperties");
+    expect(reapplySets.at(-1).uimodules).toEqual([
+      expect.objectContaining({ id: "Race_Record", visible: false }),
+    ]);
+
+    calls.length = 0;
+    await uiModules.apply(script, [{ id: "Race_Record", visible: true }]);
+    const applySets = payloads("Common.UIModules.SetProperties");
+    expect(applySets[0].uimodules).toEqual([
+      expect.objectContaining({ id: "Race_Record", visible: true }),
+    ]);
+    expect(applySets.at(-1).uimodules).toEqual([
+      expect.objectContaining({ id: "Race_Record", visible: false }),
+    ]);
   });
 });

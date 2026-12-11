@@ -4,6 +4,8 @@ import axios, { AxiosError } from "axios";
 
 export const axiosHetzner = axios.create({
   baseURL: config.HETZNER.URL,
+  // Without a limit, one lost connection would block a scheduled step forever
+  timeout: 60_000,
   headers: {
     "Content-Type": "application/json",
   },

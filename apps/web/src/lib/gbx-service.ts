@@ -10,6 +10,7 @@ import {
   type CommandBody,
   type CommandResult,
   type GbxCallBody,
+  type LiveSnapshot,
   type MapsChangeResult,
   type MetricsOverview,
   type PanelEventBody,
@@ -109,6 +110,8 @@ export const gbxService = {
 
   serverStatus: (serverId: string) =>
     request<ServerClient>("GET", internalPaths.server(serverId)),
+  liveSnapshot: (serverId: string) =>
+    request<LiveSnapshot>("GET", internalPaths.live(serverId)),
 
   executeCommand: (serverId: string, body: CommandBody) =>
     request<CommandResult>("POST", internalPaths.command(serverId), body, {
@@ -211,6 +214,9 @@ export const gbxService = {
       internalPaths.uiModulesReset(serverId),
       { script, ids },
     ),
+
+  clearControllerUi: (serverId: string) =>
+    request<null>("POST", internalPaths.clearControllerUi(serverId)),
 
   // Changing a long map list makes the game server load every file, so these get the long limit
   addMaps: (serverId: string, filenames: string[]) =>

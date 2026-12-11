@@ -24,6 +24,7 @@ export async function updateUser(
     | "ubiUid"
     | "authenticated"
     | "guideCompletedAt"
+    | "hotkeys"
     | "createdAt"
     | "updatedAt"
     | "deletedAt"

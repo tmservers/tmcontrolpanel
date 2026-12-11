@@ -96,6 +96,8 @@ export interface PluginContext<Config = unknown> {
   records: {
     local(mapUid: string): Promise<LocalRecord | null>;
     forPlayers(mapUid: string, logins: string[]): Promise<LocalRecord[]>;
+    // Fastest best time per player, limit 1-100 (SDK 7)
+    top(mapUid: string, limit: number): Promise<LocalRecord[]>;
   };
   // Reports to the operator's Sentry, tagged with the plugin and server
   captureException(
@@ -133,6 +135,11 @@ export interface PluginDefinition<Config = unknown> {
   gamemodes?: readonly GameModeType[];
   helpText?: string;
   configSchema?: z.ZodType<Config, z.ZodTypeDef, unknown>;
+  // Game UI modules hidden while loaded, when `enabled` says so for the current config
+  hideUiModules?: {
+    modules: readonly string[];
+    enabled(config: unknown): boolean;
+  };
   create(ctx: PluginContext<Config>): PluginInstance;
 }
 

@@ -5,7 +5,7 @@ const mocks = vi.hoisted(() => ({
     users: { findUniqueOrThrow: vi.fn(), count: vi.fn() },
     userServers: { findMany: vi.fn() },
     groupMember: { findMany: vi.fn() },
-    hetznerProjectUser: { findMany: vi.fn(), count: vi.fn() },
+    cloudProjectUser: { findMany: vi.fn(), count: vi.fn() },
     apiKeys: { count: vi.fn() },
   },
 }));
@@ -33,8 +33,8 @@ beforeEach(() => {
   mocks.db.users.count.mockResolvedValue(0);
   mocks.db.userServers.findMany.mockResolvedValue([]);
   mocks.db.groupMember.findMany.mockResolvedValue([]);
-  mocks.db.hetznerProjectUser.findMany.mockResolvedValue([]);
-  mocks.db.hetznerProjectUser.count.mockResolvedValue(0);
+  mocks.db.cloudProjectUser.findMany.mockResolvedValue([]);
+  mocks.db.cloudProjectUser.count.mockResolvedValue(0);
   mocks.db.apiKeys.count.mockResolvedValue(0);
 });
 
@@ -67,10 +67,10 @@ describe("getAccountDeletionImpact", () => {
   });
 
   it("lists Hetzner projects with other admin counts", async () => {
-    mocks.db.hetznerProjectUser.findMany.mockResolvedValue([
+    mocks.db.cloudProjectUser.findMany.mockResolvedValue([
       { project: { id: "p1", name: "Prod" } },
     ]);
-    mocks.db.hetznerProjectUser.count.mockResolvedValue(1);
+    mocks.db.cloudProjectUser.count.mockResolvedValue(1);
 
     const { data } = await getAccountDeletionImpact();
 

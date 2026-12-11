@@ -24,7 +24,7 @@ export const GAME_WINDOW_ID = "game-window";
 const ACTION_PREFIX = "game-window-";
 
 export const GAME_HELP: Record<string, string> = {
-  game: "(admins) opens the game window: map rotation, mode script and its settings",
+  game: "(admins) opens the game window for maps and the mode script",
 };
 
 export interface GameWindowsOptions {

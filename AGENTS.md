@@ -19,6 +19,7 @@ The web panel and GBX service share the database and Redis. Server-side panel re
 - **GBX worker cluster:** `apps/gbx-service/src/core/cluster`. Workers (`GBX_WORKERS`) and nodes (`GBX_NODE_ID`) claim servers through Redis leases, so only one process ever holds a server's connection. Keep that guarantee when touching connection or ownership code.
 - **Plugins:** the sandbox (QuickJS) is in `apps/gbx-service/src/core/plugins/sandbox`, capabilities and manifests in `packages/shared/src/plugins`, and the marketplace client in `apps/web/src/lib/marketplace.ts`. See `docs/plugin-sdk.md` and `docs/plugin-marketplace.md`.
 - **Public API:** `/api/v1` routes use `publicApiRoute` from `apps/web/src/lib/public-api`, with endpoints in `packages/shared/src/public-api` and scopes in `packages/shared/src/api-keys.ts`. Not `apiRoute`. See `docs/public-api.md`.
+- **Server controllers:** third-party controllers (PyPlanet, EvoSC, MiniControl, ManiaControl) are managed over SSH from `apps/web/src/lib/controllers`. `scripts.ts` builds every remote script, so quote values with `shellWord` and `envLine`, and mask secrets with `redact` before output leaves the server. See `docs/server-controllers.md`.
 - **Codriver:** the experimental AI assistant. Logic lives in `apps/web/src/lib/codriver`; the in-game `/co` command and window are in `apps/gbx-service/src/core/chat`. Keep it labelled experimental in the UI.
 
 ## Web development conventions
@@ -40,6 +41,7 @@ Authorization must be enforced at server entry points, not just by hiding UI con
 - `bun run --filter @tmcontrolpanel/web typecheck` and `bun run --filter @tmcontrolpanel/web test`: web TypeScript and Vitest checks.
 - `bun run --filter @tmcontrolpanel/gbx-service typecheck` and `bun run --filter @tmcontrolpanel/gbx-service test`: GBX service checks.
 - `bun run typecheck`, `bun run test`, and `bun run build`: broader workspace validation; the root scripts load `.env`.
+- `bun run check`: typecheck and test every workspace; the default "done" gate for a change.
 - `bun run generate`: regenerate the Prisma client for the configured provider.
 
 Run checks appropriate to the changed workspace and use focused tests for behavior that can fail in meaningful ways. Integration tests and the real-server stack (`e2e:*` and `ws:watch` scripts in `apps/gbx-service`, using `apps/gbx-service/e2e`) need Docker and a dedicated server login. Format changed files with the installed Prettier executable; avoid running the root `pretty` script for a small change because it rewrites the entire repository. Report which checks ran and any verification limits.

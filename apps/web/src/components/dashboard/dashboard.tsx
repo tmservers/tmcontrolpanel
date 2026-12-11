@@ -19,16 +19,17 @@ import { Skeleton } from "@/components/ui/skeleton";
 import {
   useDashboardActivity,
   useDashboardAdminStats,
-  useDashboardHetzner,
+  useDashboardCloud,
 } from "@/hooks/use-dashboard";
 import { queryKeys } from "@/lib/api-client/query";
+import { PROVIDER_LABELS } from "@/lib/cloud/types";
 import { cn, generatePath, hasPermissionSync } from "@/lib/utils";
 import { useServers } from "@/providers/servers-provider";
 import { routePermissions, routes } from "@/routes";
 import type {
   DashboardAdminStats,
-  DashboardHetznerProject,
-  DashboardHetznerServer,
+  DashboardCloudProject,
+  DashboardCloudServer,
 } from "@/services/dashboard";
 import {
   IconActivity,
@@ -62,7 +63,7 @@ export default function Dashboard() {
   const projects = session.user.projects;
   const canUseHetzner = hasPermissionSync(
     session,
-    routePermissions.admin.hetzner.create,
+    routePermissions.admin.cloud.create,
   );
   const canAddServer = hasPermissionSync(
     session,
@@ -91,7 +92,7 @@ export default function Dashboard() {
         <QuickSetupModal
           onSubmit={() =>
             queryClient.invalidateQueries({
-              queryKey: queryKeys.dashboard("hetzner"),
+              queryKey: queryKeys.dashboard("cloud"),
             })
           }
         />
@@ -114,7 +115,7 @@ export default function Dashboard() {
 
       <div className="grid gap-4 lg:grid-cols-2">
         <ServersCard servers={servers} loading={loading} session={session} />
-        {projects.length > 0 && <HetznerCard session={session} />}
+        {projects.length > 0 && <CloudCard session={session} />}
       </div>
 
       {session.user.admin && <AdminSection />}
@@ -146,8 +147,8 @@ function GetStartedCards({
           <CardHeader>
             <CardTitle>Host a Trackmania server</CardTitle>
             <CardDescription>
-              Rent a Hetzner Cloud server and have it running in the panel
-              within about 5 minutes, for a few euros a month.
+              Rent a cloud server and have it running in the panel within
+              minutes.
             </CardDescription>
           </CardHeader>
           <CardFooter className="mt-auto">
@@ -341,22 +342,21 @@ function ServersCard({
 }
 
 const STATUS_VARIANT: Record<
-  DashboardHetznerServer["status"],
+  DashboardCloudServer["status"],
   "default" | "secondary" | "destructive" | "outline"
 > = {
   running: "default",
   off: "secondary",
-  initializing: "outline",
+  creating: "outline",
   starting: "outline",
   stopping: "outline",
-  migrating: "outline",
   rebuilding: "outline",
   deleting: "destructive",
   unknown: "destructive",
 };
 
-function HetznerCard({ session }: { session: Session }) {
-  const { data, isLoading, isError, error } = useDashboardHetzner();
+function CloudCard({ session }: { session: Session }) {
+  const { data, isLoading, isError, error } = useDashboardCloud();
 
   const all = data?.flatMap((p) => p.servers) ?? [];
   const running = all.filter((s) => s.status === "running").length;
@@ -364,11 +364,11 @@ function HetznerCard({ session }: { session: Session }) {
   return (
     <Card className="gap-6 py-6">
       <CardHeader>
-        <CardTitle>Hetzner cloud</CardTitle>
+        <CardTitle>Cloud</CardTitle>
         <CardDescription>
           {data
             ? `${running} of ${all.length} cloud servers running`
-            : "Your Hetzner projects"}
+            : "Your cloud projects"}
         </CardDescription>
         <CardAction>
           <IconCloud className="size-5 text-muted-foreground" />
@@ -383,12 +383,12 @@ function HetznerCard({ session }: { session: Session }) {
           <p className="text-sm text-destructive">{error.message}</p>
         ) : (
           data?.map((project) => (
-            <HetznerProject
+            <CloudProject
               key={project.id}
               project={project}
               canOpen={hasPermissionSync(
                 session,
-                routePermissions.admin.hetzner.servers.view,
+                routePermissions.admin.cloud.servers.view,
                 project.id,
               )}
             />
@@ -399,23 +399,24 @@ function HetznerCard({ session }: { session: Session }) {
   );
 }
 
-function HetznerProject({
+function CloudProject({
   project,
   canOpen,
 }: {
-  project: DashboardHetznerProject;
+  project: DashboardCloudProject;
   canOpen: boolean;
 }) {
   return (
     <div className="flex flex-col gap-2">
       <div className="flex items-center gap-2">
         <span className="font-medium truncate">{project.name}</span>
-        <Hint label="Your role in this Hetzner project">
+        <Badge variant="secondary">{PROVIDER_LABELS[project.provider]}</Badge>
+        <Hint label="Your role in this project">
           <Badge variant="outline">{project.role}</Badge>
         </Hint>
         {canOpen && (
           <Link
-            href={generatePath(routes.admin.hetznerServers, {
+            href={generatePath(routes.admin.cloudProject, {
               id: project.id,
             })}
             className={cn(
@@ -444,11 +445,12 @@ function HetznerProject({
               <div className="flex flex-1 flex-col min-w-0">
                 <span className="truncate font-medium">{server.name}</span>
                 <span className="truncate text-xs text-muted-foreground">
-                  {server.type.toUpperCase()} · {server.location}
-                  {server.ipv4 && ` · ${server.ipv4}`}
+                  {[server.type.toUpperCase(), server.location, server.ipv4]
+                    .filter(Boolean)
+                    .join(" · ")}
                 </span>
               </div>
-              <Hint label="Server status reported by Hetzner">
+              <Hint label="Server status reported by the provider">
                 <Badge variant={STATUS_VARIANT[server.status]}>
                   {server.status}
                 </Badge>
@@ -505,10 +507,10 @@ function AdminSection() {
               loading={isLoading}
             />
             <AdminStat
-              title="Hetzner"
+              title="Cloud"
               icon={IconCloud}
-              href={routes.admin.hetzner}
-              value={data?.hetznerProjects}
+              href={routes.admin.cloud}
+              value={data?.cloudProjects}
               loading={isLoading}
             />
             <AdminStat

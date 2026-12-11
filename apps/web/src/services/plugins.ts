@@ -503,3 +503,44 @@ export async function getServerPluginsContext(
     };
   });
 }
+
+export type PalettePlugin = {
+  pluginId: string;
+  name: string;
+  enabled: boolean;
+  commands: string[];
+  hasSettings: boolean;
+};
+
+// Light plugin list for the command palette; no marketplace lookup
+export async function getPalettePlugins(
+  serverId: string,
+): Promise<ServerResponse<PalettePlugin[]>> {
+  return doServerActionWithAuth(serverAdmin(serverId), async (session) => {
+    requirePermission(
+      actorFromSession(session),
+      serverPermissions.admin,
+      serverId,
+    );
+    const rows = await getClient().serverPlugins.findMany({
+      where: { serverId, plugin: { source: { not: "builtin" } } },
+      select: {
+        pluginId: true,
+        enabled: true,
+        plugin: { select: { name: true, displayName: true } },
+        version: { select: { manifest: true } },
+      },
+      orderBy: { plugin: { name: "asc" } },
+    });
+    return rows.map((row) => {
+      const manifest = storedManifest(row.version?.manifest);
+      return {
+        pluginId: row.pluginId,
+        name: manifest?.name ?? row.plugin.displayName ?? row.plugin.name,
+        enabled: row.enabled,
+        commands: manifest?.commands ?? [],
+        hasSettings: !!manifest?.configSchema,
+      };
+    });
+  });
+}

@@ -219,9 +219,10 @@ export const authOptions: NextAuthOptions = {
             serversOrder: g.serversOrder?.split(",") || [],
           }),
         );
-      token.projects = dbUser.hetznerProjectUsers.map((p) => ({
+      token.projects = dbUser.cloudProjectUsers.map((p) => ({
         id: p.project.id,
         name: p.project.name,
+        provider: p.project.provider,
         role: p.role,
       }));
       token.servers = dbUser.userServers.map((s) => ({

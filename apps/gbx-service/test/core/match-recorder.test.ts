@@ -32,6 +32,7 @@ function setup(
     detachFinishes: vi.fn(async () => {}),
     findLocalRecord: vi.fn(async () => previous),
     findPlayerRecords: vi.fn(async () => []),
+    findTopRecords: vi.fn(async () => []),
   };
   const onServerRecord = vi.fn();
   const recorder = new MatchRecorder({

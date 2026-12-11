@@ -31,9 +31,7 @@ export default async function Navbar() {
     routePermissions.admin.servers.view,
   );
   const canViewRoles = await hasPermission(routePermissions.admin.roles.view);
-  const canViewHetzner = await hasPermission(
-    routePermissions.admin.hetzner.view,
-  );
+  const canViewCloud = await hasPermission(routePermissions.admin.cloud.view);
   const canViewAuditLogs = await hasPermission(
     routePermissions.admin.auditLogs.view,
   );
@@ -59,7 +57,7 @@ export default async function Navbar() {
     canViewGroups ||
     canViewServers ||
     canViewRoles ||
-    canViewHetzner ||
+    canViewCloud ||
     canViewAuditLogs;
 
   return (
@@ -78,7 +76,7 @@ export default async function Navbar() {
           canViewGroups={canViewGroups}
           canViewServers={canViewServers}
           canViewRoles={canViewRoles}
-          canViewHetzner={canViewHetzner}
+          canViewCloud={canViewCloud}
           canViewAuditLogs={canViewAuditLogs}
           canViewCodriver={canViewCodriver}
           canViewApiKeys={canViewApiKeys}

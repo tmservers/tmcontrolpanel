@@ -834,7 +834,9 @@ model Webhooks {
   groupId     String?
   group       Groups?  @relation(fields: [groupId], references: [id], onDelete: Cascade)
   createdById String?
-  createdBy   Users?   @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdBy   Users?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  // OAuth client that created it through the public API, so the client can be cleaned up
+  clientId    String?   @db.VarChar(128)
 
   deliveries WebhookDeliveries[]
 

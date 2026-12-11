@@ -123,6 +123,21 @@ describe("WebhookDispatcher", () => {
     expect(ctx.repo.attempts.get("d0")?.status).toBe("success");
   });
 
+  it("delivers map.changed only to targets subscribed to it", async () => {
+    const ctx = setup();
+    ctx.repo.targets = [target("maps", ["map.changed"]), target("other")];
+    ctx.dispatcher.emit("s1", "Server", "map.changed", {
+      mapUid: "uid-2",
+      mapName: "Next",
+      previousMapUid: "uid-1",
+      previousMapName: "Old",
+    });
+    await flush();
+    expect(ctx.repo.jobs.map((job) => job.webhookId)).toEqual(["maps"]);
+    expect(ctx.requests[0].headers[EVENT_HEADER]).toBe("map.changed");
+    expect(JSON.parse(ctx.requests[0].body).data.previousMapUid).toBe("uid-1");
+  });
+
   it("omits signatures for Discord hooks and caches targets until invalidated", async () => {
     const ctx = setup();
     ctx.repo.targets = [target("discord", ["server.connected"], "discord")];

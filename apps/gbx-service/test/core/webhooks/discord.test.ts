@@ -67,6 +67,32 @@ describe("Discord webhook formatting", () => {
     expect(e.fields?.[0].value).toBe("-0.123");
   });
 
+  it("renders map changes with the previous map when known", () => {
+    let e = toDiscordMessage(
+      payload("map.changed", {
+        mapUid: "uid-2",
+        mapName: "$f00Next",
+        previousMapUid: "uid-1",
+        previousMapName: "$0f0Old",
+      }),
+    ).embeds[0];
+    expect(e).toMatchObject({
+      title: "Map changed",
+      description: "Next",
+      fields: [{ name: "Previous map", value: "Old" }],
+    });
+    e = toDiscordMessage(
+      payload("map.changed", {
+        mapUid: "uid-2",
+        mapName: null,
+        previousMapUid: null,
+        previousMapName: null,
+      }),
+    ).embeds[0];
+    expect(e.description).toBe("uid-2");
+    expect(e.fields).toBeUndefined();
+  });
+
   it("truncates Discord limits and unknown payload JSON", () => {
     const message = toDiscordMessage(
       payload("future.event", { x: "a".repeat(5000) }),

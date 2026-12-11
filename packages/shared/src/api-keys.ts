@@ -32,6 +32,9 @@ export const API_KEY_SCOPES = [
   "tasks:write",
   "snapshots:read",
   "snapshots:write",
+  // Webhook targets of the key's server or group, e.g. for bot event feeds
+  "webhooks:read",
+  "webhooks:write",
 ] as const;
 
 export type ApiKeyScope = (typeof API_KEY_SCOPES)[number];
@@ -73,6 +76,8 @@ export const API_KEY_SCOPE_DESCRIPTIONS: Record<ApiKeyScope, string> = {
     "Configuration snapshots and comparisons, without passwords or secrets",
   "snapshots:write":
     "Take snapshots; restore them or clone them onto other servers the key reaches",
+  "webhooks:read": "Webhooks and their events, with masked URLs",
+  "webhooks:write": "Create, change, test and delete webhooks",
 };
 
 // Every token starts with this, so leaked keys are easy to recognise and scan for

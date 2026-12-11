@@ -5,6 +5,7 @@ import {
   SCHEDULED_TASK_TYPES,
 } from "../scheduled-tasks";
 import { SNAPSHOT_SECTIONS, SNAPSHOT_TRIGGERS } from "../snapshots";
+import { WEBHOOK_EVENTS, WEBHOOK_TYPES } from "../webhooks";
 
 // Same rule as the web's assertResourceId: no empty IDs, nothing that changes a path
 export const resourceId = z
@@ -537,6 +538,56 @@ export const SnapshotApplyResultSchema = z
   })
   .meta({ id: "SnapshotApplyResult" });
 
+export const webhookEvent = z.enum(WEBHOOK_EVENTS);
+
+export const WebhookSchema = z
+  .object({
+    id: resourceId,
+    name: z.string(),
+    type: z.enum(WEBHOOK_TYPES).meta({
+      description: "discord posts an embed; generic posts signed JSON",
+    }),
+    url: z.string().meta({
+      description:
+        "Scheme and host only; the full URL is never returned because its path often holds a token",
+      example: "https://discord.com/…",
+    }),
+    hasSecret: z
+      .boolean()
+      .meta({ description: "Generic webhooks sign every delivery" }),
+    events: z.array(webhookEvent),
+    enabled: z.boolean(),
+    target: z.object({
+      type: z.enum(["server", "group"]),
+      id: resourceId,
+      name: z.string(),
+    }),
+    clientId: z.string().nullable().meta({
+      description: "OAuth client that created it, null for keys and the panel",
+    }),
+    createdAt: z.iso.datetime(),
+    lastDelivery: z
+      .object({ status: z.string(), createdAt: z.iso.datetime() })
+      .nullable(),
+  })
+  .meta({ id: "Webhook" });
+
+export const CreatedWebhookSchema = WebhookSchema.extend({
+  secret: z.string().nullable().meta({
+    description:
+      "Signing secret of a generic webhook. Shown only in this response; null for Discord.",
+  }),
+}).meta({ id: "CreatedWebhook" });
+
+export const WebhookTestResultSchema = z
+  .object({
+    ok: z.boolean(),
+    status: z.int().nullable().meta({ description: "HTTP status, if any" }),
+    error: z.string().nullable(),
+    durationMs: z.number(),
+  })
+  .meta({ id: "WebhookTestResult" });
+
 export const PaginationSchema = z
   .object({
     page: z.int().min(1),
@@ -578,6 +629,7 @@ export type ApiMatchDetail = z.output<typeof MatchDetailSchema>;
 export type ApiAuditLog = z.output<typeof AuditLogSchema>;
 export type ApiScheduledTask = z.output<typeof ScheduledTaskSchema>;
 export type ApiSnapshotSummary = z.output<typeof SnapshotSummarySchema>;
+export type ApiWebhook = z.input<typeof WebhookSchema>;
 export type ApiErrorBody = z.output<typeof ApiErrorSchema>;
 
 export const PanelMetaSchema = z

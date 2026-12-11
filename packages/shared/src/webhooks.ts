@@ -7,6 +7,7 @@ export const WEBHOOK_EVENTS = [
   "server.disconnected",
   "match.started",
   "match.finished",
+  "map.changed",
   "record.new",
   "player.kicked",
   "player.banned",
@@ -28,6 +29,7 @@ export const WEBHOOK_EVENT_DESCRIPTIONS: Record<WebhookEventType, string> = {
   "server.disconnected": "The connection to the dedicated server was lost",
   "match.started": "A match started",
   "match.finished": "A match finished, with the final standings",
+  "map.changed": "A different map was loaded",
   "record.new": "A new best time on this server",
   "player.kicked": "A player was kicked",
   "player.banned": "A player was banned or blacklisted",
@@ -69,6 +71,13 @@ export interface WebhookEventData {
     winnerPlayer: string;
     standings: WebhookStanding[];
     teams: { id: number; name: string; points: number }[];
+  };
+  "map.changed": {
+    mapUid: string;
+    mapName: string | null;
+    // The map loaded before it, null when this worker has not seen one since it took the server
+    previousMapUid: string | null;
+    previousMapName: string | null;
   };
   "record.new": {
     mapUid: string;

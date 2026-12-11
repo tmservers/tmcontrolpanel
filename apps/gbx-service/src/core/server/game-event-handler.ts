@@ -49,6 +49,8 @@ export interface GameEventHandlerDeps {
   jukebox: Jukebox;
   clock: Clock;
   log: Logger;
+  // Webhooks need the map name, which the beginMap bus event does not carry
+  onMapLoaded?(map: SMapInfo): void;
 }
 
 // Delay before re-emitting state, giving the server time to answer the status requests we just sent
@@ -261,6 +263,7 @@ export class GameEventHandler {
     state.liveInfo.currentMap = map.UId;
     state.roundNumber = state.liveInfo.type === "timeattack" ? null : 0;
     bus.emit("beginMap", map.UId);
+    this.deps.onMapLoaded?.(map);
   }
 
   private async onBeginMatch(): Promise<void> {

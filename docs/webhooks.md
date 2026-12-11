@@ -2,6 +2,8 @@
 
 Webhooks send server events to Discord or an HTTP endpoint. Configure them per server or server group under **Webhooks**; server/group admins can add endpoints, choose events, and enable or disable delivery. Discord targets receive embeds. Generic targets receive signed JSON. Configuration changes apply within about 30 seconds.
 
+Webhooks can also be managed through the [public API](public-api.md#webhooks) with a key holding `webhooks:read` or `webhooks:write`. Tools such as the Discord bot use this to register a generic webhook pointing at themselves and render the events in their own way.
+
 ## Events
 
 | Event                 | Data                                                                                                                                                                     |
@@ -10,6 +12,7 @@ Webhooks send server events to Discord or an HTTP endpoint. Configure them per s
 | `server.disconnected` | Optional `reason`                                                                                                                                                        |
 | `match.started`       | `mode`, `mapUid`, `mapName`                                                                                                                                              |
 | `match.finished`      | `mode`, `mapUid`, `mapName`, `useTeams`, `winnerTeam`, `winnerPlayer`, `standings[]` (`rank`, `login`, `name`, `points`, `bestTime`), `teams[]` (`id`, `name`, `points`) |
+| `map.changed`         | `mapUid`, `mapName`, `previousMapUid`, `previousMapName` (null when the worker has not seen a map since it took over the server). Restarting the same map sends nothing  |
 | `record.new`          | `mapUid`, `mapName`, `login`, `name`, `time`, `previousTime`, `previousLogin`                                                                                            |
 | `player.kicked`       | `login`, optional `reason`                                                                                                                                               |
 | `player.banned`       | `login`, optional `reason`, `blacklisted`                                                                                                                                |

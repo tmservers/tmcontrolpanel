@@ -1,5 +1,6 @@
 import type {
   Scores,
+  SMapInfo,
   WebhookEventData,
   WebhookEventType,
 } from "@tmcontrolpanel/shared";
@@ -25,8 +26,13 @@ export interface ServerNotifierDeps {
 
 const STANDINGS_LIMIT = 50;
 
+type LoadedMap = { uid: string; name: string };
+
 // Turns one server's runtime events into panel events (webhooks)
 export class ServerNotifier {
+  // Last map this worker saw load; null until the first BeginMap after it took the server
+  private currentMap: LoadedMap | null = null;
+
   constructor(private readonly deps: ServerNotifierDeps) {
     const { bus } = deps;
     bus.on("connect", () => this.onConnection("up"));
@@ -48,6 +54,20 @@ export class ServerNotifier {
       time: record.time,
       previousTime: record.previous?.time ?? null,
       previousLogin: record.previous?.login ?? null,
+    });
+  }
+
+  // BeginMap also fires when a map restarts; only a different map is a change
+  mapLoaded(map: SMapInfo): void {
+    if (!map?.UId) return;
+    const previous = this.currentMap;
+    this.currentMap = { uid: map.UId, name: map.Name ?? "" };
+    if (previous?.uid === map.UId) return;
+    this.emit("map.changed", {
+      mapUid: map.UId,
+      mapName: map.Name || null,
+      previousMapUid: previous?.uid ?? null,
+      previousMapName: previous?.name || null,
     });
   }
 

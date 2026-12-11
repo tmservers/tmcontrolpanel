@@ -524,6 +524,10 @@ Moderators cannot target server admins. Staff roles come from the panel's
 server or group role, or from global admin access. `/commands` opens a window
 listing available commands and the plugin each command belongs to.
 
+Built-in commands can be turned off per server under **Server → Settings**, for
+example when a server controller has the same ones. See
+[Server controllers](docs/server-controllers.md#duplicate-chat-commands).
+
 Everything that talks to a dedicated server (connection errors, plugins, chat commands, match recording) is logged by the **GBX service**:
 
 ```bash

@@ -19,11 +19,15 @@ export interface CommandCatalogInput {
   pluginName(pluginId: string): string;
   // The viewer's role; staff commands are hidden from everyone else
   role: StaffRole | null;
+  // Built-in commands that are off, by name as typed, e.g. "//skip"
+  isDisabled?(command: string): boolean;
 }
 
 // Everything a player can type, grouped as panel, staff, then plugin commands
 export function listCommands(input: CommandCatalogInput): CommandEntry[] {
+  const isOn = (command: string) => !input.isDisabled?.(command);
   const panel = Object.entries(input.native)
+    .filter(([name]) => isOn(`/${name}`))
     .sort(([a], [b]) => a.localeCompare(b))
     .map(([name, description]) => ({
       usage: `/${name}`,
@@ -31,9 +35,12 @@ export function listCommands(input: CommandCatalogInput): CommandEntry[] {
       kind: "panel" as const,
       source: "Panel",
     }));
-  const staff = Object.values(STAFF_COMMANDS)
-    .filter((info) => hasStaffRole(input.role, info.role))
-    .map((info) => ({
+  const staff = Object.entries(STAFF_COMMANDS)
+    .filter(
+      ([name, info]) =>
+        hasStaffRole(input.role, info.role) && isOn(`//${name}`),
+    )
+    .map(([, info]) => ({
       usage: info.usage,
       description: info.description,
       kind: "staff" as const,

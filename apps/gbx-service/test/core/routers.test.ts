@@ -226,10 +226,13 @@ describe("CommandRouter", () => {
   it("answers /help when enabled", async () => {
     const reply = vi.fn(async () => {});
     let enabled = true;
-    const router = new CommandRouter(silentLogger, reply, () => ({
-      enabled,
-      provider: helpProvider,
-    }));
+    const router = new CommandRouter(
+      silentLogger,
+      reply,
+      () => ({ enabled, provider: helpProvider }),
+      undefined,
+      () => ({ commands: "lists every command" }),
+    );
 
     await router.dispatch("/help", "abc");
     expect(reply).toHaveBeenLastCalledWith(

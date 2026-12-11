@@ -1,4 +1,5 @@
 import type {
+  BuiltinCommand,
   ChatConfig,
   JukeboxEntry,
   ManialinkTheme,
@@ -24,6 +25,8 @@ export interface ServerRecord {
   password: string;
   chat: ChatConfig;
   enableHelpCommand: boolean;
+  // Built-in chat commands that are off
+  disabledCommands: BuiltinCommand[];
   // Store every raw callback in the event archive, when one is configured
   recordEvents: boolean;
   // Keep player chat in the database, pruned after chatLogRetentionDays

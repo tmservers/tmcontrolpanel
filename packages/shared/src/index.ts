@@ -1,5 +1,6 @@
 export * from "./accounts";
 export * from "./api-keys";
+export * from "./chat-commands";
 export * from "./codriver-stream";
 export * from "./internal-api";
 export * from "./net/read-limited";

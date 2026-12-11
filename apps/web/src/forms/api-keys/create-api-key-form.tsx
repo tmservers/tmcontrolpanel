@@ -4,7 +4,7 @@ import { createApiKey } from "@/actions/database/api-keys";
 import FormElement from "@/components/form/form-element";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
-import type { ApiKeyTarget } from "@/lib/api-keys/authenticate";
+import type { ResourceTarget } from "@/lib/api-keys/authenticate";
 import { getErrorMessage } from "@/lib/utils";
 import { ServerError } from "@/types/responses";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -25,7 +25,7 @@ export default function CreateApiKeyForm({
   target,
   callback,
 }: {
-  target: ApiKeyTarget;
+  target: ResourceTarget;
   callback: (token: string) => void;
 }) {
   const form = useForm<CreateApiKeySchemaType>({

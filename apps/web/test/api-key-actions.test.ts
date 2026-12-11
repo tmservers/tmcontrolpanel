@@ -9,9 +9,10 @@ const mocks = vi.hoisted(() => ({
     findMany: vi.fn(),
     count: vi.fn(),
   },
-  servers: { findFirst: vi.fn() },
-  groups: { findFirst: vi.fn() },
+  servers: { findFirst: vi.fn(), count: vi.fn() },
+  groups: { findFirst: vi.fn(), count: vi.fn() },
   audit: vi.fn(),
+  liveClaims: vi.fn(),
 }));
 
 vi.mock("server-only", () => ({}));
@@ -29,6 +30,17 @@ vi.mock("@/lib/auth", async () => {
         throw new ServerError("Unauthorized", "Unauthorized");
       }
       return mocks.session;
+    },
+  };
+});
+// Live roles default to the session's; tests override them to simulate a role change
+vi.mock("@/lib/actor", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/lib/actor")>();
+  return {
+    ...actual,
+    actorForLogin: async (login: string) => {
+      const claims = mocks.liveClaims() ?? mocks.session.user;
+      return { userId: claims.id, login, displayName: "One", claims };
     },
   };
 });
@@ -52,6 +64,7 @@ vi.mock("@/actions/database/server-only/audit-logs", () => ({
 
 import {
   createApiKey,
+  createApiToken,
   renameApiKey,
   revokeApiKey,
 } from "@/actions/database/api-keys";
@@ -118,6 +131,15 @@ function createdRow(data: Record<string, unknown>) {
 
 beforeEach(() => {
   asUser();
+  mocks.liveClaims.mockReturnValue(undefined);
+  mocks.servers.count.mockImplementation(
+    async ({ where }: { where: { id: { in: string[] } } }) =>
+      where.id.in.length,
+  );
+  mocks.groups.count.mockImplementation(
+    async ({ where }: { where: { id: { in: string[] } } }) =>
+      where.id.in.length,
+  );
   mocks.servers.findFirst.mockResolvedValue({ id: "server-a" });
   mocks.groups.findFirst.mockResolvedValue({ id: "group-1" });
   mocks.apiKeys.create.mockImplementation(async ({ data }) => createdRow(data));
@@ -249,7 +271,86 @@ describe("createApiKey", () => {
   });
 });
 
+describe("createApiToken", () => {
+  const token = {
+    name: "Script",
+    scopes: ["maps:read" as const],
+    expiresInDays: null,
+  };
+
+  it("creates an unrestricted token bound to the user", async () => {
+    asUser({ servers: [{ id: "server-a", name: "A", role: "Member" }] });
+    const res = await createApiToken(token);
+    expect(res.error).toBeUndefined();
+    expect(res.data.token).toMatch(/^tmcp_/);
+    const data = mocks.apiKeys.create.mock.calls[0][0].data;
+    expect(data).toMatchObject({ userId: "user-1", createdById: "user-1" });
+    expect(data).not.toHaveProperty("restrictServerIds");
+    expect(data.serverId).toBeUndefined();
+    expect(data.hash).toBe(hashApiKeyToken(res.data.token));
+    expect(mocks.audit.mock.calls[0].slice(0, 3)).toEqual([
+      "user-1",
+      "user-1",
+      "user.api-keys.create",
+    ]);
+  });
+
+  it("stores restrictions the user can reach", async () => {
+    asUser({ groups: [{ ...group, role: "Member" }] });
+    const res = await createApiToken({
+      ...token,
+      serverIds: ["server-a"],
+      groupIds: ["group-1"],
+    });
+    expect(res.error).toBeUndefined();
+    expect(mocks.apiKeys.create.mock.calls[0][0].data).toMatchObject({
+      restrictServerIds: ["server-a"],
+      restrictGroupIds: ["group-1"],
+    });
+  });
+
+  it("refuses servers and groups outside the user's live reach", async () => {
+    asUser({ servers: [{ id: "server-a", name: "A", role: "Admin" }] });
+    // Removed from the server after the session token was issued
+    mocks.liveClaims.mockReturnValue(user());
+    expect(
+      (await createApiToken({ ...token, serverIds: ["server-a"] })).error,
+    ).toBe("Unauthorized");
+    expect(
+      (await createApiToken({ ...token, groupIds: ["group-1"] })).error,
+    ).toBe("Unauthorized");
+    expect(mocks.apiKeys.create).not.toHaveBeenCalled();
+  });
+
+  it("refuses a deleted server even for a panel admin", async () => {
+    asUser({ admin: true });
+    mocks.servers.count.mockResolvedValue(0);
+    expect(
+      (await createApiToken({ ...token, serverIds: ["server-x"] })).error,
+    ).toBe("Unauthorized");
+  });
+});
+
 describe("revokeApiKey and renameApiKey", () => {
+  it("lets the owner revoke their own token, and nobody else", async () => {
+    mocks.apiKeys.findFirst.mockResolvedValue({
+      id: "key-1",
+      name: "Script",
+      serverId: null,
+      groupId: null,
+      userId: "user-1",
+      revokedAt: null,
+    });
+    asUser({ id: "user-2", groups: [{ ...group, role: "Admin" }] });
+    expect((await revokeApiKey("key-1")).error).toBe("Unauthorized");
+    asUser();
+    expect((await revokeApiKey("key-1")).error).toBeUndefined();
+    expect(mocks.audit.mock.calls[0].slice(1, 3)).toEqual([
+      "user-1",
+      "user.api-keys.revoke",
+    ]);
+  });
+
   it("lets any admin of the group revoke its keys", async () => {
     asUser({ id: "user-2", groups: [{ ...group, role: "Admin" }] });
     expect((await revokeApiKey("key-1")).error).toBeUndefined();

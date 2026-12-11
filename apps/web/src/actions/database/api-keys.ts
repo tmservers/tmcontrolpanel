@@ -1,9 +1,10 @@
 "use server";
 
 import { doServerActionWithAuth } from "@/lib/actions";
-import { actorFromSession } from "@/lib/actor";
+import { actorForLogin, actorFromSession } from "@/lib/actor";
 import {
   type ApiKeyTarget,
+  type ResourceTarget,
   apiKeyTarget,
   canManageApiKeysFor,
 } from "@/lib/api-keys/authenticate";
@@ -16,7 +17,7 @@ import {
   toApiKeyRow,
 } from "@/services/database/api-keys";
 import { ServerError, ServerResponse } from "@/types/responses";
-import { API_KEY_SCOPES } from "@tmcontrolpanel/shared";
+import { API_KEY_SCOPES, canViewServer } from "@tmcontrolpanel/shared";
 import type { Session } from "next-auth";
 import { z } from "zod";
 import { withAudit } from "./server-only/audit-logs";
@@ -38,6 +39,20 @@ const createSchema = z.object({
 
 export type CreateApiKeyInput = z.input<typeof createSchema>;
 
+const MAX_RESTRICTIONS = 100;
+const restrictionList = z.array(resourceId).max(MAX_RESTRICTIONS);
+
+const createTokenSchema = z.object({
+  name: keyName,
+  scopes: createSchema.shape.scopes,
+  expiresInDays: createSchema.shape.expiresInDays,
+  // Empty means unrestricted
+  serverIds: restrictionList.default([]),
+  groupIds: restrictionList.default([]),
+});
+
+export type CreateApiTokenInput = z.input<typeof createTokenSchema>;
+
 function parse<S extends z.ZodTypeAny>(schema: S, input: unknown): z.output<S> {
   const parsed = schema.safeParse(input);
   if (!parsed.success) {
@@ -49,8 +64,16 @@ function parse<S extends z.ZodTypeAny>(schema: S, input: unknown): z.output<S> {
   return parsed.data;
 }
 
-const targetId = (target: ApiKeyTarget) =>
-  target.type === "server" ? target.serverId : target.groupId;
+const targetId = (target: ApiKeyTarget) => {
+  switch (target.type) {
+    case "server":
+      return target.serverId;
+    case "group":
+      return target.groupId;
+    case "user":
+      return target.userId;
+  }
+};
 
 // Audit entries land on the server or group the key belongs to
 const auditAction = (target: ApiKeyTarget, verb: string) =>
@@ -62,7 +85,7 @@ function requireManage(session: Session, target: ApiKeyTarget): void {
   }
 }
 
-async function requireLiveTarget(target: ApiKeyTarget): Promise<void> {
+async function requireLiveTarget(target: ResourceTarget): Promise<void> {
   const db = getClient();
   const found =
     target.type === "server"
@@ -85,6 +108,7 @@ async function findKey(id: string) {
       name: true,
       serverId: true,
       groupId: true,
+      userId: true,
       revokedAt: true,
     },
   });
@@ -98,14 +122,12 @@ export async function createApiKey(
 ): Promise<ServerResponse<{ token: string; key: ApiKeyRow }>> {
   return doServerActionWithAuth([], async (session) => {
     const values = parse(createSchema, input);
-    const target: ApiKeyTarget = values.target;
+    const target: ResourceTarget = values.target;
     requireManage(session, target);
     await requireLiveTarget(target);
 
     const { token, prefix, hash } = generateApiKeyToken();
-    const expiresAt = values.expiresInDays
-      ? new Date(Date.now() + values.expiresInDays * 24 * 60 * 60 * 1000)
-      : null;
+    const expiresAt = expiryDate(values.expiresInDays);
 
     const key = await withAudit(
       (tx) =>
@@ -140,6 +162,86 @@ export async function createApiKey(
   });
 }
 
+const expiryDate = (days: number | null) =>
+  days ? new Date(Date.now() + days * 24 * 60 * 60 * 1000) : null;
+
+// Creates a personal token acting as the signed-in user; restrictions must be within their reach
+export async function createApiToken(
+  input: CreateApiTokenInput,
+): Promise<ServerResponse<{ token: string; key: ApiKeyRow }>> {
+  return doServerActionWithAuth([], async (session) => {
+    const values = parse(createTokenSchema, input);
+    const userId = session.user.id;
+    const serverIds = [...new Set(values.serverIds)];
+    const groupIds = [...new Set(values.groupIds)];
+
+    // Live roles, not the session token's, so a just-removed role cannot be listed
+    const { claims } = await actorForLogin(actorFromSession(session).login);
+    const db = getClient();
+    if (serverIds.length > 0) {
+      const live = await db.servers.count({
+        where: { id: { in: serverIds }, deletedAt: null },
+      });
+      if (
+        live !== serverIds.length ||
+        !serverIds.every((id) => canViewServer(claims, id))
+      ) {
+        throw new ServerError("Unauthorized", "Unauthorized");
+      }
+    }
+    if (groupIds.length > 0) {
+      const live = await db.groups.count({
+        where: { id: { in: groupIds }, deletedAt: null },
+      });
+      if (
+        live !== groupIds.length ||
+        !groupIds.every(
+          (id) => claims.admin || claims.groups.some((g) => g.id === id),
+        )
+      ) {
+        throw new ServerError("Unauthorized", "Unauthorized");
+      }
+    }
+
+    const { token, prefix, hash } = generateApiKeyToken();
+    const expiresAt = expiryDate(values.expiresInDays);
+
+    const key = await withAudit(
+      (tx) =>
+        tx.apiKeys.create({
+          data: {
+            name: values.name,
+            prefix,
+            hash,
+            scopes: values.scopes,
+            userId,
+            createdById: userId,
+            ...(serverIds.length > 0 && { restrictServerIds: serverIds }),
+            ...(groupIds.length > 0 && { restrictGroupIds: groupIds }),
+            expiresAt,
+          },
+          select: apiKeyRowSelect,
+        }),
+      (created) => [
+        userId,
+        userId,
+        "user.api-keys.create",
+        {
+          id: created.id,
+          name: created.name,
+          prefix: created.prefix,
+          scopes: values.scopes,
+          serverIds,
+          groupIds,
+          expiresAt: expiresAt?.toISOString() ?? null,
+        },
+      ],
+    );
+
+    return { token, key: toApiKeyRow(key) };
+  });
+}
+
 export async function renameApiKey(
   id: string,
   name: string,
@@ -163,7 +265,7 @@ export async function renameApiKey(
   });
 }
 
-// Admins of the key's server or group can revoke it, and so can holders of api-keys:revoke
+// Admins of the key's server or group, or a user token's owner, can revoke it, and so can holders of api-keys:revoke
 export async function revokeApiKey(id: string): Promise<ServerResponse> {
   return doServerActionWithAuth([], async (session) => {
     const keyId = parse(resourceId, id);

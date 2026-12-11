@@ -1,6 +1,11 @@
 "use client";
 
-import { getGroupApiKeys, getServerApiKeys } from "@/lib/api-client/database";
+import {
+  getApiTokenTargets,
+  getGroupApiKeys,
+  getMyApiTokens,
+  getServerApiKeys,
+} from "@/lib/api-client/database";
 import { queryKeys, unwrap } from "@/lib/api-client/query";
 import { useQuery } from "@tanstack/react-query";
 
@@ -18,4 +23,21 @@ export const useGroupApiKeys = (groupId: string) =>
     queryFn: ({ signal }) =>
       unwrap(getGroupApiKeys(groupId, signal), "GetGroupApiKeysError"),
     enabled: !!groupId,
+  });
+
+export const useMyApiTokens = () =>
+  useQuery({
+    queryKey: queryKeys.myApiTokens(),
+    queryFn: ({ signal }) =>
+      unwrap(getMyApiTokens(signal), "GetMyApiTokensError"),
+  });
+
+// Only needed while the create form is open
+export const useApiTokenTargets = (enabled: boolean) =>
+  useQuery({
+    queryKey: queryKeys.apiTokenTargets(),
+    queryFn: ({ signal }) =>
+      unwrap(getApiTokenTargets(signal), "GetApiTokenTargetsError"),
+    enabled,
+    staleTime: 60_000,
   });

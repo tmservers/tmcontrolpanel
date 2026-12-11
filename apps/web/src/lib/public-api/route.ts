@@ -25,6 +25,9 @@ import type { z } from "zod/v4";
 const MAX_BODY_BYTES = 64 * 1024;
 const RATE_PER_MINUTE = 120;
 const RATE_BURST = 30;
+// One user shares this across all their tokens, so extra tokens do not multiply the limit
+const USER_RATE_PER_MINUTE = 240;
+const USER_RATE_BURST = 60;
 
 const HEADERS = { "Cache-Control": "private, no-store" };
 
@@ -148,16 +151,31 @@ async function readBody(
   }
 }
 
-async function rateLimit(keyId: string): Promise<void> {
+async function takeBucket(
+  key: string,
+  ratePerMinute: number,
+  burst: number,
+): Promise<void> {
   const { allowed, retryAfterMs } = await takeRateLimitToken({
-    key: `api-key:${keyId}`,
-    ratePerMinute: RATE_PER_MINUTE,
-    burst: RATE_BURST,
+    key,
+    ratePerMinute,
+    burst,
   });
   if (!allowed) {
     throw new ApiFailure(429, "RateLimited", "Too many requests", undefined, {
       "Retry-After": String(Math.max(1, Math.ceil(retryAfterMs / 1000))),
     });
+  }
+}
+
+async function rateLimit(principal: ApiKeyPrincipal): Promise<void> {
+  await takeBucket(`api-key:${principal.keyId}`, RATE_PER_MINUTE, RATE_BURST);
+  if (principal.target.type === "user") {
+    await takeBucket(
+      `api-user:${principal.target.userId}`,
+      USER_RATE_PER_MINUTE,
+      USER_RATE_BURST,
+    );
   }
 }
 
@@ -184,7 +202,7 @@ export function publicApiRoute<E extends ApiEndpoint>(
     try {
       // Bearer only: a panel session cookie never authenticates the public API
       principal = await authenticateApiKey(req.headers.get("authorization"));
-      await rateLimit(principal.keyId);
+      await rateLimit(principal);
 
       if (endpoint.scope && !hasApiKeyScope(principal, endpoint.scope)) {
         throw new ApiFailure(

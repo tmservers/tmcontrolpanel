@@ -29,19 +29,39 @@ export function apiKeyStatus(key: ApiKeyRow, now = new Date()) {
   return "Active";
 }
 
+const plural = (n: number, word: string) => `${n} ${word}${n === 1 ? "" : "s"}`;
+
+function accessSummary(key: ApiKeyRow): string {
+  const { serverIds, groupIds, projectIds } = key.restrictions;
+  const parts = [
+    serverIds && plural(serverIds.length, "server"),
+    groupIds && plural(groupIds.length, "group"),
+    projectIds && plural(projectIds.length, "project"),
+  ].filter(Boolean);
+  return parts.length > 0 ? parts.join(", ") : "Everything you can reach";
+}
+
 const formatDate = (date: Date | null, empty: string) =>
   date ? `${date.toLocaleDateString()} ${date.toLocaleTimeString()}` : empty;
 
 interface ColumnOptions {
   // Adds a column naming the server or group a key belongs to
   showTarget?: boolean;
+  // Adds a column with a user token's server and group restrictions
+  showAccess?: boolean;
+  showCreatedBy?: boolean;
   // Whether this viewer may rename and revoke the listed keys
   canManage: (key: ApiKeyRow) => { rename: boolean; revoke: boolean };
 }
 
 export const createApiKeyColumns = (
   refetch: () => void,
-  { showTarget = false, canManage }: ColumnOptions,
+  {
+    showTarget = false,
+    showAccess = false,
+    showCreatedBy = true,
+    canManage,
+  }: ColumnOptions,
 ): ColumnDef<ApiKeyRow>[] => [
   {
     accessorKey: "name",
@@ -71,6 +91,15 @@ export const createApiKeyColumns = (
               {row.original.target.name || row.original.target.id}
             </span>
           ),
+        } satisfies ColumnDef<ApiKeyRow>,
+      ]
+    : []),
+  ...(showAccess
+    ? [
+        {
+          id: "access",
+          header: "Access",
+          cell: ({ row }) => accessSummary(row.original),
         } satisfies ColumnDef<ApiKeyRow>,
       ]
     : []),
@@ -113,11 +142,15 @@ export const createApiKeyColumns = (
     ),
     cell: ({ row }) => formatDate(row.original.expiresAt, "Never"),
   },
-  {
-    id: "createdBy",
-    header: "Created by",
-    cell: ({ row }) => row.original.createdBy.nickName,
-  },
+  ...(showCreatedBy
+    ? [
+        {
+          id: "createdBy",
+          header: "Created by",
+          cell: ({ row }) => row.original.createdBy.nickName,
+        } satisfies ColumnDef<ApiKeyRow>,
+      ]
+    : []),
   {
     id: "actions",
     cell: ({ row }) => {

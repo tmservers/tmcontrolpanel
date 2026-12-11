@@ -56,7 +56,9 @@ export async function deleteOwnAccount(
         await tx.groupMember.deleteMany({ where: { userId } });
         await tx.cloudProjectUser.deleteMany({ where: { userId } });
         await tx.userServers.deleteMany({ where: { userId } });
-        await tx.apiKeys.deleteMany({ where: { createdById: userId } });
+        await tx.apiKeys.deleteMany({
+          where: { OR: [{ createdById: userId }, { userId }] },
+        });
 
         // Personal player data nobody else relies on
         await tx.codriverRequests.deleteMany({

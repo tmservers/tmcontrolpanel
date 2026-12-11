@@ -718,6 +718,35 @@ describe("snapshot action helpers", () => {
     );
   });
 
+  it("keeps a custom disabledCommands list through a snapshot round trip", async () => {
+    mocks.readSettings.mockResolvedValue({
+      ...settings,
+      autoDisableCommands: false,
+      disabledCommands: ["//skip", "/ping"],
+    });
+    await autoSnapshot("server-a", "user-a", "reason", true);
+    const saved = mocks.create.mock.calls[0][0].data.data;
+    expect(saved.server.disabledCommands).toBe("//skip /ping");
+
+    await applySnapshotData(actor, "server-a", saved, ["server"]);
+    expect(mocks.saveSettings).toHaveBeenCalledWith(
+      actor,
+      "server-a",
+      expect.objectContaining({ disabledCommands: ["/ping", "//skip"] }),
+    );
+  });
+
+  it("leaves disabledCommands out of a snapshot in automatic mode", async () => {
+    mocks.readSettings.mockResolvedValue({
+      ...settings,
+      autoDisableCommands: true,
+      disabledCommands: ["//skip"],
+    });
+    await autoSnapshot("server-a", "user-a", "reason", true);
+    const saved = mocks.create.mock.calls[0][0].data.data;
+    expect(saved.server).not.toHaveProperty("disabledCommands");
+  });
+
   it("disables absent plugins and warns about missing or invalid plugin configs", async () => {
     mocks.pluginFindMany.mockResolvedValue([
       {

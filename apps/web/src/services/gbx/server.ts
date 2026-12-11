@@ -8,7 +8,11 @@ import { getLogger } from "@/lib/logger";
 import { getFileManager } from "@/lib/managers/file-manager";
 import { LocalMapInfo } from "@/types/map";
 import { ServerError, ServerResponse } from "@/types/responses";
-import { serverPermissions, type SMapInfo } from "@tmcontrolpanel/shared";
+import {
+  resolveDisabledCommands,
+  serverPermissions,
+  type SMapInfo,
+} from "@tmcontrolpanel/shared";
 import path from "path";
 import "server-only";
 
@@ -46,6 +50,8 @@ export async function readServerSettings(
       where: { id: serverId },
       select: {
         enableHelpCommand: true,
+        disabledCommands: true,
+        controller: { select: { type: true } },
         recordEvents: true,
         chatLogEnabled: true,
         chatLogRetentionDays: true,
@@ -105,6 +111,11 @@ export async function readServerSettings(
       uploadRate: systemInfo.ConnectionUploadRate,
       profileSkins: !profileSkinsDisabled,
       enableHelpCommand: server?.enableHelpCommand ?? false,
+      autoDisableCommands: !Array.isArray(server?.disabledCommands),
+      disabledCommands: resolveDisabledCommands(
+        server?.disabledCommands,
+        server?.controller?.type,
+      ),
       recordEvents: server?.recordEvents ?? false,
       chatLogEnabled: server?.chatLogEnabled ?? false,
       chatLogRetentionDays: server?.chatLogRetentionDays ?? 30,

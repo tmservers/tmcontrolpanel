@@ -1,5 +1,6 @@
 import type { DbClient, Maps, Notifications, Prisma } from "@tmcontrolpanel/db";
 import {
+  resolveDisabledCommands,
   resolveServerTheme,
   resolveTheme,
   uiModuleOverridesSchema,
@@ -143,6 +144,7 @@ export class PrismaServerRepository implements ServerRepository {
       include: {
         serverPlugins: { include: serverPluginInclude },
         watchdog: true,
+        controller: { select: { type: true } },
         groupServers: {
           where: { group: { deletedAt: null } },
           select: { group: { select: { theme: true, createdAt: true } } },
@@ -167,6 +169,10 @@ export class PrismaServerRepository implements ServerRepository {
         process.env.SECRETS_KEY ?? "",
       ),
       enableHelpCommand: server.enableHelpCommand,
+      disabledCommands: resolveDisabledCommands(
+        server.disabledCommands,
+        server.controller?.type,
+      ),
       recordEvents: server.recordEvents,
       chatLog: {
         enabled: server.chatLogEnabled,

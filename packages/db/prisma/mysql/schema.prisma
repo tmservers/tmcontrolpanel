@@ -368,6 +368,8 @@ model Servers {
   mapListChangeMessage       String?
 
   enableHelpCommand Boolean @default(true)
+  // Built-in chat commands that are off; null turns off those the linked controller also has
+  disabledCommands  Json?
   // Opt-in: store raw dedicated-server callbacks in the event archive
   recordEvents      Boolean @default(false)
   // Opt-in: keep player chat in chat_messages for moderators

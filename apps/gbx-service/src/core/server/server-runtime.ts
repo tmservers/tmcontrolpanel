@@ -1,4 +1,5 @@
 import {
+  isCommandDisabled,
   MAX_CUSTOM_EVENT_BYTES,
   resolvePreset,
   type CommandResult,
@@ -375,6 +376,8 @@ export class ServerRuntime {
       ...COMMANDS_HELP,
       ...(deps.codriver ? CODRIVER_HELP : {}),
     });
+    const isDisabled = (command: string) =>
+      isCommandDisabled(state.disabledCommands, command);
     const commandsWindows = new CommandsWindows({
       deps: manialinkDeps,
       actions,
@@ -391,6 +394,7 @@ export class ServerRuntime {
           pluginName: (id) =>
             state.plugins.find((plugin) => plugin.pluginId === id)?.name ?? id,
           role: await staffRole(login),
+          isDisabled,
         }),
     });
     this.commandsWindows = commandsWindows;
@@ -417,6 +421,7 @@ export class ServerRuntime {
         );
       },
       extraHelp,
+      isDisabled,
     );
 
     this.chatCommands = commandRouter;
@@ -863,6 +868,7 @@ export class ServerRuntime {
 
     this.name = record.name;
     this.state.enableHelpCommand = record.enableHelpCommand;
+    this.state.disabledCommands = record.disabledCommands;
     this.setRecording(record.recordEvents);
     this.chatLog?.configure(record.chatLog);
     this.watchdog.configure(record.watchdog ?? null);
@@ -1045,6 +1051,7 @@ export class ServerRuntime {
 
     this.state.chat = await this.applyChatRouting(server.chat, session);
     this.state.enableHelpCommand = server.enableHelpCommand;
+    this.state.disabledCommands = server.disabledCommands;
     this.state.theme = server.theme;
     this.state.themeData = server.themeData ?? resolvePreset("default");
     this.state.plugins = server.plugins;

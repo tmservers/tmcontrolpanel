@@ -32,6 +32,7 @@ import type { Prisma } from "@tmcontrolpanel/db";
 import {
   AUTO_SNAPSHOT_COOLDOWN_MS,
   MAX_AUTO_SNAPSHOTS,
+  resolveDisabledCommands,
   serverPermissions,
   SNAPSHOT_DATA_VERSION,
   SNAPSHOT_SECTION_LABELS,
@@ -113,6 +114,11 @@ function flattenServerSettings(
   const flat: Record<string, SnapshotScalar> = {};
   for (const [key, value] of Object.entries({ ...defaultOptions, ...rest })) {
     if (PASSWORD_KEYS.has(key) || value === undefined) continue;
+    // Snapshots only hold scalars; an automatic list follows the controller instead
+    if (Array.isArray(value)) {
+      if (!settings.autoDisableCommands) flat[key] = value.join(" ");
+      continue;
+    }
     flat[key] = value as SnapshotScalar;
   }
   return flat;
@@ -322,6 +328,8 @@ async function restoreServerSettings(
   for (const [key, value] of Object.entries(server)) {
     if (PASSWORD_KEYS.has(key)) continue;
     if ((OPTION_KEYS as string[]).includes(key)) defaultOptions[key] = value;
+    else if (key === "disabledCommands")
+      rest[key] = resolveDisabledCommands(String(value ?? "").split(" "));
     else rest[key] = value;
   }
   const { defaultOptions: _ignored, ...currentRest } = current;

@@ -19,6 +19,8 @@ export const API_KEY_SCOPES = [
   "files:read",
   "files:write",
   "matches:read",
+  // Audit trail of the key's servers, secrets redacted
+  "audit:read",
 ] as const;
 
 export type ApiKeyScope = (typeof API_KEY_SCOPES)[number];
@@ -47,6 +49,7 @@ export const API_KEY_SCOPE_DESCRIPTIONS: Record<ApiKeyScope, string> = {
   "files:write":
     "Create, change, move and delete files on the dedicated server",
   "matches:read": "Recorded matches",
+  "audit:read": "Audit log entries, secrets redacted",
 };
 
 // Every token starts with this, so leaked keys are easy to recognise and scan for

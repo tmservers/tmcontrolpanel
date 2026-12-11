@@ -1,6 +1,7 @@
 import { z } from "zod/v4";
 import { defineEndpoint } from "./endpoint";
 import {
+  AuditLogSchema,
   CurrentMapsSchema,
   dataOf,
   FileEntrySchema,
@@ -1196,6 +1197,46 @@ export const getMatch = defineEndpoint({
   response: dataOf(MatchDetailSchema),
 });
 
+// Exact action, or a prefix such as server.players.* for a whole family
+const auditAction = z
+  .string()
+  .regex(/^[a-z0-9_-]+(\.[a-z0-9_:-]+)*(\.\*)?$/)
+  .max(100)
+  .meta({ example: "server.settings.edit" });
+
+export const listAuditLogs = defineEndpoint({
+  id: "listAuditLogs",
+  method: "get",
+  path: "/servers/{serverId}/audit-logs",
+  scope: "audit:read",
+  tag: "Audit logs",
+  summary: "List the server's audit log, newest first",
+  description:
+    "Entries the panel shows for this server, with secrets redacted. Changes made through an API key name the key in via.",
+  params: serverParams,
+  query: paginationQuery
+    .extend({
+      actor: playerLogin.optional().meta({
+        description: "Login of the panel user who made the change",
+      }),
+      action: auditAction.optional(),
+      from: z.iso
+        .datetime({ offset: true })
+        .optional()
+        .meta({ description: "Only entries at or after this time" }),
+      to: z.iso
+        .datetime({ offset: true })
+        .optional()
+        .meta({ description: "Only entries before this time" }),
+    })
+    .refine((q) => !q.from || !q.to || Date.parse(q.from) < Date.parse(q.to), {
+      message: "from must be before to",
+      path: ["from"],
+    }),
+  status: 200,
+  response: pageOf(AuditLogSchema),
+});
+
 export const publicApiEndpoints = [
   getMeta,
   listServers,
@@ -1275,4 +1316,5 @@ export const publicApiEndpoints = [
   deleteFiles,
   listMatches,
   getMatch,
+  listAuditLogs,
 ] as const;

@@ -1,3 +1,5 @@
+import { redactSecrets } from "@/lib/audit-redact";
+import type { ServerAuditLog } from "@/services/database/audit-logs";
 import type { getMatchAs, MatchSummary } from "@/services/database/matches";
 import type { ModeScriptInfo } from "@/types/gbx";
 import type { ServerPlugin } from "@/types/gbx/server-plugin";
@@ -6,6 +8,7 @@ import type { InstalledPlugin } from "@/types/plugins/catalog";
 import type { Maps } from "@tmcontrolpanel/db";
 import type { PlayerInfo, SMapInfo } from "@tmcontrolpanel/shared";
 import type {
+  ApiAuditLog,
   ApiInstalledPlugin,
   ApiJukeboxEntry,
   ApiListedPlayer,
@@ -164,5 +167,20 @@ export function toApiServerScriptPlugin(
       default: String(d.Default),
     })),
     values: plugin.SettingsValues ?? {},
+  };
+}
+
+// Details go through the same redaction as the panel; nothing else in an entry holds secrets
+export function toApiAuditLog(log: ServerAuditLog): ApiAuditLog {
+  return {
+    id: log.id,
+    action: log.action,
+    actor: log.user
+      ? { login: log.user.login, nickName: log.user.nickName }
+      : null,
+    via: log.apiKey?.name ?? null,
+    details: redactSecrets(log.details ?? null),
+    error: log.error,
+    createdAt: log.createdAt.toISOString(),
   };
 }

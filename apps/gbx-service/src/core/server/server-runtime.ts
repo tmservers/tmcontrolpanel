@@ -482,6 +482,7 @@ export class ServerRuntime {
       jukebox: new Jukebox(serverId, deps.jukebox, gbx, log),
       clock,
       log,
+      onMapLoaded: notifier ? (map) => notifier.mapLoaded(map) : undefined,
     });
 
     bus.on("playerConnect", (player) =>

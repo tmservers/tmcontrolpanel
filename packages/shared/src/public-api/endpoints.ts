@@ -1,7 +1,9 @@
 import { z } from "zod/v4";
+import { WEBHOOK_EVENTS, WEBHOOK_TYPES } from "../webhooks";
 import { defineEndpoint } from "./endpoint";
 import {
   AuditLogSchema,
+  CreatedWebhookSchema,
   CurrentMapsSchema,
   dataOf,
   FileEntrySchema,
@@ -39,6 +41,9 @@ import {
   SnapshotSummarySchema,
   uidOrderBody,
   userDataPath,
+  webhookEvent,
+  WebhookSchema,
+  WebhookTestResultSchema,
 } from "./schemas";
 import { statusEndpoints } from "./status";
 
@@ -1483,6 +1488,191 @@ export const cloneSnapshot = defineEndpoint({
   response: dataOf(SnapshotApplyResultSchema),
 });
 
+const webhookName = z.string().trim().min(1).max(100);
+const webhookUrl = z.string().trim().min(1).max(2048).meta({
+  description:
+    "Discord: a https://discord.com/api/webhooks/... URL. Generic: any public http(s) URL; private addresses are refused at delivery.",
+});
+const webhookEvents = z.array(webhookEvent).min(1).max(WEBHOOK_EVENTS.length);
+const createWebhookBody = z.object({
+  name: webhookName,
+  type: z.enum(WEBHOOK_TYPES),
+  url: webhookUrl,
+  events: webhookEvents,
+});
+const updateWebhookBody = z.object({
+  name: webhookName.optional(),
+  url: webhookUrl.optional(),
+  events: webhookEvents.optional(),
+  enabled: z.boolean().optional(),
+});
+const groupParams = z.object({ groupId: resourceId });
+const serverWebhookParams = serverParams.extend({ webhookId: resourceId });
+const groupWebhookParams = groupParams.extend({ webhookId: resourceId });
+
+const GROUP_ONLY = "Only keys of this group can manage its webhooks.";
+const CREATE_NOTE =
+  "Generic webhooks get a signing secret, returned once in this response. The URL is never returned again.";
+const PATCH_NOTE = "Fields left out keep their value.";
+const TEST_NOTE =
+  "Sends a webhook.test delivery now and reports the target's answer.";
+
+export const listServerWebhooks = defineEndpoint({
+  id: "listServerWebhooks",
+  method: "get",
+  path: "/servers/{serverId}/webhooks",
+  scope: "webhooks:read",
+  tag: "Webhooks",
+  summary: "List a server's webhooks",
+  description: "Group webhooks that also fire for the server are not listed.",
+  params: serverParams,
+  status: 200,
+  response: dataOf(z.array(WebhookSchema)),
+});
+
+export const createServerWebhook = defineEndpoint({
+  id: "createServerWebhook",
+  method: "post",
+  path: "/servers/{serverId}/webhooks",
+  scope: "webhooks:write",
+  tag: "Webhooks",
+  summary: "Create a server webhook",
+  description: CREATE_NOTE,
+  params: serverParams,
+  body: createWebhookBody,
+  status: 201,
+  response: dataOf(CreatedWebhookSchema),
+});
+
+export const getServerWebhook = defineEndpoint({
+  id: "getServerWebhook",
+  method: "get",
+  path: "/servers/{serverId}/webhooks/{webhookId}",
+  scope: "webhooks:read",
+  tag: "Webhooks",
+  summary: "Get a server webhook",
+  params: serverWebhookParams,
+  status: 200,
+  response: dataOf(WebhookSchema),
+});
+
+export const updateServerWebhook = defineEndpoint({
+  id: "updateServerWebhook",
+  method: "patch",
+  path: "/servers/{serverId}/webhooks/{webhookId}",
+  scope: "webhooks:write",
+  tag: "Webhooks",
+  summary: "Change a server webhook",
+  description: PATCH_NOTE,
+  params: serverWebhookParams,
+  body: updateWebhookBody,
+  status: 200,
+  response: dataOf(WebhookSchema),
+});
+
+export const deleteServerWebhook = defineEndpoint({
+  id: "deleteServerWebhook",
+  method: "delete",
+  path: "/servers/{serverId}/webhooks/{webhookId}",
+  scope: "webhooks:write",
+  tag: "Webhooks",
+  summary: "Delete a server webhook",
+  params: serverWebhookParams,
+  status: 204,
+});
+
+export const testServerWebhook = defineEndpoint({
+  id: "testServerWebhook",
+  method: "post",
+  path: "/servers/{serverId}/webhooks/{webhookId}/test",
+  scope: "webhooks:write",
+  tag: "Webhooks",
+  summary: "Send a test delivery to a server webhook",
+  description: TEST_NOTE,
+  params: serverWebhookParams,
+  status: 200,
+  response: dataOf(WebhookTestResultSchema),
+});
+
+export const listGroupWebhooks = defineEndpoint({
+  id: "listGroupWebhooks",
+  method: "get",
+  path: "/groups/{groupId}/webhooks",
+  scope: "webhooks:read",
+  tag: "Webhooks",
+  summary: "List a group's webhooks",
+  description: `They fire for every server in the group. ${GROUP_ONLY}`,
+  params: groupParams,
+  status: 200,
+  response: dataOf(z.array(WebhookSchema)),
+});
+
+export const createGroupWebhook = defineEndpoint({
+  id: "createGroupWebhook",
+  method: "post",
+  path: "/groups/{groupId}/webhooks",
+  scope: "webhooks:write",
+  tag: "Webhooks",
+  summary: "Create a group webhook",
+  description: `${CREATE_NOTE} ${GROUP_ONLY}`,
+  params: groupParams,
+  body: createWebhookBody,
+  status: 201,
+  response: dataOf(CreatedWebhookSchema),
+});
+
+export const getGroupWebhook = defineEndpoint({
+  id: "getGroupWebhook",
+  method: "get",
+  path: "/groups/{groupId}/webhooks/{webhookId}",
+  scope: "webhooks:read",
+  tag: "Webhooks",
+  summary: "Get a group webhook",
+  description: GROUP_ONLY,
+  params: groupWebhookParams,
+  status: 200,
+  response: dataOf(WebhookSchema),
+});
+
+export const updateGroupWebhook = defineEndpoint({
+  id: "updateGroupWebhook",
+  method: "patch",
+  path: "/groups/{groupId}/webhooks/{webhookId}",
+  scope: "webhooks:write",
+  tag: "Webhooks",
+  summary: "Change a group webhook",
+  description: `${PATCH_NOTE} ${GROUP_ONLY}`,
+  params: groupWebhookParams,
+  body: updateWebhookBody,
+  status: 200,
+  response: dataOf(WebhookSchema),
+});
+
+export const deleteGroupWebhook = defineEndpoint({
+  id: "deleteGroupWebhook",
+  method: "delete",
+  path: "/groups/{groupId}/webhooks/{webhookId}",
+  scope: "webhooks:write",
+  tag: "Webhooks",
+  summary: "Delete a group webhook",
+  description: GROUP_ONLY,
+  params: groupWebhookParams,
+  status: 204,
+});
+
+export const testGroupWebhook = defineEndpoint({
+  id: "testGroupWebhook",
+  method: "post",
+  path: "/groups/{groupId}/webhooks/{webhookId}/test",
+  scope: "webhooks:write",
+  tag: "Webhooks",
+  summary: "Send a test delivery to a group webhook",
+  description: `${TEST_NOTE} ${GROUP_ONLY}`,
+  params: groupWebhookParams,
+  status: 200,
+  response: dataOf(WebhookTestResultSchema),
+});
+
 export const publicApiEndpoints = [
   getMeta,
   listServers,
@@ -1578,4 +1768,16 @@ export const publicApiEndpoints = [
   compareSnapshots,
   restoreSnapshot,
   cloneSnapshot,
+  listServerWebhooks,
+  createServerWebhook,
+  getServerWebhook,
+  updateServerWebhook,
+  deleteServerWebhook,
+  testServerWebhook,
+  listGroupWebhooks,
+  createGroupWebhook,
+  getGroupWebhook,
+  updateGroupWebhook,
+  deleteGroupWebhook,
+  testGroupWebhook,
 ] as const;

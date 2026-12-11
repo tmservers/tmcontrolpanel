@@ -120,6 +120,15 @@ export function toDiscordMessage(payload: WebhookPayload): DiscordMessage {
         );
       break;
     }
+    case "map.changed":
+      title = "Map changed";
+      color = 0x9b59b6;
+      description = safe(d.mapName ?? d.mapUid);
+      if (d.previousMapUid)
+        fields = [
+          field("Previous map", safe(d.previousMapName ?? d.previousMapUid)),
+        ];
+      break;
     case "record.new":
       title = "New server record";
       color = 0xf1c40f;

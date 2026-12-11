@@ -78,4 +78,31 @@ describe("ServerNotifier", () => {
       ["player.banned", { login: "bad", reason: "rule", blacklisted: true }],
     ]);
   });
+  it("emits map.changed for a different map only, with the previous one", () => {
+    const ctx = setup();
+    const map = (UId: string, Name: string) => ({ UId, Name }) as never;
+    ctx.notifier.mapLoaded(map("uid-1", "First"));
+    ctx.notifier.mapLoaded(map("uid-1", "First"));
+    ctx.notifier.mapLoaded(map("uid-2", ""));
+    expect(ctx.emit.mock.calls.map((call) => [call[2], call[3]])).toEqual([
+      [
+        "map.changed",
+        {
+          mapUid: "uid-1",
+          mapName: "First",
+          previousMapUid: null,
+          previousMapName: null,
+        },
+      ],
+      [
+        "map.changed",
+        {
+          mapUid: "uid-2",
+          mapName: null,
+          previousMapUid: "uid-1",
+          previousMapName: "First",
+        },
+      ],
+    ]);
+  });
 });

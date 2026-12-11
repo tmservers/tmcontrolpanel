@@ -68,6 +68,8 @@ Every key has one or more scopes:
 | `tasks:write`     | Creating, changing, enabling, disabling, deleting and running scheduled tasks                                                                        |
 | `snapshots:read`  | Configuration snapshots and comparisons, without passwords or secret plugin settings                                                                 |
 | `snapshots:write` | Taking snapshots, restoring them, and cloning them onto other servers the key reaches                                                                |
+| `webhooks:read`   | Webhooks of the key's server or group and their events, with masked URLs                                                                             |
+| `webhooks:write`  | Creating, changing, testing and deleting webhooks of the key's server or group                                                                       |
 
 `GET /api/v1/servers` works with any key.
 
@@ -78,6 +80,19 @@ Some panel actions are not in the API: reconnecting or disconnecting the panel f
 Scheduled tasks and snapshots follow the panel's rules: they act as the key's creator, need a server admin's role, and are audited under the same actions (`server.scheduled-tasks.*`, `server.snapshots.*`). Restoring or cloning a snapshot overwrites live configuration, so the body must include `"confirm": true`; both take an automatic snapshot first and never touch passwords. Cloning needs a key that reaches the target server as well, so only a group key can clone between its servers. Snapshot contents and comparisons show secret plugin settings as `[redacted]`.
 
 Installing or updating a plugin through the API needs the same consent as the panel: list every capability the version asks for in `acceptedCapabilities`. Private uploaded plugins are installed and updated in the panel only.
+
+### Webhooks
+
+With `webhooks:read` and `webhooks:write` a key manages the webhooks described in [Outbound webhooks](webhooks.md):
+
+| Endpoint                                            | Who                                                     |
+| --------------------------------------------------- | ------------------------------------------------------- |
+| `/servers/{serverId}/webhooks[/{webhookId}[/test]]` | Server keys, and group keys for any server in the group |
+| `/groups/{groupId}/webhooks[/{webhookId}[/test]]`   | Only keys of that group                                 |
+
+Each has `GET` (list) and `POST` (create) on the collection, `GET`, `PATCH` and `DELETE` on a webhook, and `POST …/test` to send a test delivery. A webhook is only reachable under the server or group it belongs to; group webhooks are not listed under a server.
+
+Webhook URLs are never returned, only their scheme and host (`https://discord.com/…`), because the path often holds a token. Creating a generic webhook returns its signing secret once, in `secret`; store it then. Deleting is a soft delete, and changes are audited like panel changes. Webhooks created with an OAuth client carry its `clientId` and show "Managed by" in the panel.
 
 ### Managing keys
 
@@ -177,8 +192,8 @@ Errors have one shape:
 | ------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
 | 400    | Invalid path, query or body; `issues` lists each problem                                                                                        |
 | 401    | Missing, unknown, revoked or expired key, or the key's creator lost access                                                                      |
-| 403    | The key lacks the scope, or cannot reach this server                                                                                            |
-| 404    | Not found, for example a match of another server or a map not on the server                                                                     |
+| 403    | The key lacks the scope, or cannot reach this server or group                                                                                   |
+| 404    | Not found, for example a match or webhook of another server, or a map not on the server                                                         |
 | 409    | The request conflicts with the server's state, such as removing its last map, running a disabled task or a snapshot restore already in progress |
 | 413    | Body over 64 KB, or 16 MB for file contents                                                                                                     |
 | 422    | The dedicated server refused the call; `message` has its reason                                                                                 |

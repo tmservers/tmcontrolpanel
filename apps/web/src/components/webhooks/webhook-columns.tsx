@@ -23,6 +23,16 @@ export const createWebhookColumns = (
     header: ({ column }) => (
       <DataTableColumnHeader column={column} title="Name" />
     ),
+    cell: ({ row }) => (
+      <div className="flex flex-col">
+        <span>{row.original.name}</span>
+        {row.original.clientId && (
+          <span className="text-xs text-muted-foreground">
+            Managed by {row.original.clientId}
+          </span>
+        )}
+      </div>
+    ),
   },
   {
     accessorKey: "type",

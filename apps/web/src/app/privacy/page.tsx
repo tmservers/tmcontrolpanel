@@ -113,7 +113,7 @@ const cookieRows: [ReactNode, ReactNode][] = [
   [<Code key="c">sidebar_state</Code>, "Whether the sidebar is open."],
   [
     "Local and session storage",
-    "Your theme, the state of the menu, and your Codriver chat for as long as the tab is open.",
+    "Your theme, the state of the menu, the last 5 things you picked in the command palette, and your Codriver chat for as long as the tab is open.",
   ],
   ["Cloudflare", "May set a cookie of its own to filter out bots and attacks."],
 ];
@@ -128,9 +128,18 @@ const retentionRows: [ReactNode, ReactNode][] = [
     "Until you unlink it, or 180 days without being used",
   ],
   [
-    "Player sessions and chat",
-    "Removed when their server is removed from the panel",
+    "Stored chat of a server",
+    "Removed earlier when the server is removed from the panel",
   ],
+  [
+    "Player sessions",
+    "Until you delete your account or ask us to remove them, even if the server is gone",
+  ],
+  [
+    "Machines of match events",
+    "Deleted with everything on them after the match. Recorded results stay in the panel",
+  ],
+  ["Match setups, including guest lists", "Until an admin deletes them"],
   [
     "Results, bans and the action log",
     "As long as the panel exists, as part of each server's history",
@@ -157,7 +166,7 @@ export default function PrivacyPage() {
           <h1 className="text-3xl font-bold tracking-tight text-foreground">
             Privacy policy
           </h1>
-          <p>Effective from 3 December 2026</p>
+          <p>Effective from 11 December 2026</p>
           <p>
             {SITE_NAME} is used to run Trackmania servers, so it handles data
             about two groups of people: players on those servers, and people who
@@ -179,7 +188,7 @@ export default function PrivacyPage() {
             </li>
             <li>No analytics, no ads, no tracking cookies, no selling data.</li>
             <li>
-              Everything is hosted in Germany, with Cloudflare in front of it.
+              {SITE_NAME} is hosted in Germany, with Cloudflare in front of it.
             </li>
           </List>
         </div>
@@ -231,11 +240,30 @@ export default function PrivacyPage() {
             </li>
           </List>
           <p>
-            This is visible to the admins and moderators of the server or its
-            group. Results can also appear in-game, in Discord channels the
-            admins hook up, or at result services like eCircuitMania when admins
-            submit them. We rely on legitimate interest here: servers can&apos;t
-            run, show standings or stay fair without it.
+            The game server runs on a machine its admins picked: at a cloud
+            provider or on a machine of their own, possibly outside the EU. Your
+            game connects to that machine directly, so it sees your IP address,
+            and it keeps its own files such as logs, replays, and guest and ban
+            lists. A server controller like PyPlanet or EvoSC on the same
+            machine has a database of its own with player names and times. Saved
+            match setups in the panel include the logins on the guest list.
+          </p>
+          <p>
+            Admins can also turn on a public status page for a server. Anyone
+            with the link, or visiting a website that embeds it, can then see
+            whether the server is online, the map and the number of players. If
+            the admins leave those sections on, it also shows the nicknames of
+            online players, the live leaderboard, recent matches and server
+            records. Logins and account ids are never shown, and we ask search
+            engines not to list these pages.
+          </p>
+          <p>
+            Beyond that, your data is visible to the admins and moderators of
+            the server or its group. Results can also appear in-game, in Discord
+            channels the admins hook up, or at result services like
+            eCircuitMania when admins submit them. We rely on legitimate
+            interest here: servers can&apos;t run, show standings or stay fair
+            without it.
           </p>
         </Section>
 
@@ -255,14 +283,17 @@ export default function PrivacyPage() {
               you completed the tour.
             </li>
             <li>
-              Whatever you set up: servers, groups, maps, settings, snapshots,
-              plugins, files and scheduled tasks. API keys are stored as a hash
-              only; webhook URLs and secrets and Hetzner tokens are encrypted.
+              Whatever you set up: servers, groups, maps, settings, keyboard
+              shortcuts, snapshots, plugins, files, scheduled tasks, cloud
+              projects and match events. API keys are stored as a hash only.
+              Webhook URLs and secrets, cloud provider keys, SSH keys, and
+              server and match passwords are encrypted. A root password you
+              enter to register your own VPS is used once and not stored.
             </li>
             <li>Notifications sent to you.</li>
             <li>
               An action log recording who changed what and when. Admins of a
-              server, group or Hetzner project can read the entries for it,
+              server, group or cloud project can read the entries for it,
               including names.
             </li>
             <li>
@@ -319,9 +350,18 @@ export default function PrivacyPage() {
           <List>
             <li>
               <span className="text-foreground">Hetzner</span> (Germany): hosts
-              the panel and database.{" "}
+              the panel and database. Also runs game servers, in the location
+              the admins of a cloud project choose.{" "}
               <span className="text-foreground">Contabo</span> (Germany): runs a
               standby copy and stores backups.
+            </li>
+            <li>
+              <span className="text-foreground">Amazon Web Services</span>: runs
+              game servers for cloud projects that use Lightsail or EC2, under
+              the AWS account of the project&apos;s admins and in the region
+              they choose, which can be outside the EU. Amazon is a US company
+              certified under the EU-US Data Privacy Framework. The panel and
+              its database don&apos;t run there.
             </li>
             <li>
               <span className="text-foreground">Cloudflare</span>: all traffic,

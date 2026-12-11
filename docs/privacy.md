@@ -1,6 +1,6 @@
 # Privacy
 
-Last updated: 30/11/2026
+Last updated: 11/12/2026
 
 This notice explains how TMControlPanel handles personal information when you use TMControlPanel or play on the Trackmania servers it manages. TMControlPanel is self-hosted software; the operator of this installation determines how it is configured and how information is used.
 
@@ -35,15 +35,19 @@ The following features depend on this installation's configuration:
 - **Chat log:** if enabled per server, player chat messages (server, login, nickname, message text, and timestamp) are stored in the panel database; slash commands are excluded and messages are limited to 1,000 characters. Server moderators and admins, directly or through a group, can read them. The default retention is 30 days and can be configured from 1 to 365 days.
 - **Player sessions:** when a player joins or leaves a server, the panel stores the server, login, nickname, and join, last-seen, and leave times. Player profiles use these sessions to show known nicknames, first and last seen, and playtime per server, combined with records, match results, moderation history, and stored chat. Users only see this information for servers they can open; moderation history and chat are shown only for servers and groups they moderate.
 
+- **Cloud servers and match events:** game servers can run at Hetzner, Amazon Web Services or on an administrator's own machine, in the region that administrator chooses, which can be outside the EU. Players connect to that machine directly, so it processes their IP address. Cloud provider keys, SSH keys and match server passwords are stored encrypted in the panel database. Saved match setups include the logins on the guest list. A match event's machine is deleted with everything on it after the match; recorded results stay in the panel.
+- **Server controllers:** a third-party controller such as PyPlanet, EvoSC, MiniControl or ManiaControl runs next to the game server and can keep its own database with player names and times on that machine.
+- **Public status pages:** if a server admin enables one, anyone with the link can see whether the server is online, its current map and the player count. Depending on the settings, the page also shows nicknames of online players, the live leaderboard, recent matches and server records. Logins and account identifiers are not shown. Off by default.
+
 ## Who can access information
 
-Panel administrators and other authorized users can access information according to their permissions. Player names and results may also be visible in-game or through public groups and shared records, depending on server and panel settings. Hosting providers and enabled external services process information needed to deliver their functions.
+Panel administrators and other authorized users can access information according to their permissions. Player names and results may also be visible in-game or through public groups, public status pages and shared records, depending on server and panel settings. Hosting providers and enabled external services process information needed to deliver their functions.
 
 ## How long information is kept
 
 Disabling an account or removing an item from view does not necessarily erase its underlying records. Some records are marked as deleted and remain stored until separately removed. Backups may retain earlier copies according to 30 days.
 
-Chat messages older than the server's configured retention period are deleted hourly, including after chat logging is turned off. Deleting a server also deletes its chat messages and player sessions. Player sessions are otherwise kept until removed.
+Chat messages older than the server's configured retention period are deleted hourly, including after chat logging is turned off. Deleting a server also deletes its chat messages. Player sessions are kept until the player deletes their account or they are removed on request.
 
 ## Your choices and requests
 

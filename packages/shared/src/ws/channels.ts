@@ -3,10 +3,14 @@ import { DetailedPlayerChat } from "../types/gbx";
 import { ActiveRound, LiveInfo, PlayerRound, Team } from "../types/live";
 import { NotificationDto, PlayerInfo, ServerInfo } from "../types/server";
 
-// Wire format of every socket message: { type, data }
+// Bumped only for breaking changes to the messages below; additive fields keep the version
+export const WS_PROTOCOL_VERSION = 1;
+
+// Wire format of every socket message: { type, data, v }; the GBX service adds v when sending
 export interface WsMessage<TType extends string, TData> {
   type: TType;
   data: TData;
+  v?: number;
 }
 
 export const wsPaths = {

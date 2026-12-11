@@ -1,9 +1,10 @@
+import { signWsTicket } from "@tmcontrolpanel/shared";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import WebSocket from "ws";
 import { TicketVerifier } from "../../src/http/ws/ticket-verifier";
 import { flush } from "../fakes/clock";
 import { player } from "../fakes/harness";
-import { createApp, ticketFor } from "./app-fixture";
+import { claims, createApp, TICKET_SECRET, ticketFor } from "./app-fixture";
 
 type Fixture = Awaited<ReturnType<typeof createApp>>;
 let current: Fixture | null = null;
@@ -25,9 +26,9 @@ async function setup(options: Parameters<typeof createApp>[0] = {}) {
 }
 
 interface Connection {
-  messages: { type: string; data: any }[];
+  messages: { type: string; data: any; v?: number }[];
   closed: Promise<number>;
-  next(type?: string): Promise<{ type: string; data: any }>;
+  next(type?: string): Promise<{ type: string; data: any; v?: number }>;
 }
 
 function connect(
@@ -36,7 +37,7 @@ function connect(
 ): Connection {
   const socket = new WebSocket(url, { headers });
   sockets.push(socket);
-  const messages: { type: string; data: any }[] = [];
+  const messages: { type: string; data: any; v?: number }[] = [];
   const waiters: (() => void)[] = [];
   socket.on("message", (raw) => {
     messages.push(JSON.parse(String(raw)));
@@ -189,6 +190,31 @@ describe("ws authentication", () => {
       Origin: "https://panel.test",
     });
     expect((await good.next()).type).toBe("servers");
+  });
+
+  it("lets clients without an Origin header through the allowlist", async () => {
+    const { base } = await setup({ allowedOrigins: ["https://panel.test"] });
+    const integration = connect(
+      `${base}/ws/servers?ticket=${await ticketFor()}`,
+    );
+    expect((await integration.next()).type).toBe("servers");
+  });
+
+  it("accepts a path-bound ticket only on its own channel", async () => {
+    const { base } = await setup();
+    const bound = () =>
+      signWsTicket(claims(viewer), TICKET_SECRET, 60, {
+        path: "/ws/live/server-1",
+      });
+    expect(
+      await connect(`${base}/ws/players/server-1?ticket=${await bound()}`)
+        .closed,
+    ).toBe(4401);
+    expect(
+      await connect(`${base}/ws/notifications?ticket=${await bound()}`).closed,
+    ).toBe(4401);
+    const live = connect(`${base}/ws/live/server-1?ticket=${await bound()}`);
+    expect((await live.next("beginMatch")).v).toBe(1);
   });
 });
 

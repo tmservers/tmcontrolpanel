@@ -1,4 +1,5 @@
 import rateLimit from "@fastify/rate-limit";
+import { WS_PROTOCOL_VERSION } from "@tmcontrolpanel/shared";
 import type { FastifyInstance } from "fastify";
 import type { WebSocket } from "ws";
 import type { ServerGateway } from "../../core/cluster/gateway";
@@ -9,7 +10,8 @@ import type { TicketVerifier } from "./ticket-verifier";
 export interface WsRouteOptions {
   gateway: ServerGateway;
   tickets: TicketVerifier;
-  // Browser origins allowed to open sockets; empty allows any
+  // Browser origins allowed to open sockets; empty allows any. Clients without an Origin
+  // header (integrations, not browsers) still need a valid ticket.
   allowedOrigins: string[];
   heartbeatMs: number;
   // Permissions are only checked on connect, so every socket is closed after about this long
@@ -59,9 +61,11 @@ export async function wsRoutes(app: FastifyInstance, opts: WsRouteOptions) {
       };
 
       const origin = request.headers.origin;
+      // Browsers always send Origin on a socket handshake, so a missing one is not a browser
       if (
+        origin &&
         opts.allowedOrigins.length > 0 &&
-        (!origin || !opts.allowedOrigins.includes(origin))
+        !opts.allowedOrigins.includes(origin)
       ) {
         return close(CloseCode.Forbidden, "Origin not allowed");
       }
@@ -72,7 +76,8 @@ export async function wsRoutes(app: FastifyInstance, opts: WsRouteOptions) {
 
       let claims;
       try {
-        claims = await opts.tickets.verify(ticket);
+        const path = (request.raw.url ?? "").split("?")[0];
+        claims = await opts.tickets.verify(ticket, path);
       } catch (error) {
         request.log.debug({ err: error }, "Rejected WS ticket");
         return close(CloseCode.Unauthorized, "Invalid ticket");
@@ -86,7 +91,7 @@ export async function wsRoutes(app: FastifyInstance, opts: WsRouteOptions) {
           gateway: opts.gateway,
           send: (message) => {
             if (socket.readyState !== socket.OPEN) return;
-            socket.send(JSON.stringify(message));
+            socket.send(JSON.stringify({ ...message, v: WS_PROTOCOL_VERSION }));
             wsSent.inc(labels);
           },
           close,

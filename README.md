@@ -125,7 +125,7 @@ The live pages, notifications and the server list connect from the browser strai
 - **Plain setup:** publish `3100` and use `ws://<host>:3100`.
 - **HTTPS:** a page served over HTTPS may only open `wss://` sockets. Put a TLS-terminating reverse proxy in front of the service and set `GBX_SERVICE_WS_URL=wss://...`. The proxy must pass WebSocket upgrades.
 - **Only expose `/ws/*` and `/health`.** The `/internal/*` routes are protected by `GBX_SERVICE_TOKEN` but are meant for the web container only; keep them off the public internet.
-- Add the web app's public origin (for example `https://panel.example.com`) to `WS_ALLOWED_ORIGINS`. A socket from another origin is closed with code 4403. An empty value allows any origin.
+- Add the web app's public origin (for example `https://panel.example.com`) to `WS_ALLOWED_ORIGINS`. A socket from another origin is closed with code 4403. An empty value allows any origin. Sockets without an `Origin` header, such as public API integrations, are not browsers and only need a valid ticket.
 
 ### Example: Nginx Proxy Manager
 

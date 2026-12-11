@@ -9,6 +9,8 @@ export interface VerifiedWsTicket {
   ticketId: string;
   expiresAt: number;
   claims: SessionClaims;
+  // Set on tickets bound to one channel path, such as public API live tickets
+  path?: string;
 }
 
 // Shortest accepted value for GBX_SERVICE_TOKEN and WS_TICKET_SECRET
@@ -16,7 +18,9 @@ export const MIN_SECRET_LENGTH = 32;
 
 function encodeSecret(secret: string): Uint8Array {
   if (secret.length < MIN_SECRET_LENGTH) {
-    throw new Error(`WS ticket secret must be at least ${MIN_SECRET_LENGTH} characters`);
+    throw new Error(
+      `WS ticket secret must be at least ${MIN_SECRET_LENGTH} characters`,
+    );
   }
   return new TextEncoder().encode(secret);
 }
@@ -26,8 +30,9 @@ export async function signWsTicket(
   claims: SessionClaims,
   secret: string,
   ttlSeconds = WS_TICKET_TTL_SECONDS,
+  options: { path?: string } = {},
 ): Promise<string> {
-  return new SignJWT({ claims })
+  return new SignJWT({ claims, ...(options.path && { path: options.path }) })
     .setProtectedHeader({ alg: "HS256" })
     .setIssuer(WS_TICKET_ISSUER)
     .setAudience(WS_TICKET_AUDIENCE)
@@ -56,5 +61,6 @@ export async function verifyWsTicket(
     ticketId: payload.jti,
     expiresAt: payload.exp * 1000,
     claims: sessionClaimsSchema.parse(payload.claims),
+    ...(typeof payload.path === "string" && { path: payload.path }),
   };
 }

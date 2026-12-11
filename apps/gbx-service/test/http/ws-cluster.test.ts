@@ -130,7 +130,7 @@ describe("WebSocket channels over ClusterGateway", () => {
       clusterKeys.globalEvents,
       JSON.stringify({ event: "handover", ...data }),
     );
-    expect(await connection.next()).toEqual({ type: "handover", data });
+    expect(await connection.next()).toEqual({ v: 1, type: "handover", data });
     expect(
       connection.messages.filter((message) => message.type === "handover"),
     ).toHaveLength(1);
@@ -142,11 +142,13 @@ describe("WebSocket channels over ClusterGateway", () => {
       `${base}/ws/players/${SERVER_ID}?ticket=${await ticketFor()}`,
     );
     expect(await connection.next()).toEqual({
+      v: 1,
       type: "playerList",
       data: h.runtime.snapshot().activePlayers,
     });
     await h.callback("ManiaPlanet.PlayerDisconnect", ["p1", ""]);
     expect(await connection.next()).toEqual({
+      v: 1,
       type: "playerDisconnect",
       data: { login: "p1" },
     });
@@ -172,10 +174,12 @@ describe("WebSocket channels over ClusterGateway", () => {
     expect(connection.messages).toEqual([]);
     resolve(snapshot);
     expect(await connection.next()).toEqual({
+      v: 1,
       type: "playerList",
       data: snapshot.activePlayers,
     });
     expect(await connection.next()).toEqual({
+      v: 1,
       type: "playerDisconnect",
       data: { login: "p1" },
     });
@@ -196,6 +200,7 @@ describe("WebSocket channels over ClusterGateway", () => {
     await flush();
     expect(snapshotCall).toHaveBeenCalledOnce();
     expect(await connection.next()).toEqual({
+      v: 1,
       type: "playerList",
       data: snapshotCall.mock.results[0].value.activePlayers,
     });
@@ -222,7 +227,11 @@ describe("WebSocket channels over ClusterGateway", () => {
         workerId: "worker-ws",
       }),
     );
-    expect(await connection.next()).toEqual({ type: "playerList", data: [] });
+    expect(await connection.next()).toEqual({
+      v: 1,
+      type: "playerList",
+      data: [],
+    });
   });
 
   it("closes the socket with 1001 when the server is removed", async () => {
@@ -268,6 +277,7 @@ describe("WebSocket channels over ClusterGateway", () => {
       })}`,
     );
     expect(await connection.next()).toEqual({
+      v: 1,
       type: "servers",
       data: [
         {
@@ -292,6 +302,7 @@ describe("WebSocket channels over ClusterGateway", () => {
       `${base}/ws/servers?ticket=${await ticketFor({ groups: [{ id: "g", name: "Group", role: "Member", servers: [{ id: SERVER_ID, name: "Test Server" }] }] })}`,
     );
     expect(await connected.next()).toEqual({
+      v: 1,
       type: "servers",
       data: [
         {

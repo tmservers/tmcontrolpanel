@@ -15,11 +15,15 @@ export const PLAYERS_LIMIT = 200;
 
 const TEAM_MODES = new Set(["teams", "tmwt"]);
 
+// Same rule as the public API: the units digit is the spectator flag
+export function isSpectator(player: PlayerInfo): boolean {
+  return player.spectatorStatus % 10 !== 0;
+}
+
 export function toPublicPlayers(players: PlayerInfo[]): PublicStatusPlayer[] {
   return players.slice(0, PLAYERS_LIMIT).map((player) => ({
     name: player.nickName,
-    // Same rule as the public API: the units digit is the spectator flag
-    spectator: player.spectatorStatus % 10 !== 0,
+    spectator: isSpectator(player),
   }));
 }
 

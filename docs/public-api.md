@@ -61,6 +61,9 @@ Every key has one or more scopes:
 | `matches:read`   | Recorded matches and their records                                                                                                                   |
 | `audit:read`     | The audit log of the key's servers, secrets redacted                                                                                                 |
 | `live:read`      | Tickets for the live WebSocket channels: chat, map, match and server events; the `players` channel also needs `players:read`                         |
+| `status:read`    | Live status of servers (online state, player counts, current map and mode); the status page settings and link                                        |
+| `watchdog:read`  | Health watchdog settings and recent watchdog events                                                                                                  |
+| `watchdog:write` | Changing the health watchdog settings                                                                                                                |
 
 `GET /api/v1/servers` works with any key.
 
@@ -143,6 +146,13 @@ Times are in milliseconds and `-1` is a DNF. Names can contain Trackmania format
 - `from` and `to`: ISO 8601 times; `from` is inclusive, `to` exclusive.
 
 Values under secret-looking keys in `details` (passwords, secrets, tokens, API keys) are replaced with `[redacted]`. Changes made through an API key name the key in `via`; it is `null` for changes made in the panel.
+
+### Status and watchdog
+
+- `GET /servers/{serverId}/status` and `GET /servers/status?ids=a,b` answer from a cache of about 10 seconds, like the public status page. While the GBX service reports a server offline, no call reaches the dedicated server. The batch variant returns every server the key reaches when `ids` is left out, and answers `403` when any given ID is out of reach. `joinLink` is only filled for keys that also have `settings:read`, because it contains the server password.
+- `PUT /servers/{serverId}/watchdog` keeps the settings it is not given. A key cannot link a new cloud machine: pointing restart or power cycle at a different target needs a cloud project admin in the panel. Keeping an approved target and changing thresholds works.
+- `GET /servers/{serverId}/watchdog/events` reads the webhook delivery log, the only place watchdog events are stored. It holds only events that an enabled webhook of the server or its group subscribed to, for 7 days; `recorded` says whether any webhook subscribes. There is no endpoint to acknowledge an incident, because the watchdog has no way to silence one.
+- `GET /servers/{serverId}/status-page` needs `status:read`, since its link is meant to be shared. `PUT` needs `settings:write`, keeps the settings it is not given, and `regenerateSlug: true` gives the page a new link. The first save creates the page.
 
 ### Errors
 

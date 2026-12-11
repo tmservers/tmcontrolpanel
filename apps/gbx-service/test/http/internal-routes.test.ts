@@ -59,6 +59,7 @@ describe("status routes", () => {
         isConnected: true,
         isReconnecting: false,
         reconnectingAt: null,
+        connectedAt: expect.any(Number),
       },
     ]);
   });

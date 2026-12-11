@@ -23,6 +23,10 @@ export const API_KEY_SCOPES = [
   "audit:read",
   // Live WebSocket tickets; the players channel also needs players:read
   "live:read",
+  // Status, health watchdog and status page (#406)
+  "status:read",
+  "watchdog:read",
+  "watchdog:write",
 ] as const;
 
 export type ApiKeyScope = (typeof API_KEY_SCOPES)[number];
@@ -53,6 +57,10 @@ export const API_KEY_SCOPE_DESCRIPTIONS: Record<ApiKeyScope, string> = {
   "matches:read": "Recorded matches",
   "audit:read": "Audit log entries, secrets redacted",
   "live:read": "Live WebSocket tickets for chat, map, match and server events",
+  "status:read":
+    "Online state, player counts, current map and status page settings",
+  "watchdog:read": "Health watchdog settings and recent watchdog events",
+  "watchdog:write": "Change the health watchdog settings",
 };
 
 // Every token starts with this, so leaked keys are easy to recognise and scan for

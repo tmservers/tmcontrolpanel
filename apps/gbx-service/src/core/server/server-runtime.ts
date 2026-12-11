@@ -638,6 +638,7 @@ export class ServerRuntime {
       isConnected: this.connected,
       isReconnecting: reconnectAt !== null,
       reconnectingAt: reconnectAt,
+      connectedAt: this.connectedAt,
     };
   }
 

@@ -38,38 +38,44 @@ A key never grants more than its server or group. A key created by a panel admin
 
 Every key has one or more scopes:
 
-| Scope            | Allows                                                                                                                                               |
-| ---------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `server:read`    | Server info                                                                                                                                          |
-| `players:read`   | Connected players, bans, blacklist and guestlist                                                                                                     |
-| `players:write`  | Kicking, banning and forcing players to spectate; managing the blacklist and guestlist and their files; fake players                                 |
-| `maps:read`      | The map list, the current and next map, and the map files on the server                                                                              |
-| `maps:write`     | Adding, removing and reordering maps, also from Trackmania Exchange                                                                                  |
-| `jukebox:read`   | Jukebox contents                                                                                                                                     |
-| `jukebox:write`  | Queueing, removing and reordering maps, and clearing the jukebox                                                                                     |
-| `game:read`      | The game mode script, its settings and opponent visibility                                                                                           |
-| `game:write`     | Restarting, skipping, jumping and pausing; changing the game mode, its settings and opponent visibility; match settings files; points; script events |
-| `chat:read`      | The chat history                                                                                                                                     |
-| `chat:write`     | Sending chat messages, shown as `[Admin] <key name> (API key)`                                                                                       |
-| `commands:write` | Executing built-in and plugin chat commands as the key's creator                                                                                     |
-| `settings:read`  | Server settings and the join link, passwords included                                                                                                |
-| `settings:write` | Changing server settings, passwords included                                                                                                         |
-| `plugins:read`   | Installed plugins and their settings, without secrets; the dedicated server's script plugin                                                          |
-| `plugins:write`  | Installing marketplace plugins, enabling, configuring, updating and uninstalling plugins; the dedicated server's script plugin                       |
-| `files:read`     | Reading files on the dedicated server, configs included                                                                                              |
-| `files:write`    | Creating, changing, moving and deleting files on the dedicated server                                                                                |
-| `matches:read`   | Recorded matches and their records                                                                                                                   |
-| `audit:read`     | The audit log of the key's servers, secrets redacted                                                                                                 |
-| `live:read`      | Tickets for the live WebSocket channels: chat, map, match and server events; the `players` channel also needs `players:read`                         |
-| `status:read`    | Live status of servers (online state, player counts, current map and mode); the status page settings and link                                        |
-| `watchdog:read`  | Health watchdog settings and recent watchdog events                                                                                                  |
-| `watchdog:write` | Changing the health watchdog settings                                                                                                                |
+| Scope             | Allows                                                                                                                                               |
+| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `server:read`     | Server info                                                                                                                                          |
+| `players:read`    | Connected players, bans, blacklist and guestlist                                                                                                     |
+| `players:write`   | Kicking, banning and forcing players to spectate; managing the blacklist and guestlist and their files; fake players                                 |
+| `maps:read`       | The map list, the current and next map, and the map files on the server                                                                              |
+| `maps:write`      | Adding, removing and reordering maps, also from Trackmania Exchange                                                                                  |
+| `jukebox:read`    | Jukebox contents                                                                                                                                     |
+| `jukebox:write`   | Queueing, removing and reordering maps, and clearing the jukebox                                                                                     |
+| `game:read`       | The game mode script, its settings and opponent visibility                                                                                           |
+| `game:write`      | Restarting, skipping, jumping and pausing; changing the game mode, its settings and opponent visibility; match settings files; points; script events |
+| `chat:read`       | The chat history                                                                                                                                     |
+| `chat:write`      | Sending chat messages, shown as `[Admin] <key name> (API key)`                                                                                       |
+| `commands:write`  | Executing built-in and plugin chat commands as the key's creator                                                                                     |
+| `settings:read`   | Server settings and the join link, passwords included                                                                                                |
+| `settings:write`  | Changing server settings, passwords included                                                                                                         |
+| `plugins:read`    | Installed plugins and their settings, without secrets; the dedicated server's script plugin                                                          |
+| `plugins:write`   | Installing marketplace plugins, enabling, configuring, updating and uninstalling plugins; the dedicated server's script plugin                       |
+| `files:read`      | Reading files on the dedicated server, configs included                                                                                              |
+| `files:write`     | Creating, changing, moving and deleting files on the dedicated server                                                                                |
+| `matches:read`    | Recorded matches and their records                                                                                                                   |
+| `audit:read`      | The audit log of the key's servers, secrets redacted                                                                                                 |
+| `live:read`       | Tickets for the live WebSocket channels: chat, map, match and server events; the `players` channel also needs `players:read`                         |
+| `status:read`     | Live status of servers (online state, player counts, current map and mode); the status page settings and link                                        |
+| `watchdog:read`   | Health watchdog settings and recent watchdog events                                                                                                  |
+| `watchdog:write`  | Changing the health watchdog settings                                                                                                                |
+| `tasks:read`      | Scheduled tasks with their next run and last result                                                                                                  |
+| `tasks:write`     | Creating, changing, enabling, disabling, deleting and running scheduled tasks                                                                        |
+| `snapshots:read`  | Configuration snapshots and comparisons, without passwords or secret plugin settings                                                                 |
+| `snapshots:write` | Taking snapshots, restoring them, and cloning them onto other servers the key reaches                                                                |
 
 `GET /api/v1/servers` works with any key.
 
 `files:write` can rewrite any file below `UserData`, including the dedicated server's config with its passwords. Give it only to tools you trust as much as a server admin.
 
 Some panel actions are not in the API: reconnecting or disconnecting the panel from a dedicated server and resending manialinks need a panel-wide permission that keys never hold, and private plugin uploads are managed in the panel only.
+
+Scheduled tasks and snapshots follow the panel's rules: they act as the key's creator, need a server admin's role, and are audited under the same actions (`server.scheduled-tasks.*`, `server.snapshots.*`). Restoring or cloning a snapshot overwrites live configuration, so the body must include `"confirm": true`; both take an automatic snapshot first and never touch passwords. Cloning needs a key that reaches the target server as well, so only a group key can clone between its servers. Snapshot contents and comparisons show secret plugin settings as `[redacted]`.
 
 Installing or updating a plugin through the API needs the same consent as the panel: list every capability the version asks for in `acceptedCapabilities`. Private uploaded plugins are installed and updated in the panel only.
 
@@ -167,18 +173,18 @@ Errors have one shape:
 }
 ```
 
-| Status | Meaning                                                                      |
-| ------ | ---------------------------------------------------------------------------- |
-| 400    | Invalid path, query or body; `issues` lists each problem                     |
-| 401    | Missing, unknown, revoked or expired key, or the key's creator lost access   |
-| 403    | The key lacks the scope, or cannot reach this server                         |
-| 404    | Not found, for example a match of another server or a map not on the server  |
-| 409    | The request conflicts with the server's state, such as removing its last map |
-| 413    | Body over 64 KB, or 16 MB for file contents                                  |
-| 422    | The dedicated server refused the call; `message` has its reason              |
-| 429    | Rate limited; wait for the number of seconds in `Retry-After`                |
-| 500    | Unexpected failure                                                           |
-| 503    | The dedicated server is not connected, or the file manager cannot be reached |
+| Status | Meaning                                                                                                                                         |
+| ------ | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| 400    | Invalid path, query or body; `issues` lists each problem                                                                                        |
+| 401    | Missing, unknown, revoked or expired key, or the key's creator lost access                                                                      |
+| 403    | The key lacks the scope, or cannot reach this server                                                                                            |
+| 404    | Not found, for example a match of another server or a map not on the server                                                                     |
+| 409    | The request conflicts with the server's state, such as removing its last map, running a disabled task or a snapshot restore already in progress |
+| 413    | Body over 64 KB, or 16 MB for file contents                                                                                                     |
+| 422    | The dedicated server refused the call; `message` has its reason                                                                                 |
+| 429    | Rate limited; wait for the number of seconds in `Retry-After`                                                                                   |
+| 500    | Unexpected failure                                                                                                                              |
+| 503    | The dedicated server is not connected, or the file manager cannot be reached                                                                    |
 
 A server the key cannot reach and a server that does not exist both answer `403`.
 

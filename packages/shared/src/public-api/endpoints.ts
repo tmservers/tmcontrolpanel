@@ -22,6 +22,8 @@ import {
   PlayerSchema,
   pointsType,
   resourceId,
+  ScheduledTaskInputSchema,
+  ScheduledTaskSchema,
   ScriptInfoSchema,
   ScriptSettingsSchema,
   scriptSettingValue,
@@ -30,6 +32,11 @@ import {
   ServerScriptPluginSchema,
   ServerSettingsChangesSchema,
   ServerSettingsSchema,
+  SnapshotApplyResultSchema,
+  SnapshotComparisonSchema,
+  SnapshotSchema,
+  snapshotSections,
+  SnapshotSummarySchema,
   uidOrderBody,
   userDataPath,
 } from "./schemas";
@@ -1281,6 +1288,201 @@ export const createLiveTicket = defineEndpoint({
   ),
 });
 
+const taskParams = serverParams.extend({ taskId: resourceId });
+
+export const listScheduledTasks = defineEndpoint({
+  id: "listScheduledTasks",
+  method: "get",
+  path: "/servers/{serverId}/scheduled-tasks",
+  scope: "tasks:read",
+  tag: "Scheduled tasks",
+  summary: "List the server's scheduled tasks",
+  description: "Each with its next run and the result of its last run.",
+  params: serverParams,
+  status: 200,
+  response: dataOf(z.array(ScheduledTaskSchema)),
+});
+
+export const getScheduledTask = defineEndpoint({
+  id: "getScheduledTask",
+  method: "get",
+  path: "/servers/{serverId}/scheduled-tasks/{taskId}",
+  scope: "tasks:read",
+  tag: "Scheduled tasks",
+  summary: "Get a scheduled task",
+  params: taskParams,
+  status: 200,
+  response: dataOf(ScheduledTaskSchema),
+});
+
+export const createScheduledTask = defineEndpoint({
+  id: "createScheduledTask",
+  method: "post",
+  path: "/servers/{serverId}/scheduled-tasks",
+  scope: "tasks:write",
+  tag: "Scheduled tasks",
+  summary: "Create a scheduled task",
+  description: "A server can have at most 50 scheduled tasks.",
+  params: serverParams,
+  body: ScheduledTaskInputSchema,
+  status: 201,
+  response: dataOf(ScheduledTaskSchema),
+});
+
+export const updateScheduledTask = defineEndpoint({
+  id: "updateScheduledTask",
+  method: "put",
+  path: "/servers/{serverId}/scheduled-tasks/{taskId}",
+  scope: "tasks:write",
+  tag: "Scheduled tasks",
+  summary: "Replace a scheduled task",
+  description: "The next run is counted from now.",
+  params: taskParams,
+  body: ScheduledTaskInputSchema,
+  status: 200,
+  response: dataOf(ScheduledTaskSchema),
+});
+
+export const setScheduledTaskEnabled = defineEndpoint({
+  id: "setScheduledTaskEnabled",
+  method: "put",
+  path: "/servers/{serverId}/scheduled-tasks/{taskId}/enabled",
+  scope: "tasks:write",
+  tag: "Scheduled tasks",
+  summary: "Enable or disable a scheduled task",
+  params: taskParams,
+  body: z.object({ enabled: z.boolean() }),
+  status: 200,
+  response: dataOf(ScheduledTaskSchema),
+});
+
+export const runScheduledTask = defineEndpoint({
+  id: "runScheduledTask",
+  method: "post",
+  path: "/servers/{serverId}/scheduled-tasks/{taskId}/run",
+  scope: "tasks:write",
+  tag: "Scheduled tasks",
+  summary: "Run a scheduled task now",
+  description:
+    "Makes the task due now; it runs within seconds. The task must be enabled.",
+  params: taskParams,
+  status: 204,
+});
+
+export const deleteScheduledTask = defineEndpoint({
+  id: "deleteScheduledTask",
+  method: "delete",
+  path: "/servers/{serverId}/scheduled-tasks/{taskId}",
+  scope: "tasks:write",
+  tag: "Scheduled tasks",
+  summary: "Delete a scheduled task",
+  params: taskParams,
+  status: 204,
+});
+
+const snapshotParams = serverParams.extend({ snapshotId: resourceId });
+
+// Restores and clones overwrite live configuration, so the caller must say so explicitly
+const confirmed = z.literal(true).meta({
+  description: "Must be true; the change overwrites live configuration",
+});
+
+export const listSnapshots = defineEndpoint({
+  id: "listSnapshots",
+  method: "get",
+  path: "/servers/{serverId}/snapshots",
+  scope: "snapshots:read",
+  tag: "Snapshots",
+  summary: "List the server's configuration snapshots, newest first",
+  params: serverParams,
+  status: 200,
+  response: dataOf(z.array(SnapshotSummarySchema)),
+});
+
+export const getSnapshot = defineEndpoint({
+  id: "getSnapshot",
+  method: "get",
+  path: "/servers/{serverId}/snapshots/{snapshotId}",
+  scope: "snapshots:read",
+  tag: "Snapshots",
+  summary: "Get a snapshot with its contents",
+  description:
+    "Passwords are never stored and secret plugin settings read [redacted].",
+  params: snapshotParams,
+  status: 200,
+  response: dataOf(SnapshotSchema),
+});
+
+export const createSnapshot = defineEndpoint({
+  id: "createSnapshot",
+  method: "post",
+  path: "/servers/{serverId}/snapshots",
+  scope: "snapshots:write",
+  tag: "Snapshots",
+  summary: "Take a snapshot of the server's configuration",
+  description: "The server must be connected.",
+  params: serverParams,
+  body: z.object({ name: z.string().trim().min(1).max(100) }),
+  status: 201,
+  response: dataOf(z.object({ id: resourceId, name: z.string() })),
+});
+
+const snapshotOrCurrent = resourceId.meta({
+  description: 'A snapshot id, or "current" for the live configuration',
+});
+
+export const compareSnapshots = defineEndpoint({
+  id: "compareSnapshots",
+  method: "get",
+  path: "/servers/{serverId}/snapshots/compare",
+  scope: "snapshots:read",
+  tag: "Snapshots",
+  summary: "Compare two snapshots, or a snapshot with the live configuration",
+  description:
+    'What changes when going from `from` to `to`. Either may be "current", which needs the server to be connected. Secret values read [redacted].',
+  params: serverParams,
+  query: z.object({
+    from: snapshotOrCurrent,
+    to: snapshotOrCurrent.default("current"),
+  }),
+  status: 200,
+  response: dataOf(SnapshotComparisonSchema),
+});
+
+export const restoreSnapshot = defineEndpoint({
+  id: "restoreSnapshot",
+  method: "post",
+  path: "/servers/{serverId}/snapshots/{snapshotId}/restore",
+  scope: "snapshots:write",
+  tag: "Snapshots",
+  summary: "Restore sections of a snapshot",
+  description:
+    "Takes an automatic snapshot first. The server's passwords are kept. The snapshot's plugins are installed when missing; plugins not in it are disabled, not removed.",
+  params: snapshotParams,
+  body: z.object({ sections: snapshotSections, confirm: confirmed }),
+  status: 200,
+  response: dataOf(SnapshotApplyResultSchema),
+});
+
+export const cloneSnapshot = defineEndpoint({
+  id: "cloneSnapshot",
+  method: "post",
+  path: "/servers/{serverId}/snapshots/{snapshotId}/clone",
+  scope: "snapshots:write",
+  tag: "Snapshots",
+  summary: "Clone sections of a snapshot onto another server",
+  description:
+    "The key must reach the target server too. Follows the same rules as a restore: an automatic snapshot of the target first, its passwords kept, missing plugins installed and others disabled.",
+  params: snapshotParams,
+  body: z.object({
+    targetServerId: resourceId,
+    sections: snapshotSections,
+    confirm: confirmed,
+  }),
+  status: 200,
+  response: dataOf(SnapshotApplyResultSchema),
+});
+
 export const publicApiEndpoints = [
   getMeta,
   listServers,
@@ -1363,4 +1565,17 @@ export const publicApiEndpoints = [
   listAuditLogs,
   createLiveTicket,
   ...statusEndpoints,
+  listScheduledTasks,
+  getScheduledTask,
+  createScheduledTask,
+  updateScheduledTask,
+  setScheduledTaskEnabled,
+  runScheduledTask,
+  deleteScheduledTask,
+  listSnapshots,
+  getSnapshot,
+  createSnapshot,
+  compareSnapshots,
+  restoreSnapshot,
+  cloneSnapshot,
 ] as const;

@@ -27,6 +27,11 @@ export const API_KEY_SCOPES = [
   "status:read",
   "watchdog:read",
   "watchdog:write",
+  // Scheduled tasks and configuration snapshots
+  "tasks:read",
+  "tasks:write",
+  "snapshots:read",
+  "snapshots:write",
 ] as const;
 
 export type ApiKeyScope = (typeof API_KEY_SCOPES)[number];
@@ -61,6 +66,13 @@ export const API_KEY_SCOPE_DESCRIPTIONS: Record<ApiKeyScope, string> = {
     "Online state, player counts, current map and status page settings",
   "watchdog:read": "Health watchdog settings and recent watchdog events",
   "watchdog:write": "Change the health watchdog settings",
+  "tasks:read": "Scheduled tasks with their next run and last result",
+  "tasks:write":
+    "Create, change, enable, disable, delete and run scheduled tasks",
+  "snapshots:read":
+    "Configuration snapshots and comparisons, without passwords or secrets",
+  "snapshots:write":
+    "Take snapshots; restore them or clone them onto other servers the key reaches",
 };
 
 // Every token starts with this, so leaked keys are easy to recognise and scan for

@@ -5,6 +5,7 @@ import {
   findSnapshot,
 } from "@/actions/database/server-only/snapshots";
 import { doServerActionWithAuth } from "@/lib/actions";
+import { actorFromSession, requirePermission, type Actor } from "@/lib/actor";
 import { redactSecrets } from "@/lib/audit-redact";
 import { getClient } from "@/lib/dbclient";
 import { assertResourceId } from "@/lib/resource-id";
@@ -14,6 +15,7 @@ import { ServerError, ServerResponse } from "@/types/responses";
 import {
   diffSnapshots,
   secretKeys,
+  serverPermissions,
   SNAPSHOT_DATA_VERSION,
   type ServerSnapshotData,
   type SnapshotDiff,
@@ -44,28 +46,37 @@ export async function getServerSnapshots(
   serverId: string,
 ): Promise<ServerResponse<ServerSnapshotSummary[]>> {
   assertResourceId(serverId);
-  return doServerActionWithAuth(admin(serverId), async () => {
-    await assertServerExists(serverId);
-    const rows = await getClient().serverSnapshots.findMany({
-      where: { serverId, deletedAt: null },
-      orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-      select: {
-        id: true,
-        name: true,
-        trigger: true,
-        reason: true,
-        createdAt: true,
-        createdBy: { select: { nickName: true, login: true } },
-      },
-    });
-    return rows.map((row) => ({
-      ...row,
-      trigger: row.trigger as SnapshotTrigger,
-      createdBy: row.createdBy
-        ? row.createdBy.nickName || row.createdBy.login
-        : null,
-    }));
+  return doServerActionWithAuth(admin(serverId), (session) =>
+    getServerSnapshotsAs(actorFromSession(session), serverId),
+  );
+}
+
+export async function getServerSnapshotsAs(
+  actor: Actor,
+  serverId: string,
+): Promise<ServerSnapshotSummary[]> {
+  assertResourceId(serverId);
+  requirePermission(actor, serverPermissions.admin, serverId);
+  await assertServerExists(serverId);
+  const rows = await getClient().serverSnapshots.findMany({
+    where: { serverId, deletedAt: null },
+    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+    select: {
+      id: true,
+      name: true,
+      trigger: true,
+      reason: true,
+      createdAt: true,
+      createdBy: { select: { nickName: true, login: true } },
+    },
   });
+  return rows.map((row) => ({
+    ...row,
+    trigger: row.trigger as SnapshotTrigger,
+    createdBy: row.createdBy
+      ? row.createdBy.nickName || row.createdBy.login
+      : null,
+  }));
 }
 
 export interface SnapshotDiffResult {
@@ -148,23 +159,31 @@ export async function getServerSnapshotDiff(
   toId: string,
 ): Promise<ServerResponse<SnapshotDiffResult>> {
   assertResourceId(serverId);
-  return doServerActionWithAuth(admin(serverId), async () => {
-    if (fromId === toId)
-      throw new ServerError(
-        "Choose two different snapshots",
-        "ValidationError",
-      );
-    await assertServerExists(serverId);
-    const [from, to] = await Promise.all([
-      loadSide(serverId, fromId),
-      loadSide(serverId, toId),
-    ]);
-    return {
-      diff: await redactDiff([serverId], diffSnapshots(from.data, to.data)),
-      from: { id: from.id, name: from.name },
-      to: { id: to.id, name: to.name },
-    };
-  });
+  return doServerActionWithAuth(admin(serverId), (session) =>
+    getServerSnapshotDiffAs(actorFromSession(session), serverId, fromId, toId),
+  );
+}
+
+export async function getServerSnapshotDiffAs(
+  actor: Actor,
+  serverId: string,
+  fromId: string,
+  toId: string,
+): Promise<SnapshotDiffResult> {
+  assertResourceId(serverId);
+  requirePermission(actor, serverPermissions.admin, serverId);
+  if (fromId === toId)
+    throw new ServerError("Choose two different snapshots", "ValidationError");
+  await assertServerExists(serverId);
+  const [from, to] = await Promise.all([
+    loadSide(serverId, fromId),
+    loadSide(serverId, toId),
+  ]);
+  return {
+    diff: await redactDiff([serverId], diffSnapshots(from.data, to.data)),
+    from: { id: from.id, name: from.name },
+    to: { id: to.id, name: to.name },
+  };
 }
 
 // Other servers the user may clone a snapshot onto
@@ -389,27 +408,38 @@ export async function getServerSnapshot(
 ): Promise<ServerResponse<ServerSnapshotDetail>> {
   assertResourceId(serverId);
   assertResourceId(snapshotId);
-  return doServerActionWithAuth(admin(serverId), async () => {
-    const row = await getClient().serverSnapshots.findFirst({
-      where: { id: snapshotId, serverId, deletedAt: null },
-      select: {
-        id: true,
-        name: true,
-        trigger: true,
-        reason: true,
-        createdAt: true,
-        createdBy: { select: { nickName: true, login: true } },
-      },
-    });
-    if (!row) throw new ServerError("Snapshot not found", "NotFound");
-    const { data } = await findSnapshot(serverId, snapshotId);
-    return {
-      ...row,
-      trigger: row.trigger as SnapshotTrigger,
-      createdBy: row.createdBy
-        ? row.createdBy.nickName || row.createdBy.login
-        : null,
-      data: await redactSnapshotData(data),
-    };
+  return doServerActionWithAuth(admin(serverId), (session) =>
+    getServerSnapshotAs(actorFromSession(session), serverId, snapshotId),
+  );
+}
+
+export async function getServerSnapshotAs(
+  actor: Actor,
+  serverId: string,
+  snapshotId: string,
+): Promise<ServerSnapshotDetail> {
+  assertResourceId(serverId);
+  assertResourceId(snapshotId);
+  requirePermission(actor, serverPermissions.admin, serverId);
+  const row = await getClient().serverSnapshots.findFirst({
+    where: { id: snapshotId, serverId, deletedAt: null },
+    select: {
+      id: true,
+      name: true,
+      trigger: true,
+      reason: true,
+      createdAt: true,
+      createdBy: { select: { nickName: true, login: true } },
+    },
   });
+  if (!row) throw new ServerError("Snapshot not found", "NotFound");
+  const { data } = await findSnapshot(serverId, snapshotId);
+  return {
+    ...row,
+    trigger: row.trigger as SnapshotTrigger,
+    createdBy: row.createdBy
+      ? row.createdBy.nickName || row.createdBy.login
+      : null,
+    data: await redactSnapshotData(data),
+  };
 }

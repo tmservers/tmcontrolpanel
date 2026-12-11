@@ -53,6 +53,12 @@ const STATUS: Record<string, number> = {
   PluginIncompatible: 409,
   // File manager
   FileExists: 409,
+  // Scheduled tasks and snapshots
+  LimitReached: 409,
+  TaskDisabled: 409,
+  SnapshotApplyBusy: 409,
+  InvalidSnapshot: 409,
+  SnapshotCaptureError: 503,
 };
 
 type Issue = { path: string; message: string };

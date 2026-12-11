@@ -565,6 +565,7 @@ Admins of a server can install plugins from the marketplace on the **Plugins** p
 - [Server configuration snapshots](docs/server-snapshots.md): compare, restore, and clone server configurations.
 - [Shared ban lists](docs/group-bans.md): manage and enforce bans across a server group.
 - [Public status pages](docs/status-pages.md): publish selected per-server status, leaderboard, match, and record information.
+- [Discord bot design](docs/discord-bot.md): planned hosted Discord bot; architecture, auth model and threat model.
 
 ---
 

@@ -54,7 +54,7 @@ describe("staff chat commands", () => {
     expect(await h.commands.dispatch("skip", [], "actor")).toBe(true);
     expect(h.reply).toHaveBeenCalledWith(
       "actor",
-      expect.stringContaining("only available"),
+      "Only server moderators and admins can use //skip.",
     );
     expect(h.call).not.toHaveBeenCalled();
   });

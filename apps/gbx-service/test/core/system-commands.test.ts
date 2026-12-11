@@ -118,7 +118,7 @@ describe("native system commands", () => {
       const h = await createHarness({ systemCommands: checks });
       await h.chat("p1", `/${command}`);
       expect(privateReplies(h)).toContain(
-        `/${command} is only available to server admins.`,
+        `Only server admins can use /${command}.`,
       );
       expect(checks.isAdmin).toHaveBeenCalledWith("server-1", "p1");
       expect(checks.checkDatabase).not.toHaveBeenCalled();

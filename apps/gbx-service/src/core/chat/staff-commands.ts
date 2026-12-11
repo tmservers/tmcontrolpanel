@@ -104,7 +104,7 @@ export class StaffCommands {
     if (!hasStaffRole(role, info.role)) {
       await reply(
         login,
-        `//${name} is only available to server ${info.role === "Admin" ? "admins" : "moderators and admins"}.`,
+        `Only server ${info.role === "Admin" ? "admins" : "moderators and admins"} can use //${name}.`,
       );
       return true;
     }

@@ -360,3 +360,36 @@ export type ApiFileEntry = z.output<typeof FileEntrySchema>;
 export type ApiMatch = z.output<typeof MatchSchema>;
 export type ApiMatchDetail = z.output<typeof MatchDetailSchema>;
 export type ApiErrorBody = z.output<typeof ApiErrorSchema>;
+
+export const PanelMetaSchema = z
+  .object({
+    name: z.string().meta({ example: "TMControlPanel" }),
+    version: z
+      .string()
+      .meta({ description: "Panel release", example: "1.4.1" }),
+    apiVersion: z.string().meta({
+      description: "Version of the /api/v1 contract",
+      example: "1.0.0",
+    }),
+    scopes: z
+      .array(z.string())
+      .meta({ description: "API key scopes this panel supports" }),
+    oauth: z.object({ metadataUrl: z.string() }).nullable().meta({
+      description:
+        "OAuth authorization server metadata; null while the panel offers no OAuth",
+    }),
+    discordBot: z.object({
+      enabled: z.boolean(),
+      url: z
+        .string()
+        .nullable()
+        .meta({ description: "Discord bot service this panel accepts" }),
+    }),
+    branding: z.object({
+      name: z.string(),
+      iconUrl: z
+        .string()
+        .meta({ description: "Absolute URL of the panel icon" }),
+    }),
+  })
+  .meta({ id: "PanelMeta" });

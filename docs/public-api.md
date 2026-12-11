@@ -168,6 +168,34 @@ Each key may make 120 requests a minute, with bursts of up to 30. The limit is p
 
 Personal tokens also share a per-user limit of 240 requests a minute, with bursts of up to 60, so creating more tokens does not raise your limit.
 
+## Discovery
+
+`GET /api/v1/meta` needs no key. Integrations call it to check that a URL is a TMControlPanel, and that it is recent enough, before they ask for credentials:
+
+```json
+{
+  "name": "TMControlPanel",
+  "version": "1.4.1",
+  "apiVersion": "1.0.0",
+  "scopes": ["server:read", "players:read", "…"],
+  "oauth": null,
+  "discordBot": {
+    "enabled": true,
+    "url": "https://discord.tmcontrolpanel.com"
+  },
+  "branding": {
+    "name": "TMControlPanel",
+    "iconUrl": "https://panel.example.com/branding/icon.svg"
+  }
+}
+```
+
+- `version` is the panel release and `apiVersion` the version of this API; `scopes` lists the key scopes the panel supports, so clients can hide features it lacks.
+- `oauth` stays `null` until the panel offers OAuth; it will then hold the authorization server's `metadataUrl`.
+- `discordBot` reflects `DISCORD_BOT_URL` on the web container: the official bot by default, `enabled: false` and `url: null` when it is set to an empty value.
+
+The response holds no private data and may be cached for 60 seconds. It is rate limited to 30 requests a minute per client IP (bursts of 10), read from the `X-Real-IP` or `X-Forwarded-For` header set by the reverse proxy.
+
 ## Contributing an endpoint
 
 The API is contract first. Every endpoint is a `defineEndpoint` entry in `packages/shared/src/public-api/endpoints.ts`, with zod schemas for its parameters, body and response. The OpenAPI document and the route handlers are built from it:
@@ -177,5 +205,7 @@ The API is contract first. Every endpoint is a `defineEndpoint` entry in `packag
 3. Call an actor-based function (`*As(actor, ...)`) so the permission check and audit log are the same as in the panel.
 
 Bodies are limited to 64 KB; an endpoint that needs more sets `maxBodyBytes`.
+
+An endpoint that must work without a key sets `auth: "none"`, has no input, and uses `unauthenticatedApiRoute`, which rate limits per client IP and documents the operation without security.
 
 `apps/web/test/public-api-endpoints.test.ts` fails when a contract endpoint has no route or a v1 route bypasses the contract.

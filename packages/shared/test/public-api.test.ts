@@ -60,10 +60,20 @@ describe("public API contract", () => {
     },
   );
 
-  it("only lets the server list through without a scope", () => {
+  it("only lets the server list and the meta endpoint through without a scope", () => {
     expect(endpoints.filter((e) => e.scope === null).map((e) => e.id)).toEqual([
+      "getMeta",
       "listServers",
     ]);
+  });
+
+  // Anything open to anyone must stay off the server routes and take no input
+  it("only leaves the meta endpoint open without a key", () => {
+    const open = endpoints.filter((e) => e.auth === "none");
+    expect(open.map((e) => e.id)).toEqual(["getMeta"]);
+    for (const e of open) {
+      expect(e.params ?? e.query ?? e.body).toBeUndefined();
+    }
   });
 
   it("scopes every server route", () => {

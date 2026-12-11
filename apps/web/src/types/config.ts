@@ -40,4 +40,8 @@ export interface Config {
     // Empty turns browsing the marketplace off; uploading plugins keeps working
     INDEX_URL: string;
   };
+  DISCORD_BOT: {
+    // Empty turns the Discord bot integration off
+    URL: string;
+  };
 }

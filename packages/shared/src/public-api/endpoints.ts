@@ -16,6 +16,7 @@ import {
   MatchSchema,
   pageOf,
   paginationQuery,
+  PanelMetaSchema,
   playerLogin,
   PlayerSchema,
   pointsType,
@@ -37,6 +38,20 @@ const matchSettingsBody = z.object({
     description: "Relative to the server's Maps folder",
     example: "MatchSettings/tracklist.txt",
   }),
+});
+
+export const getMeta = defineEndpoint({
+  id: "getMeta",
+  method: "get",
+  path: "/meta",
+  scope: null,
+  auth: "none",
+  tag: "Meta",
+  summary: "Describe this panel",
+  description:
+    "Lets integrations confirm that a URL is a TMControlPanel and check its version, scopes and integrations before asking for credentials. Contains no private data.",
+  status: 200,
+  response: PanelMetaSchema,
 });
 
 export const listServers = defineEndpoint({
@@ -1182,6 +1197,7 @@ export const getMatch = defineEndpoint({
 });
 
 export const publicApiEndpoints = [
+  getMeta,
   listServers,
   getServer,
   listPlayers,

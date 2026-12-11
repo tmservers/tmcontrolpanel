@@ -1,8 +1,8 @@
 import { doServerActionWithAuth } from "@/lib/actions";
 import { type Actor, actorFromSession } from "@/lib/actor";
 import {
-  type ApiKeyTarget,
   canManageApiKeysFor,
+  type ResourceTarget,
 } from "@/lib/api-keys/authenticate";
 import { getClient } from "@/lib/dbclient";
 import { assertResourceId } from "@/lib/resource-id";
@@ -156,12 +156,12 @@ export async function getGroupWebhooks(
 }
 
 // Where a webhook row is stored, for the target's own webhooks only
-const targetWhere = (target: ApiKeyTarget) =>
+const targetWhere = (target: ResourceTarget) =>
   target.type === "server"
     ? { serverId: target.serverId }
     : { groupId: target.groupId };
 
-function requireManage(actor: Actor, target: ApiKeyTarget): void {
+function requireManage(actor: Actor, target: ResourceTarget): void {
   if (!canManageApiKeysFor(actor, target)) {
     throw new ServerError("Unauthorized", "Unauthorized");
   }
@@ -170,7 +170,7 @@ function requireManage(actor: Actor, target: ApiKeyTarget): void {
 // A server's or group's own webhooks, for an actor that manages it (public API)
 export async function getWebhooksAs(
   actor: Actor,
-  target: ApiKeyTarget,
+  target: ResourceTarget,
 ): Promise<WebhookRow[]> {
   requireManage(actor, target);
   const hooks = await getClient().webhooks.findMany({
@@ -184,7 +184,7 @@ export async function getWebhooksAs(
 // One webhook, only when it belongs to the given server or group
 export async function getWebhookAs(
   actor: Actor,
-  target: ApiKeyTarget,
+  target: ResourceTarget,
   webhookId: string,
 ): Promise<WebhookRow> {
   assertResourceId(webhookId);

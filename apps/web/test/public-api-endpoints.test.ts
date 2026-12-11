@@ -133,7 +133,7 @@ function routeFiles(): string[] {
             .join("/");
         const source = readFileSync(full, "utf8");
         for (const m of source.matchAll(
-          /export const (GET|POST|PUT|PATCH|DELETE) = publicApiRoute\(\s*(\w+)/g,
+          /export const (GET|POST|PUT|PATCH|DELETE) = (?:publicApiRoute|unauthenticatedApiRoute)\(\s*(\w+)/g,
         )) {
           found.push(`${m[1].toLowerCase()} ${route} ${m[2]}`);
         }
@@ -151,7 +151,7 @@ describe("v1 routes", () => {
     );
   });
 
-  it("all go through publicApiRoute, apart from the documentation", () => {
+  it("all go through the contract route helpers, apart from the documentation", () => {
     const exported = (dir: string): string[] =>
       readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
         const full = path.join(dir, entry.name);

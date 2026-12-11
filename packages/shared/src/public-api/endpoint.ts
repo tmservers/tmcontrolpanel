@@ -1,6 +1,9 @@
 import type { z } from "zod/v4";
 import type { ApiKeyScope } from "../api-keys";
 
+// Version of the /api/v1 contract; clients compare it to reject panels that are too old
+export const PUBLIC_API_VERSION = "1.0.0";
+
 export type ApiMethod = "get" | "post" | "put" | "patch" | "delete";
 
 type ObjectSchema = z.ZodObject<z.ZodRawShape>;
@@ -12,6 +15,8 @@ export interface ApiEndpoint {
   path: `/${string}`;
   // null: any valid key may call it
   scope: ApiKeyScope | null;
+  // "none": open to anyone without a key, for discovery before a client has credentials
+  auth?: "key" | "none";
   tag: string;
   summary: string;
   description?: string;

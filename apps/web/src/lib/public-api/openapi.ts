@@ -5,6 +5,7 @@ import {
 } from "@tmcontrolpanel/shared";
 import {
   ApiErrorSchema,
+  PUBLIC_API_VERSION,
   publicApiEndpoints,
   type ApiEndpoint,
 } from "@tmcontrolpanel/shared/public-api";
@@ -32,23 +33,32 @@ function responses(endpoint: ApiEndpoint): ZodOpenApiResponsesObject {
   if (endpoint.params || endpoint.query || endpoint.body) {
     result["400"] = error("Invalid request");
   }
-  result["401"] = error("Missing, unknown, revoked or expired API key");
-  result["403"] = error("The key lacks the scope, or cannot reach this server");
+  if (endpoint.auth !== "none") {
+    result["401"] = error("Missing, unknown, revoked or expired API key");
+    result["403"] = error(
+      "The key lacks the scope, or cannot reach this server",
+    );
+  }
   if (endpoint.params) result["404"] = error("Not found");
   result["429"] = error("Rate limited; see the Retry-After header");
   return result;
 }
 
 function operation(endpoint: ApiEndpoint): ZodOpenApiOperationObject {
-  const scope = endpoint.scope
-    ? `Requires the \`${endpoint.scope}\` scope.`
-    : "Any valid key.";
+  const open = endpoint.auth === "none";
+  const scope = open
+    ? "No API key needed."
+    : endpoint.scope
+      ? `Requires the \`${endpoint.scope}\` scope.`
+      : "Any valid key.";
   return {
     operationId: endpoint.id,
     tags: [endpoint.tag],
     summary: endpoint.summary,
     description: [endpoint.description, scope].filter(Boolean).join("\n\n"),
     "x-required-scope": endpoint.scope ?? undefined,
+    // An empty list overrides the document-wide bearer requirement
+    ...(open && { security: [] }),
     // zod-openapi rejects keys that are present but undefined
     requestParams: {
       ...(endpoint.params && { path: endpoint.params }),
@@ -83,7 +93,7 @@ export function buildOpenApiDocument(serverUrl = "/api/v1") {
     openapi: "3.1.0",
     info: {
       title: "TMControlPanel API",
-      version: "1.0.0",
+      version: PUBLIC_API_VERSION,
       description: [
         "Server and group admins create API keys in the panel. A server key reaches one server; a group key reaches every server currently in its group.",
         `Send the key as \`Authorization: Bearer ${API_KEY_TOKEN_PREFIX}…\`.`,

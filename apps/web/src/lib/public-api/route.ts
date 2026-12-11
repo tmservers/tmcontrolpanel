@@ -151,10 +151,10 @@ async function readBody(
   }
 }
 
-async function takeBucket(
+export async function takeBucket(
   key: string,
-  ratePerMinute: number,
-  burst: number,
+  ratePerMinute = RATE_PER_MINUTE,
+  burst = RATE_BURST,
 ): Promise<void> {
   const { allowed, retryAfterMs } = await takeRateLimitToken({
     key,
@@ -200,6 +200,9 @@ export function publicApiRoute<E extends ApiEndpoint>(
   ) => {
     let principal: ApiKeyPrincipal | undefined;
     try {
+      if (endpoint.auth === "none") {
+        throw new Error(`${endpoint.id} is open; use unauthenticatedApiRoute`);
+      }
       // Bearer only: a panel session cookie never authenticates the public API
       principal = await authenticateApiKey(req.headers.get("authorization"));
       await rateLimit(principal);
@@ -268,25 +271,78 @@ export function publicApiRoute<E extends ApiEndpoint>(
         headers: HEADERS,
       });
     } catch (error) {
-      const fail = toFailure(error);
-      if (fail.status >= 500) {
-        const meta = {
-          type: "api",
-          module: "public-api",
-          function: endpoint.id,
-        };
-        logger.error(
-          {
-            meta,
-            error,
-            path: req.nextUrl.pathname,
-            apiKeyId: principal?.keyId,
-          },
-          "Public API request failed",
-        );
-        reportException(error, meta);
-      }
-      return failure(fail);
+      return handleError(endpoint, req, error, principal?.keyId);
     }
   };
+}
+
+// Client address from the reverse proxy; unproxied development requests share one bucket
+export function clientIp(req: NextRequest): string {
+  return (
+    req.headers.get("x-real-ip")?.trim() ||
+    req.headers.get("x-forwarded-for")?.split(",")[0].trim() ||
+    "unknown"
+  );
+}
+
+type UnauthenticatedEndpoint = ApiEndpoint & {
+  auth: "none";
+  response: z.ZodType;
+  params?: undefined;
+  query?: undefined;
+  body?: undefined;
+};
+
+// Route handler for an endpoint open to anyone: rate limited per client IP, no input,
+// output serialised through the contract and cacheable by proxies
+export function unauthenticatedApiRoute<E extends UnauthenticatedEndpoint>(
+  endpoint: E,
+  handler: (req: NextRequest) => Promise<EndpointResult<E>>,
+  options: { maxAgeSeconds?: number; ratePerMinute?: number } = {},
+) {
+  const { maxAgeSeconds = 60, ratePerMinute = 30 } = options;
+  return async (req: NextRequest) => {
+    try {
+      await takeBucket(
+        `api-ip:${endpoint.id}:${clientIp(req)}`,
+        ratePerMinute,
+        10,
+      );
+      const result = await handler(req);
+      const output = endpoint.response.safeParse(result);
+      if (!output.success) {
+        throw new Error(
+          `Response for ${endpoint.id} does not match the contract: ${output.error.message}`,
+        );
+      }
+      return NextResponse.json(output.data, {
+        status: endpoint.status,
+        headers: { "Cache-Control": `public, max-age=${maxAgeSeconds}` },
+      });
+    } catch (error) {
+      return handleError(endpoint, req, error);
+    }
+  };
+}
+
+function handleError(
+  endpoint: ApiEndpoint,
+  req: NextRequest,
+  error: unknown,
+  apiKeyId?: string,
+): NextResponse<ApiErrorBody> {
+  const fail = toFailure(error);
+  if (fail.status >= 500) {
+    const meta = {
+      type: "api",
+      module: "public-api",
+      function: endpoint.id,
+    };
+    logger.error(
+      { meta, error, path: req.nextUrl.pathname, apiKeyId },
+      "Public API request failed",
+    );
+    reportException(error, meta);
+  }
+  return failure(fail);
 }

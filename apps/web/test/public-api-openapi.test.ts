@@ -1,6 +1,9 @@
 import { GET } from "@/app/api/v1/openapi.json/route";
 import { buildOpenApiDocument } from "@/lib/public-api/openapi";
-import { publicApiEndpoints } from "@tmcontrolpanel/shared/public-api";
+import {
+  type ApiEndpoint,
+  publicApiEndpoints,
+} from "@tmcontrolpanel/shared/public-api";
 import { describe, expect, it } from "vitest";
 
 type Operation = {
@@ -36,13 +39,22 @@ describe("public API OpenAPI document", () => {
   });
 
   it("lists the scope and the auth failures on each operation", () => {
-    for (const endpoint of publicApiEndpoints) {
+    for (const endpoint of publicApiEndpoints.filter(
+      (e: ApiEndpoint) => e.auth !== "none",
+    )) {
       const op = doc.paths?.[endpoint.path]?.[endpoint.method] as Operation;
       expect(op["x-required-scope"]).toBe(endpoint.scope ?? undefined);
       expect(Object.keys(op.responses)).toEqual(
         expect.arrayContaining([String(endpoint.status), "401", "403", "429"]),
       );
     }
+  });
+
+  it("documents open endpoints without a key", () => {
+    const op = doc.paths?.["/meta"]?.get as Operation & { security?: unknown };
+    expect(op.security).toEqual([]);
+    expect(op["x-required-scope"]).toBeUndefined();
+    expect(Object.keys(op.responses).sort()).toEqual(["200", "429"]);
   });
 
   it("declares path parameters", () => {

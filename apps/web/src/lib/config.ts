@@ -2,6 +2,9 @@ import { Config } from "@/types/config";
 import { DEFAULT_MARKETPLACE_INDEX_URL } from "@tmcontrolpanel/shared";
 import "dotenv/config";
 
+// The official Discord bot service; DISCORD_BOT_URL="" turns the integration off
+export const DEFAULT_DISCORD_BOT_URL = "https://discord.tmcontrolpanel.com";
+
 const config: Config = {
   NODE_ENV: process.env.NODE_ENV || "development",
   HETZNER: {
@@ -55,6 +58,11 @@ const config: Config = {
   MARKETPLACE: {
     INDEX_URL:
       process.env.MARKETPLACE_INDEX_URL ?? DEFAULT_MARKETPLACE_INDEX_URL,
+  },
+  DISCORD_BOT: {
+    URL: (process.env.DISCORD_BOT_URL ?? DEFAULT_DISCORD_BOT_URL)
+      .trim()
+      .replace(/\/+$/, ""),
   },
 };
 

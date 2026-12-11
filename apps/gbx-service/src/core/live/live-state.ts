@@ -1,4 +1,5 @@
 import {
+  type BuiltinCommand,
   ChatConfig,
   createEmptyLiveInfo,
   DEFAULT_THEME,
@@ -26,6 +27,7 @@ export class LiveState {
   activeMapRecord: MapRecord | null = null;
   chat: ChatConfig | null = null;
   enableHelpCommand = true;
+  disabledCommands: BuiltinCommand[] = [];
   theme: ManialinkTheme = DEFAULT_THEME;
   // The resolved preset, for component pages
   themeData: ThemeData = resolvePreset("default");

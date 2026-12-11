@@ -2,6 +2,19 @@
 
 Release notes of TMControlPanel, newest first. The entries are the descriptions of the [GitHub releases](https://github.com/tmservers/tmcontrolpanel/releases).
 
+## [1.4.1] - 2026-12-11
+
+### New Features
+
+- **Avoid Duplicate Commands**: when a server controller is linked, the panel ignores its own chat commands that the controller also has, so a command no longer runs twice. With PyPlanet, for example, `//skip` skipped two maps. On by default, under **Server → Settings**. Linking, switching or removing a controller applies it without a reconnect. Only chat is affected: panel buttons and the API still run these commands, and the controller's own admin list decides who may use them.
+- **Disabled Chat Commands**: turn **Avoid Duplicate Commands** off to choose the disabled commands yourself, for example for a controller that isn't linked to the panel. `/help` and `/commands` leave out disabled commands, and snapshots keep the list.
+- `//spec` accepts a player's name as well as a login. Case, colours and spaces in names don't matter. When several players match, nobody is moved and the matches are listed.
+
+### Bug Fixes
+
+- A player without a staff role who typed a staff command such as `//pause` no longer sets off an endless stream of refusals in the panel's live chat. `/sysinfo` and `/diagnostics` had the same problem. The service now ignores the dedicated server's own messages, both as commands and for manual chat routing.
+- The **Moderator** and **Admin** labels in the `/commands` window are readable again in the default theme.
+
 ## [1.4.0] - 2026-12-11
 
 ### Breaking Changes

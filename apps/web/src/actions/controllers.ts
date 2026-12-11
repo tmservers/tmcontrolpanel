@@ -44,7 +44,7 @@ import {
   writePluginsScript,
 } from "@/lib/controllers/scripts";
 import { getClient } from "@/lib/dbclient";
-import { gbxService } from "@/lib/gbx-service";
+import { gbxService, publishServerEvent } from "@/lib/gbx-service";
 import {
   WORLD_RECORDS_PLUGIN,
   controllerForProvisioning,
@@ -216,7 +216,12 @@ async function saveLink(
     create: { serverId, ...data },
     update: data,
   });
+  await controllerChanged(serverId);
 }
+
+// The GBX service turns off chat commands the linked controller also has
+const controllerChanged = (serverId: string) =>
+  publishServerEvent({ type: "server.updated", serverId });
 
 export async function unlinkServerController(
   serverId: string,
@@ -225,6 +230,7 @@ export async function unlinkServerController(
     const link = await findControllerLink(serverId);
     describe({ type: link?.type, container: link?.container });
     await getClient().serverControllers.deleteMany({ where: { serverId } });
+    await controllerChanged(serverId);
   });
 }
 
@@ -479,6 +485,7 @@ export async function removeServerController(
         await changeStack(conn, serverNumber, null);
         await clearControllerUi(serverId);
         await getClient().serverControllers.deleteMany({ where: { serverId } });
+        await controllerChanged(serverId);
         await tagStack(machine, serverNumber, null);
       },
     );

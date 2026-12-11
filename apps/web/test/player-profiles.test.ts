@@ -447,13 +447,17 @@ describe("getPlayerRecordsPaginated", () => {
 
 describe("deleted servers", () => {
   const recent = () => new Date(Date.now() - 60_000);
-  const playerSession = (serverId: string, hours: number) => ({
-    serverId,
-    nickName: "Nick",
-    connectedAt: new Date(recent().getTime() - hours * 3_600_000),
-    lastSeenAt: recent(),
-    endedAt: null,
-  });
+  // One clock read, so the session lasts exactly `hours`
+  const playerSession = (serverId: string, hours: number) => {
+    const lastSeenAt = recent();
+    return {
+      serverId,
+      nickName: "Nick",
+      connectedAt: new Date(lastSeenAt.getTime() - hours * 3_600_000),
+      lastSeenAt,
+      endedAt: null,
+    };
+  };
 
   it("keeps their playtime, flagged as deleted and never online", async () => {
     mocks.deletedServersFindMany.mockResolvedValue([

@@ -54,6 +54,25 @@ For Trackmania servers the panel set up, you can install a controller on a serve
 
 A controller and a [panel plugin](plugin-marketplace.md) can do the same job. Both may answer `/pause`, or both may show a records widget. Neither knows about the other, so players see both. The page lists the panel plugins that are turned on for the server. Turn the feature off on one side: the plugin on the server's plugins page, or the controller's module, app or plugin on this page.
 
+## Duplicate chat commands
+
+The panel and a controller both see every chat message, so a command they share, like PyPlanet's `//pause` or `//skip`, would run twice. **Avoid Duplicate Commands** under **Server → Settings** prevents this and is on by default: the panel ignores its own commands that the linked controller also has.
+
+| Controller       | Panel commands that are turned off                                                                                               |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| **PyPlanet**     | `/help`, `/version`, `//ban`, `//endround`, `//kick`, `//mute`, `//pause`, `//res`, `//skip`, `//unban`, `//unmute`, `//unpause` |
+| **EvoSC**        | `/help`, `/version`, `//ban`, `//endround`, `//kick`, `//mute`, `//res`, `//skip`, `//unmute`                                    |
+| **MiniControl**  | `/help`, `/version`, `//ban`, `//kick`, `//res`, `//skip`, `//unban`                                                             |
+| **ManiaControl** | `/help`, `/version`, `//ban`, `//endround`, `//kick`, `//mute`, `//res`, `//skip`, `//unban`, `//unmute`                         |
+
+Turn the setting off to choose **Disabled Chat Commands** yourself. Do this when:
+
+- the controller isn't linked to the panel, because the panel then can't know about it;
+- you installed extra apps, modules or plugins with commands the panel also has;
+- you turned off the part of the controller that has a command, or stopped the controller, and want the panel's command back.
+
+Who may use a command depends on who answers it: the controller checks its own admins, not the panel's roles. Turning a command off only affects chat; the buttons and the API of the panel keep working.
+
 ## Permissions
 
 | Action                                                 | Needs                                                                |

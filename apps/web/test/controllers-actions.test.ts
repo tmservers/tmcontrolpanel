@@ -26,6 +26,7 @@ const m = vi.hoisted(() => ({
   setTags: vi.fn(),
   audit: vi.fn(),
   clearUi: vi.fn(),
+  publish: vi.fn(),
   db: {
     servers: { findFirst: vi.fn() },
     serverControllers: { upsert: vi.fn(), deleteMany: vi.fn() },
@@ -36,6 +37,7 @@ vi.mock("server-only", () => ({}));
 vi.mock("@/lib/logger", () => ({ logger: { warn: vi.fn() } }));
 vi.mock("@/lib/gbx-service", () => ({
   gbxService: { clearControllerUi: m.clearUi },
+  publishServerEvent: m.publish,
 }));
 vi.mock("@/lib/dbclient", () => ({ getClient: () => m.db }));
 vi.mock("@/services/cloud/servers", () => ({
@@ -300,6 +302,25 @@ stack-1-evosc-1|evoesports/evosc:latest|running|stack-1|evosc|
     );
   });
 
+  it("tells the GBX service when a controller is linked or unlinked", async () => {
+    m.link = null;
+    m.run.mockResolvedValue(SCAN);
+    await linkServerController("s", {
+      ...target,
+      container: "stack-1-evosc-1",
+    });
+    expect(m.publish).toHaveBeenCalledWith({
+      type: "server.updated",
+      serverId: "s",
+    });
+    m.publish.mockClear();
+    await unlinkServerController("s");
+    expect(m.publish).toHaveBeenCalledWith({
+      type: "server.updated",
+      serverId: "s",
+    });
+  });
+
   it("refuses a container that isn't a controller", async () => {
     m.run.mockResolvedValue(SCAN);
     const result = await linkServerController("s", {
@@ -460,6 +481,10 @@ describe("installing and removing", () => {
     expect((await removeServerController("s")).error).toBeUndefined();
     expect(m.clearUi).toHaveBeenCalledWith("s");
     expect(m.db.serverControllers.deleteMany).toHaveBeenCalled();
+    expect(m.publish).toHaveBeenCalledWith({
+      type: "server.updated",
+      serverId: "s",
+    });
   });
 
   it("only clears them when the controller stopped", async () => {

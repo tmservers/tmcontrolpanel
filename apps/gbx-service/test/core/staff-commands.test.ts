@@ -5,7 +5,11 @@ import {
 } from "../../src/core/chat/staff-commands";
 import { silentLogger } from "../fakes/logger";
 
-function setup(assignedRole: StaffRole | null = null, online: string[] = []) {
+function setup(
+  assignedRole: StaffRole | null = null,
+  online: string[] = [],
+  names: Record<string, string> = {},
+) {
   const call = vi.fn(async (..._args: unknown[]): Promise<any> => ({}));
   const reply = vi.fn(async () => {});
   const broadcast = vi.fn(async () => {});
@@ -14,6 +18,9 @@ function setup(assignedRole: StaffRole | null = null, online: string[] = []) {
   const commands = new StaffCommands({
     gbx: { call },
     state: {
+      activePlayers: online.map(
+        (login) => ({ login, nickName: names[login] ?? login }) as never,
+      ),
       findActivePlayer: (login: string) =>
         online.includes(login)
           ? ({ nickName: login.toUpperCase() } as never)
@@ -88,18 +95,68 @@ describe("staff chat commands", () => {
     expect(h.call).not.toHaveBeenCalled();
   });
 
-  it.each(["kick", "mute", "spec"])(
-    "refuses offline %s targets",
-    async (name) => {
-      const h = setup("Moderator");
-      await h.commands.dispatch(name, ["offline"], "actor");
+  it.each(["kick", "mute"])("refuses offline %s targets", async (name) => {
+    const h = setup("Moderator");
+    await h.commands.dispatch(name, ["offline"], "actor");
+    expect(h.reply).toHaveBeenCalledWith(
+      "actor",
+      "offline is not on the server.",
+    );
+    expect(h.call).not.toHaveBeenCalled();
+  });
+
+  describe("//spec by name", () => {
+    const names = {
+      l1: "$f00Fast$z Driver",
+      l2: "Fast",
+      l3: "Faster",
+      l4: "l1",
+    };
+    const spec = async (query: string, role: StaffRole = "Moderator") => {
+      const h = setup(role, Object.keys(names), names);
+      await h.commands.dispatch("spec", query.split(" "), "actor");
+      return h;
+    };
+
+    it.each([
+      ["a name with spaces and formatting", "fast driver", "l1"],
+      ["an exact name over partial matches", "FAST", "l2"],
+      ["a unique part of a name", "driv", "l1"],
+      ["a login over someone's name", "l1", "l1"],
+    ])("matches %s", async (_case, query, login) => {
+      const h = await spec(query);
+      expect(h.call).toHaveBeenCalledWith("ForceSpectator", login, 3);
+    });
+
+    it("lists the matches instead of guessing", async () => {
+      const h = await spec("fas");
+      expect(h.call).not.toHaveBeenCalled();
       expect(h.reply).toHaveBeenCalledWith(
         "actor",
-        "offline is not on the server.",
+        'Several players match "fas": Fast Driver (l1), Fast (l2), Faster (l3). Use the full name or login.',
       );
+    });
+
+    it.each(["nobody", "$z"])("refuses %s without a match", async (query) => {
+      const h = await spec(query);
       expect(h.call).not.toHaveBeenCalled();
-    },
-  );
+      expect(h.reply).toHaveBeenCalledWith(
+        "actor",
+        `No player found for "${query}".`,
+      );
+    });
+
+    it("still protects admins found by name", async () => {
+      const h = setup("Moderator", Object.keys(names), names);
+      h.roles.l1 = "Admin";
+      await h.commands.dispatch("spec", ["fast", "driver"], "actor");
+      expect(h.call).not.toHaveBeenCalled();
+      expect(h.reply).toHaveBeenCalledWith(
+        "actor",
+        "You can't use this on a server admin.",
+      );
+    });
+  });
 
   it("lets admins ban an offline target", async () => {
     const h = setup("Admin");

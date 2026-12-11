@@ -1,3 +1,5 @@
+import type { PlayerInfo } from "@tmcontrolpanel/shared";
+import { stripTmTags } from "tmtags";
 import type { GbxConnection } from "../gbx/connection";
 import type { LiveState } from "../live/live-state";
 import type { Logger } from "../logger";
@@ -53,7 +55,7 @@ export const STAFF_COMMANDS: Record<string, StaffCommandInfo> = {
     role: "Moderator",
   },
   spec: {
-    usage: "//spec <login>",
+    usage: "//spec <name|login>",
     description: "moves a player to spectator",
     role: "Moderator",
   },
@@ -75,9 +77,28 @@ export function hasStaffRole(role: StaffRole | null, needed: StaffRole) {
   return role !== null && RANK[role] >= RANK[needed];
 }
 
+const MAX_LISTED_MATCHES = 5;
+
+const foldName = (name: string) =>
+  stripTmTags(name).normalize("NFKC").trim().replace(/\s+/g, " ").toLowerCase();
+
+// Online players for a typed login or name: an exact login, then exact names, then partial ones
+export function matchPlayers(
+  players: PlayerInfo[],
+  query: string,
+): PlayerInfo[] {
+  const byLogin = players.find((player) => player.login === query.trim());
+  if (byLogin) return [byLogin];
+  const wanted = foldName(query);
+  if (!wanted) return [];
+  const exact = players.filter((p) => foldName(p.nickName) === wanted);
+  if (exact.length > 0) return exact;
+  return players.filter((p) => foldName(p.nickName).includes(wanted));
+}
+
 export interface StaffCommandsOptions {
   gbx: Pick<GbxConnection, "call">;
-  state: Pick<LiveState, "findActivePlayer">;
+  state: Pick<LiveState, "findActivePlayer" | "activePlayers">;
   log: Logger;
   // Goes through ServerCommands so live state tracks the pause
   setPaused(paused: boolean): Promise<void>;
@@ -128,20 +149,28 @@ export class StaffCommands {
   ): Promise<void> {
     const { gbx, reply, broadcast } = this.options;
     const by = this.nick(login);
-    const [target = "", ...rest] = args.filter(Boolean);
+    const words = args.filter(Boolean);
+    let [target = ""] = words;
+    const rest = words.slice(1);
     const reason = rest.join(" ").trim();
 
-    if (STAFF_COMMANDS[name].usage.includes("<login>")) {
+    if (STAFF_COMMANDS[name].usage.includes("login>")) {
       if (!target) {
         await reply(login, `Usage: ${STAFF_COMMANDS[name].usage}`);
         return;
+      }
+      if (name === "spec") {
+        // Names can contain spaces, so everything after the command is the name
+        const player = await this.findTarget(words.join(" "), login);
+        if (!player) return;
+        target = player.login;
       }
       // Moderators can't act on admins
       if (role !== "Admin" && (await this.options.role(target)) === "Admin") {
         await reply(login, "You can't use this on a server admin.");
         return;
       }
-      const online = ["kick", "mute", "spec"].includes(name);
+      const online = ["kick", "mute"].includes(name);
       if (online && !this.options.state.findActivePlayer(target)) {
         await reply(login, `${target} is not on the server.`);
         return;
@@ -201,6 +230,29 @@ export class StaffCommands {
         await reply(login, `Unbanned ${target}.`);
         break;
     }
+  }
+
+  // Replies and returns null unless exactly one online player matches
+  private async findTarget(
+    query: string,
+    login: string,
+  ): Promise<PlayerInfo | null> {
+    const matches = matchPlayers(this.options.state.activePlayers, query);
+    if (matches.length === 1) return matches[0];
+    if (matches.length === 0) {
+      await this.options.reply(login, `No player found for "${query}".`);
+      return null;
+    }
+    const listed = matches
+      .slice(0, MAX_LISTED_MATCHES)
+      .map((player) => `${stripTmTags(player.nickName)} (${player.login})`)
+      .join(", ");
+    const more = matches.length - MAX_LISTED_MATCHES;
+    await this.options.reply(
+      login,
+      `Several players match "${query}": ${listed}${more > 0 ? ` and ${more} more` : ""}. Use the full name or login.`,
+    );
+    return null;
   }
 
   private nick(login: string): string {

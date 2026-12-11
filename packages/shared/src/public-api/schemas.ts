@@ -1,4 +1,10 @@
 import { z } from "zod/v4";
+import {
+  MAX_INTERVAL_MINUTES,
+  SCHEDULED_TASK_STATUSES,
+  SCHEDULED_TASK_TYPES,
+} from "../scheduled-tasks";
+import { SNAPSHOT_SECTIONS, SNAPSHOT_TRIGGERS } from "../snapshots";
 
 // Same rule as the web's assertResourceId: no empty IDs, nothing that changes a path
 export const resourceId = z
@@ -343,6 +349,194 @@ export const AuditLogSchema = z
   })
   .meta({ id: "AuditLog" });
 
+// Relative to the server's Maps folder, like the panel's scheduled task form
+const taskMatchSettingsFile = z
+  .string()
+  .trim()
+  .min(1)
+  .max(255)
+  .regex(/\.txt$/i)
+  .meta({ example: "MatchSettings/tracklist.txt" });
+
+export const ScheduledTaskActionSchema = z
+  .discriminatedUnion("type", [
+    z.object({ type: z.literal("restartMap"), params: z.strictObject({}) }),
+    z.object({
+      type: z.literal("loadMatchSettings"),
+      params: z.strictObject({ filename: taskMatchSettingsFile }),
+    }),
+    z.object({
+      type: z.literal("saveMatchSettings"),
+      params: z.strictObject({
+        filename: taskMatchSettingsFile.meta({
+          description: "{date} and {time} are filled in when the task runs",
+        }),
+      }),
+    }),
+    z.object({
+      type: z.literal("chatMessage"),
+      params: z.strictObject({ message: z.string().trim().min(1).max(500) }),
+    }),
+  ])
+  .meta({ id: "ScheduledTaskAction" });
+
+export const ScheduledTaskScheduleSchema = z
+  .discriminatedUnion("kind", [
+    z.object({
+      kind: z.literal("cron"),
+      cron: z.string().trim().max(100).meta({
+        description: "5 fields: minute hour day-of-month month day-of-week",
+        example: "0 20 * * 5",
+      }),
+      timezone: z
+        .string()
+        .trim()
+        .min(1)
+        .max(64)
+        .meta({ example: "Europe/Amsterdam" }),
+    }),
+    z.object({
+      kind: z.literal("interval"),
+      minutes: z.int().min(1).max(MAX_INTERVAL_MINUTES),
+    }),
+  ])
+  .meta({ id: "ScheduledTaskSchedule" });
+
+export const ScheduledTaskInputSchema = z.object({
+  name: z.string().trim().min(1).max(100),
+  action: ScheduledTaskActionSchema,
+  schedule: ScheduledTaskScheduleSchema,
+  enabled: z.boolean().default(true),
+});
+
+export const ScheduledTaskSchema = z
+  .object({
+    id: resourceId,
+    name: z.string(),
+    action: z.object({
+      type: z.enum(SCHEDULED_TASK_TYPES),
+      params: z.record(z.string(), z.unknown()),
+    }),
+    schedule: ScheduledTaskScheduleSchema.nullable().meta({
+      description: "Null when the stored schedule is no longer valid",
+    }),
+    enabled: z.boolean(),
+    nextRunAt: z.iso.datetime().nullable(),
+    lastRun: z
+      .object({
+        at: z.iso.datetime(),
+        status: z.enum(SCHEDULED_TASK_STATUSES).nullable(),
+        error: z.string().nullable(),
+        durationMs: z.int().nullable(),
+      })
+      .nullable()
+      .meta({ description: "Null when the task has not run yet" }),
+    createdAt: z.iso.datetime(),
+  })
+  .meta({ id: "ScheduledTask" });
+
+export const snapshotSections = z
+  .array(z.enum(SNAPSHOT_SECTIONS))
+  .min(1)
+  .max(SNAPSHOT_SECTIONS.length);
+
+export const SnapshotSummarySchema = z
+  .object({
+    id: resourceId,
+    name: z.string(),
+    trigger: z.enum(SNAPSHOT_TRIGGERS).meta({
+      description: "auto: taken by the panel before a bulk change",
+    }),
+    reason: z.string().nullable(),
+    createdAt: z.iso.datetime(),
+    createdBy: z.string().nullable(),
+  })
+  .meta({ id: "SnapshotSummary" });
+
+const snapshotScalar = z.union([z.string(), z.number(), z.boolean(), z.null()]);
+const snapshotMap = z.object({
+  file: z.string(),
+  uid: z.string(),
+  name: z.string(),
+});
+
+export const SnapshotSchema = SnapshotSummarySchema.extend({
+  data: z
+    .object({
+      version: z.int(),
+      server: z.record(z.string(), snapshotScalar),
+      game: z.object({
+        script: z.string(),
+        settings: z.record(z.string(), snapshotScalar),
+      }),
+      maps: z.array(snapshotMap),
+      plugins: z.array(
+        z.object({
+          pluginId: z.string(),
+          slug: z.string(),
+          enabled: z.boolean(),
+          version: z.string().nullable(),
+          config: z.record(z.string(), z.unknown()).nullable(),
+        }),
+      ),
+    })
+    .meta({
+      description:
+        "Passwords are never stored; secret plugin settings read [redacted]",
+    }),
+}).meta({ id: "Snapshot" });
+
+const valueChange = z.object({
+  key: z.string(),
+  before: z.unknown(),
+  after: z.unknown(),
+});
+
+export const SnapshotComparisonSchema = z
+  .object({
+    from: z.object({ id: z.string(), name: z.string() }),
+    to: z.object({ id: z.string(), name: z.string() }),
+    diff: z.object({
+      server: z.array(valueChange),
+      game: z.array(valueChange),
+      maps: z.object({
+        added: z.array(snapshotMap),
+        removed: z.array(snapshotMap),
+        changed: z.array(snapshotMap).meta({
+          description: "Same file, another map; the map in `to`",
+        }),
+        reordered: z.boolean(),
+      }),
+      plugins: z.array(
+        z.object({
+          pluginId: z.string(),
+          slug: z.string(),
+          kind: z.enum(["added", "removed", "changed"]),
+          changes: z.array(valueChange),
+        }),
+      ),
+    }),
+  })
+  .meta({ id: "SnapshotComparison" });
+
+export const SnapshotApplyResultSchema = z
+  .object({
+    warnings: z.array(z.string()).meta({
+      description: "What could not be applied; empty when everything was",
+    }),
+    results: z
+      .array(
+        z.object({
+          section: z.enum(SNAPSHOT_SECTIONS),
+          status: z.enum(["done", "warning", "offline", "failed"]),
+          messages: z.array(z.string()),
+        }),
+      )
+      .optional()
+      .meta({ description: "Per section, for clones" }),
+  })
+  .meta({ id: "SnapshotApplyResult" });
+
 export const PaginationSchema = z
   .object({
     page: z.int().min(1),
@@ -382,6 +576,8 @@ export type ApiFileEntry = z.output<typeof FileEntrySchema>;
 export type ApiMatch = z.output<typeof MatchSchema>;
 export type ApiMatchDetail = z.output<typeof MatchDetailSchema>;
 export type ApiAuditLog = z.output<typeof AuditLogSchema>;
+export type ApiScheduledTask = z.output<typeof ScheduledTaskSchema>;
+export type ApiSnapshotSummary = z.output<typeof SnapshotSummarySchema>;
 export type ApiErrorBody = z.output<typeof ApiErrorSchema>;
 
 export const PanelMetaSchema = z

@@ -1,7 +1,8 @@
 import { doServerActionWithAuth } from "@/lib/actions";
+import { actorFromSession, requirePermission, type Actor } from "@/lib/actor";
 import { getClient } from "@/lib/dbclient";
 import { assertResourceId } from "@/lib/resource-id";
-import { ServerResponse } from "@/types/responses";
+import { ServerError, ServerResponse } from "@/types/responses";
 import { Prisma } from "@tmcontrolpanel/db";
 import {
   scheduleFromColumns,
@@ -79,15 +80,42 @@ export async function getScheduledTasks(
   serverId: string,
 ): Promise<ServerResponse<ScheduledTaskRow[]>> {
   assertResourceId(serverId);
-  return doServerActionWithAuth(
-    scheduledTaskPermissions(serverId),
-    async () => {
-      const tasks = await getClient().scheduledTasks.findMany({
-        where: { serverId, deletedAt: null },
-        select: scheduledTaskSelect,
-        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
-      });
-      return tasks.map(toScheduledTaskRow);
-    },
+  return doServerActionWithAuth(scheduledTaskPermissions(serverId), (session) =>
+    getScheduledTasksAs(actorFromSession(session), serverId),
   );
+}
+
+export async function getScheduledTasksAs(
+  actor: Actor,
+  serverId: string,
+): Promise<ScheduledTaskRow[]> {
+  assertResourceId(serverId);
+  requirePermission(actor, scheduledTaskPermissions(serverId), serverId);
+  const tasks = await getClient().scheduledTasks.findMany({
+    where: { serverId, deletedAt: null },
+    select: scheduledTaskSelect,
+    orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+  });
+  return tasks.map(toScheduledTaskRow);
+}
+
+// The task must belong to the server named in the request
+export async function findScheduledTask(serverId: string, taskId: string) {
+  assertResourceId(taskId);
+  const task = await getClient().scheduledTasks.findFirst({
+    where: { id: taskId, serverId, deletedAt: null },
+    select: scheduledTaskSelect,
+  });
+  if (!task) throw new ServerError("Scheduled task not found", "NotFound");
+  return task;
+}
+
+export async function getScheduledTaskAs(
+  actor: Actor,
+  serverId: string,
+  taskId: string,
+): Promise<ScheduledTaskRow> {
+  assertResourceId(serverId);
+  requirePermission(actor, scheduledTaskPermissions(serverId), serverId);
+  return toScheduledTaskRow(await findScheduledTask(serverId, taskId));
 }

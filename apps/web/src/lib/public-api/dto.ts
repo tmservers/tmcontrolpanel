@@ -1,6 +1,8 @@
 import { redactSecrets } from "@/lib/audit-redact";
 import type { ServerAuditLog } from "@/services/database/audit-logs";
 import type { getMatchAs, MatchSummary } from "@/services/database/matches";
+import type { ScheduledTaskRow } from "@/services/database/scheduled-tasks";
+import type { ServerSnapshotSummary } from "@/services/database/snapshots";
 import type { ModeScriptInfo } from "@/types/gbx";
 import type { ServerPlugin } from "@/types/gbx/server-plugin";
 import type { JukeboxMap } from "@/types/map";
@@ -16,8 +18,10 @@ import type {
   ApiMatch,
   ApiMatchDetail,
   ApiPlayer,
+  ApiScheduledTask,
   ApiScriptInfo,
   ApiServerScriptPlugin,
+  ApiSnapshotSummary,
 } from "@tmcontrolpanel/shared/public-api";
 import "server-only";
 
@@ -182,5 +186,38 @@ export function toApiAuditLog(log: ServerAuditLog): ApiAuditLog {
     details: redactSecrets(log.details ?? null),
     error: log.error,
     createdAt: log.createdAt.toISOString(),
+  };
+}
+
+export function toApiScheduledTask(task: ScheduledTaskRow): ApiScheduledTask {
+  return {
+    id: task.id,
+    name: task.name,
+    action: { type: task.type, params: task.params },
+    schedule: task.schedule,
+    enabled: task.enabled,
+    nextRunAt: task.nextRunAt?.toISOString() ?? null,
+    lastRun: task.lastRunAt
+      ? {
+          at: task.lastRunAt.toISOString(),
+          status: task.lastStatus,
+          error: task.lastError,
+          durationMs: task.lastDurationMs,
+        }
+      : null,
+    createdAt: task.createdAt.toISOString(),
+  };
+}
+
+export function toApiSnapshotSummary(
+  snapshot: ServerSnapshotSummary,
+): ApiSnapshotSummary {
+  return {
+    id: snapshot.id,
+    name: snapshot.name,
+    trigger: snapshot.trigger,
+    reason: snapshot.reason,
+    createdAt: snapshot.createdAt.toISOString(),
+    createdBy: snapshot.createdBy,
   };
 }

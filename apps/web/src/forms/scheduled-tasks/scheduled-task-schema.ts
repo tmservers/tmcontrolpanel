@@ -1,4 +1,4 @@
-import type { ScheduledTaskInput } from "@/actions/database/scheduled-tasks";
+import type { ScheduledTaskInput } from "@/actions/database/server-only/scheduled-tasks";
 import type { ScheduledTaskRow } from "@/services/database/scheduled-tasks";
 import {
   MAX_INTERVAL_MINUTES,

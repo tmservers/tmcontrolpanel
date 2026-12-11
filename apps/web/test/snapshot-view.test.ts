@@ -14,6 +14,11 @@ vi.mock("@/lib/dbclient", () => ({
     pluginVersions: { findMany: mocks.versionFindMany },
   }),
 }));
+// The session wrapper hands over an actor; permissions are checked by the actor helpers
+vi.mock("@/lib/actor", () => ({
+  actorFromSession: () => ({ userId: "user1" }),
+  requirePermission: vi.fn(),
+}));
 vi.mock("@/lib/actions", () => ({
   doServerActionWithAuth: async (_: string[], fn: () => Promise<unknown>) => ({
     data: await fn(),

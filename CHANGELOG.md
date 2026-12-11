@@ -2,7 +2,7 @@
 
 Release notes of TMControlPanel, newest first. The entries are the descriptions of the [GitHub releases](https://github.com/tmservers/tmcontrolpanel/releases).
 
-## [1.4.0] - Unreleased
+## [1.4.0] - 2026-12-11
 
 ### Breaking Changes
 
@@ -45,7 +45,7 @@ Release notes of TMControlPanel, newest first. The entries are the descriptions 
 Plugins can now use **Plugin SDK 7**. SDK 6 and older plugins keep working. **Local Leaderboard**, **Scoreboard** and the new versions of **Live Round** and **Time Attack Leaderboard** need this panel version.
 
 - **New: Local Leaderboard** (`local-leaderboard` 1.3.1): lists the server's best times on the current map and updates live. Replaces the game's records widget; turn off "Hide the game's records widget" to keep it.
-- **New: Scoreboard** (`scoreboard` 1.2.0): replaces the game's scoreboard with one that shows ranks, flags, points or times, teams and round progress.
+- **New: Scoreboard** (`scoreboard` 1.2.2): replaces the game's scoreboard with one that shows ranks, flags, points or times, teams and round progress. In reverse cup, icons mark eliminated players and players on their last chance.
 - **Live Round** 2.1.12 → 2.2.0: hides the game's small scores table by default, also for existing installs; turn off "Hide the game's scores table" to keep it. Close finishes show on the right player, and clicking a row no longer leaves a player stuck as a spectator for the next round.
 - **Live Ranking** 2.1.3 → 2.1.5: clicking a row no longer leaves a player stuck as a spectator for the next round.
 - **Time Attack Leaderboard** 2.1.4 → 2.2.2: players who left the server keep their country flag.
@@ -56,6 +56,7 @@ Plugins can now use **Plugin SDK 7**. SDK 6 and older plugins keep working. **Lo
 ### Documentation
 
 - New guides for cloud providers (AWS setup, IAM policies, costs, schedules, match events and own VPS), server controllers and public status pages. The plugin SDK guide covers SDK 7.
+- The privacy policy covers cloud providers, match events, server controllers and public status pages.
 
 ### Known Issues
 

@@ -279,7 +279,9 @@ export class GameEventHandler {
     const { bus, commands, log } = this.deps;
     if (!chat.Login) return;
 
-    if (chat.Text.startsWith("/")) {
+    // Uid 0 is the server's own echo; running or routing it could loop forever
+    const fromServer = chat.PlayerUid === 0;
+    if (!fromServer && chat.Text.startsWith("/")) {
       commands
         .dispatch(chat.Text, chat.Login)
         .catch((error) => log.error({ err: error }, "Command dispatch failed"));
@@ -287,7 +289,9 @@ export class GameEventHandler {
 
     const player = await this.findOrFetchPlayer(chat.Login);
     bus.emit("playerChat", { ...chat, Name: player.nickName });
-    await this.deps.chat.routePlayerMessage(chat, player.nickName);
+    if (!fromServer) {
+      await this.deps.chat.routePlayerMessage(chat, player.nickName);
+    }
   }
 
   private onManialinkAnswer(answer: PlayerManialinkPageAnswer): void {

@@ -129,9 +129,8 @@ function DefaultCommandsWindow(props: ManialinkPageProps) {
               valign="center2"
               textsize={0.85}
             />
-            {/* Staff sources get the accent tint to set them apart */}
             <Label
-              tone={row.staff ? "accent" : "contentTextMuted"}
+              tone="contentTextMuted"
               font="title"
               pos={[COLUMNS[2].x, -ROW_H / 2]}
               size={[COLUMNS[2].width, ROW_H]}

@@ -23,6 +23,8 @@ export interface ServerClient {
   isConnected: boolean;
   isReconnecting: boolean;
   reconnectingAt: number | null;
+  // Epoch ms of the current connection; absent from services older than #406
+  connectedAt?: number | null;
 }
 
 export const chatConfigSchema = z.object({

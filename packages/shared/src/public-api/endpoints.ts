@@ -33,6 +33,7 @@ import {
   uidOrderBody,
   userDataPath,
 } from "./schemas";
+import { statusEndpoints } from "./status";
 
 const matchSettingsBody = z.object({
   filename: listFileBody.shape.filename.meta({
@@ -1361,4 +1362,5 @@ export const publicApiEndpoints = [
   getMatch,
   listAuditLogs,
   createLiveTicket,
+  ...statusEndpoints,
 ] as const;

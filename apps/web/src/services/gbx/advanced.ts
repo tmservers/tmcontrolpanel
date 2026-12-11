@@ -27,7 +27,11 @@ export async function getJoinLinkAs(
     ["GetServerOptions"],
   ]);
 
-  return `#qjoin=${serverInfo.Login}${serverOptions.Password ? `:${serverOptions.Password}` : ""}@Trackmania`;
+  return joinLinkFor(serverInfo.Login, serverOptions.Password);
+}
+
+export function joinLinkFor(login: string, password?: string): string {
+  return `#qjoin=${login}${password ? `:${password}` : ""}@Trackmania`;
 }
 
 export async function getServerPlayerInfo(

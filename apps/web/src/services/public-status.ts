@@ -1,7 +1,6 @@
 import { doServerActionWithAuth } from "@/lib/actions";
+import { actorFromSession, requirePermission, type Actor } from "@/lib/actor";
 import { getClient } from "@/lib/dbclient";
-import { gbxService, getGbxClient } from "@/lib/gbx-service";
-import { getLogger } from "@/lib/logger";
 import {
   buildLeaderboard,
   modeLabel,
@@ -9,14 +8,13 @@ import {
   toPublicPlayers,
 } from "@/lib/public-status";
 import { assertResourceId } from "@/lib/resource-id";
+import { createTtlCache } from "@/lib/ttl-cache";
+import { loadServerLive, SERVER_STATUS_TTL_MS } from "@/services/server-status";
 import { ServerError, ServerResponse } from "@/types/responses";
 import {
   DEFAULT_STATUS_PAGE_SETTINGS,
-  gameModeLabel,
   STATUS_PAGE_SLUG,
   type PublicStatus,
-  type PublicStatusMap,
-  type SMapInfo,
   type StatusPageSettings,
 } from "@tmcontrolpanel/shared";
 import "server-only";
@@ -26,15 +24,14 @@ export const statusPagePermissions = (serverId: string) => [
   `group:servers:${serverId}:admin`,
 ];
 
-const CACHE_TTL_MS = 10_000;
 const CACHE_MAX = 500;
 const MATCHES_LIMIT = 5;
 
 // Per-process cache so a busy or abused public page costs one GBX round trip per TTL
-const cache = new Map<
-  string,
-  { at: number; value: Promise<PublicStatus | null> }
->();
+const cache = createTtlCache<PublicStatus | null>(
+  SERVER_STATUS_TTL_MS,
+  CACHE_MAX,
+);
 
 export function clearPublicStatusCache(slug?: string) {
   if (slug) cache.delete(slug);
@@ -44,23 +41,7 @@ export function clearPublicStatusCache(slug?: string) {
 // Public snapshot of a server by status page slug; null when the page doesn't exist or is off
 export function getPublicStatus(slug: string): Promise<PublicStatus | null> {
   if (!STATUS_PAGE_SLUG.test(slug)) return Promise.resolve(null);
-
-  const now = Date.now();
-  const hit = cache.get(slug);
-  if (hit && now - hit.at < CACHE_TTL_MS) return hit.value;
-
-  if (cache.size >= CACHE_MAX) {
-    for (const [key, entry] of cache) {
-      if (now - entry.at >= CACHE_TTL_MS) cache.delete(key);
-    }
-    if (cache.size >= CACHE_MAX) cache.clear();
-  }
-
-  const value = loadPublicStatus(slug);
-  cache.set(slug, { at: now, value });
-  // Failures shouldn't stick for the whole TTL
-  value.catch(() => cache.delete(slug));
-  return value;
+  return cache.get(slug, () => loadPublicStatus(slug));
 }
 
 async function loadPublicStatus(slug: string): Promise<PublicStatus | null> {
@@ -78,51 +59,14 @@ async function loadPublicStatus(slug: string): Promise<PublicStatus | null> {
   });
   if (!page) return null;
   const { serverId } = page;
-  const log = getLogger(serverId);
 
-  const online = await gbxService
-    .serverStatus(serverId)
-    .then((status) => status.isConnected)
-    .catch(() => false);
-
-  let map: PublicStatusMap | null = null;
-  let mapUid: string | null = null;
-  let mode: string | null = null;
-  let maxPlayers: number | null = null;
-  let snapshot: Awaited<ReturnType<typeof gbxService.liveSnapshot>> | null =
-    null;
-
-  if (online) {
-    try {
-      const [live, [mapInfo, options]] = await Promise.all([
-        gbxService.liveSnapshot(serverId),
-        getGbxClient(serverId).multicall<
-          [SMapInfo, { CurrentMaxPlayers?: number }]
-        >([["GetCurrentMapInfo"], ["GetServerOptions"]]),
-      ]);
-      snapshot = live;
-      // Only the player limit leaves this block: the options also hold passwords
-      maxPlayers = options?.CurrentMaxPlayers ?? null;
-      if (mapInfo?.UId) {
-        mapUid = mapInfo.UId;
-        const stored = await db.maps.findFirst({
-          where: { uid: mapInfo.UId, deletedAt: null },
-          select: { thumbnailUrl: true, authorNickname: true },
-        });
-        map = {
-          name: mapInfo.Name,
-          // The server often leaves AuthorNickname empty; never fall back to the account login
-          author: mapInfo.AuthorNickname || stored?.authorNickname || "",
-          thumbnailUrl: stored?.thumbnailUrl ?? null,
-          authorTime: mapInfo.AuthorTime > 0 ? mapInfo.AuthorTime : null,
-        };
-      }
-      const type = live.liveInfo.type;
-      mode = type ? gameModeLabel(type) : live.liveInfo.mode || null;
-    } catch (error) {
-      log.warn({ err: error }, "Failed to read live state for status page");
-    }
-  }
+  const live = await loadServerLive(serverId);
+  const online = live?.online ?? false;
+  const map = live?.map ?? null;
+  const mapUid = live?.mapUid ?? null;
+  const snapshot = live?.snapshot ?? null;
+  const maxPlayers = live?.maxPlayers ?? null;
+  const mode = live?.mode ?? null;
 
   const players = snapshot?.activePlayers ?? [];
 
@@ -202,24 +146,32 @@ export async function getServerStatusPage(
   serverId: string,
 ): Promise<ServerResponse<ServerStatusPage>> {
   assertResourceId(serverId);
-  return doServerActionWithAuth(statusPagePermissions(serverId), async () => {
-    const db = getClient();
-    const server = await db.servers.findFirst({
-      where: { id: serverId, deletedAt: null },
-      select: { statusPage: true },
-    });
-    if (!server) throw new ServerError("Server not found", "NotFound");
-    const row = server.statusPage;
-    if (!row) return { settings: DEFAULT_STATUS_PAGE_SETTINGS, slug: null };
-    return {
-      settings: {
-        enabled: row.enabled,
-        showPlayers: row.showPlayers,
-        showLeaderboard: row.showLeaderboard,
-        showMatches: row.showMatches,
-        showRecords: row.showRecords,
-      },
-      slug: row.slug,
-    };
+  return doServerActionWithAuth(statusPagePermissions(serverId), (session) =>
+    getServerStatusPageAs(actorFromSession(session), serverId),
+  );
+}
+
+export async function getServerStatusPageAs(
+  actor: Actor,
+  serverId: string,
+): Promise<ServerStatusPage> {
+  requirePermission(actor, statusPagePermissions(serverId));
+  const db = getClient();
+  const server = await db.servers.findFirst({
+    where: { id: serverId, deletedAt: null },
+    select: { statusPage: true },
   });
+  if (!server) throw new ServerError("Server not found", "NotFound");
+  const row = server.statusPage;
+  if (!row) return { settings: DEFAULT_STATUS_PAGE_SETTINGS, slug: null };
+  return {
+    settings: {
+      enabled: row.enabled,
+      showPlayers: row.showPlayers,
+      showLeaderboard: row.showLeaderboard,
+      showMatches: row.showMatches,
+      showRecords: row.showRecords,
+    },
+    slug: row.slug,
+  };
 }

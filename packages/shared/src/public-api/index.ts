@@ -2,3 +2,4 @@
 export * from "./endpoint";
 export * from "./endpoints";
 export * from "./schemas";
+export * from "./status";

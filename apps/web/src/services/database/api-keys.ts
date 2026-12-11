@@ -1,4 +1,6 @@
 import { doServerActionWithAuth } from "@/lib/actions";
+import { actorForLogin, actorFromSession } from "@/lib/actor";
+import { parseIdList } from "@/lib/api-keys/authenticate";
 import { getClient } from "@/lib/dbclient";
 import { assertResourceId } from "@/lib/resource-id";
 import { PaginationResponse, ServerResponse } from "@/types/responses";
@@ -14,12 +16,18 @@ export const apiKeyRowSelect = Prisma.validator<Prisma.ApiKeysSelect>()({
   scopes: true,
   serverId: true,
   groupId: true,
+  userId: true,
+  label: true,
+  restrictServerIds: true,
+  restrictGroupIds: true,
+  restrictProjectIds: true,
   expiresAt: true,
   lastUsedAt: true,
   revokedAt: true,
   createdAt: true,
   server: { select: { id: true, name: true } },
   group: { select: { id: true, name: true } },
+  user: { select: { id: true, nickName: true } },
   createdBy: { select: { id: true, login: true, nickName: true } },
 });
 
@@ -33,7 +41,15 @@ export interface ApiKeyRow {
   name: string;
   prefix: string;
   scopes: ApiKeyScope[];
-  target: { type: "server" | "group"; id: string; name: string };
+  target: { type: "server" | "group" | "user"; id: string; name: string };
+  // Client context of a user token
+  label: string | null;
+  // Allow-lists of a user token; null means unrestricted
+  restrictions: {
+    serverIds: string[] | null;
+    groupIds: string[] | null;
+    projectIds: string[] | null;
+  };
   createdBy: { id: string; login: string; nickName: string };
   createdAt: Date;
   expiresAt: Date | null;
@@ -42,19 +58,27 @@ export interface ApiKeyRow {
 }
 
 export function toApiKeyRow(key: ApiKeyRecord): ApiKeyRow {
-  const target = key.group
-    ? { type: "group" as const, id: key.group.id, name: key.group.name }
-    : {
-        type: "server" as const,
-        id: key.server?.id ?? key.serverId ?? "",
-        name: key.server?.name ?? "",
-      };
+  const target = key.user
+    ? { type: "user" as const, id: key.user.id, name: key.user.nickName }
+    : key.group
+      ? { type: "group" as const, id: key.group.id, name: key.group.name }
+      : {
+          type: "server" as const,
+          id: key.server?.id ?? key.serverId ?? "",
+          name: key.server?.name ?? "",
+        };
   return {
     id: key.id,
     name: key.name,
     prefix: key.prefix,
     scopes: parseApiKeyScopes(key.scopes),
     target,
+    label: key.label,
+    restrictions: {
+      serverIds: parseIdList(key.restrictServerIds),
+      groupIds: parseIdList(key.restrictGroupIds),
+      projectIds: parseIdList(key.restrictProjectIds),
+    },
     createdBy: key.createdBy,
     createdAt: key.createdAt,
     expiresAt: key.expiresAt,
@@ -136,6 +160,7 @@ export async function getApiKeysPaginated(
             { prefix: { contains: filter } },
             { server: { name: { contains: filter } } },
             { group: { name: { contains: filter } } },
+            { user: { nickName: { contains: filter } } },
           ],
         }),
       };
@@ -153,4 +178,60 @@ export async function getApiKeysPaginated(
       return { data: keys.map(toApiKeyRow), totalCount };
     },
   );
+}
+
+// The signed-in user's own tokens
+export async function getMyApiTokens(): Promise<ServerResponse<ApiKeyRow[]>> {
+  return doServerActionWithAuth([], async (session) => {
+    const keys = await getClient().apiKeys.findMany({
+      where: { userId: session.user.id, deletedAt: null },
+      select: apiKeyRowSelect,
+      orderBy: newestFirst,
+    });
+    return keys.map(toApiKeyRow);
+  });
+}
+
+export interface ApiTokenTargets {
+  servers: { id: string; name: string }[];
+  groups: { id: string; name: string }[];
+}
+
+// What a personal token can be restricted to: whatever the user reaches right now
+export async function getApiTokenTargets(): Promise<
+  ServerResponse<ApiTokenTargets>
+> {
+  return doServerActionWithAuth([], async (session) => {
+    const { claims } = await actorForLogin(actorFromSession(session).login);
+    if (claims.admin) {
+      const db = getClient();
+      const [servers, groups] = await Promise.all([
+        db.servers.findMany({
+          where: { deletedAt: null },
+          select: { id: true, name: true },
+          orderBy: { name: "asc" },
+        }),
+        db.groups.findMany({
+          where: { deletedAt: null },
+          select: { id: true, name: true },
+          orderBy: { name: "asc" },
+        }),
+      ]);
+      return { servers, groups };
+    }
+    const servers = new Map<string, { id: string; name: string }>();
+    for (const s of claims.servers)
+      servers.set(s.id, { id: s.id, name: s.name });
+    for (const g of claims.groups) {
+      for (const s of g.servers) servers.set(s.id, { id: s.id, name: s.name });
+    }
+    const byName = (a: { name: string }, b: { name: string }) =>
+      a.name.localeCompare(b.name);
+    return {
+      servers: [...servers.values()].sort(byName),
+      groups: claims.groups
+        .map((g) => ({ id: g.id, name: g.name }))
+        .sort(byName),
+    };
+  });
 }

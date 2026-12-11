@@ -25,3 +25,11 @@ export type CreateApiKeySchemaType = z.infer<typeof CreateApiKeySchema>;
 export const RenameApiKeySchema = CreateApiKeySchema.pick({ name: true });
 
 export type RenameApiKeySchemaType = z.infer<typeof RenameApiKeySchema>;
+
+// Personal tokens: empty restriction lists mean everything the user can reach
+export const CreateApiTokenSchema = CreateApiKeySchema.extend({
+  serverIds: z.array(z.string()),
+  groupIds: z.array(z.string()),
+});
+
+export type CreateApiTokenSchemaType = z.infer<typeof CreateApiTokenSchema>;

@@ -247,3 +247,13 @@ export const getHotkeySettings = (
   signal?: AbortSignal,
 ): ReturnType<typeof Account.getHotkeySettings> =>
   apiGet("/api/account/hotkeys", undefined, { signal });
+
+export const getMyApiTokens = (
+  signal?: AbortSignal,
+): ReturnType<typeof ApiKeys.getMyApiTokens> =>
+  apiGet("/api/account/api-tokens", undefined, { ...dates, signal });
+
+export const getApiTokenTargets = (
+  signal?: AbortSignal,
+): ReturnType<typeof ApiKeys.getApiTokenTargets> =>
+  apiGet("/api/account/api-tokens/targets", undefined, { signal });

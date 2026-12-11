@@ -6,7 +6,7 @@ import { DataTable } from "@/components/table/data-table";
 import { Button } from "@/components/ui/button";
 import { useGroupApiKeys, useServerApiKeys } from "@/hooks/use-api-keys";
 import { useQueryErrorToast } from "@/hooks/use-query-error-toast";
-import type { ApiKeyTarget } from "@/lib/api-keys/authenticate";
+import type { ResourceTarget } from "@/lib/api-keys/authenticate";
 import { getErrorMessage } from "@/lib/utils";
 import { routes } from "@/routes";
 import type { ApiKeyRow } from "@/services/database/api-keys";
@@ -53,7 +53,7 @@ function CreateButton({
   target,
   onCreated,
 }: {
-  target: ApiKeyTarget;
+  target: ResourceTarget;
   onCreated: () => void;
 }) {
   return (
@@ -72,7 +72,7 @@ export function ServerApiKeys({ serverId }: { serverId: string }) {
   const query = useServerApiKeys(serverId);
   useQueryErrorToast(query.error, "Failed to fetch API keys");
   const refetch = query.refetch as () => void;
-  const target: ApiKeyTarget = { type: "server", serverId };
+  const target: ResourceTarget = { type: "server", serverId };
 
   if (query.error) {
     return <span>Failed to load API keys: {getErrorMessage(query.error)}</span>;

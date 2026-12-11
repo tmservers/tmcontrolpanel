@@ -4,7 +4,7 @@ import { createWebhook, updateWebhook } from "@/actions/database/webhooks";
 import FormElement from "@/components/form/form-element";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
-import type { ApiKeyTarget } from "@/lib/api-keys/authenticate";
+import type { ResourceTarget } from "@/lib/api-keys/authenticate";
 import { getErrorMessage } from "@/lib/utils";
 import type { WebhookRow } from "@/services/database/webhooks";
 import { ServerError } from "@/types/responses";
@@ -20,7 +20,7 @@ import { webhookSchema, WebhookSchemaType } from "./webhook-schema";
 
 type WebhookFormProps =
   | {
-      target: ApiKeyTarget;
+      target: ResourceTarget;
       webhook?: undefined;
       // The signing secret is null for Discord webhooks
       callback: (secret: string | null) => void;

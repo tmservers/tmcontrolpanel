@@ -37,34 +37,35 @@ model Maps {
 }
 
 model Users {
-  id            String  @id @default(uuid())
-  login         String  @unique
-  nickName      String
-  path          String
-  admin         Boolean @default(false)
-  ubiUid        String?
-  permissions   Json    @default("[]")
-  authenticated Boolean @default(false)
+  id               String    @id @default(uuid())
+  login            String    @unique
+  nickName         String
+  path             String
+  admin            Boolean   @default(false)
+  ubiUid           String?
+  permissions      Json      @default("[]")
+  authenticated    Boolean   @default(false)
   // Set once the user finishes or dismisses the first-visit guide
   guideCompletedAt DateTime?
   // Keyboard shortcut overrides, null means defaults
-  hotkeys Json?
-  deletedAt DateTime?
+  hotkeys          Json?
+  deletedAt        DateTime?
 
   notifications Notifications[]
   auditLogs     AuditLogs[]
 
-  groupMembers        GroupMember[]
+  groupMembers      GroupMember[]
   cloudProjectUsers CloudProjectUser[]
-  userServers         UserServers[]
-  records             Records[]
-  ownedPlugins        Plugins[]
-  codriverRules       CodriverAccessRules[]
-  codriverRequests    CodriverRequests[]
-  apiKeys             ApiKeys[]
-  webhooks            Webhooks[]
-  groupBans           GroupBans[]
-  serverSnapshots     ServerSnapshots[]
+  userServers       UserServers[]
+  records           Records[]
+  ownedPlugins      Plugins[]
+  codriverRules     CodriverAccessRules[]
+  codriverRequests  CodriverRequests[]
+  apiKeys           ApiKeys[]             @relation("ApiKeyCreator")
+  userApiKeys       ApiKeys[]             @relation("ApiKeyUser")
+  webhooks          Webhooks[]
+  groupBans         GroupBans[]
+  serverSnapshots   ServerSnapshots[]
   matchSetups       MatchSetups[]
   matchEvents       MatchEvents[]
 
@@ -148,13 +149,13 @@ enum GroupRole {
 }
 
 model CloudProjects {
-  id                  String               @id @default(uuid())
-  name                String
-  apiTokens           Json
-  provider            String               @default("hetzner") @db.VarChar(32)
-  region              String?              @db.VarChar(32)
+  id                String              @id @default(uuid())
+  name              String
+  apiTokens         Json
+  provider          String              @default("hetzner") @db.VarChar(32)
+  region            String?             @db.VarChar(32)
   cloudProjectUsers CloudProjectUser[]
-  cloudServers        CloudServers[]
+  cloudServers      CloudServers[]
   matchLogins       MatchServerLogins[]
   matchSetups       MatchSetups[]
   matchEvents       MatchEvents[]
@@ -170,22 +171,22 @@ model CloudProjects {
 
 // Provider-agnostic machine record; Hetzner still uses HetznerServers until migrated.
 model CloudServers {
-  id                  String          @id @default(uuid())
-  projectId           String
-  project             CloudProjects @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  provider            String          @db.VarChar(32)
-  externalId          String          @db.VarChar(128)
-  publicKey           String? @db.LongText
-  privateKey          Bytes?
-  hostKeyFingerprint  String?
-  keyPairName         String?         @db.VarChar(255)
-  staticIpName        String?         @db.VarChar(255)
-  host                String?         @db.VarChar(255)
-  sshPort             Int?
-  tags                Json?
+  id                 String               @id @default(uuid())
+  projectId          String
+  project            CloudProjects        @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  provider           String               @db.VarChar(32)
+  externalId         String               @db.VarChar(128)
+  publicKey          String?              @db.LongText
+  privateKey         Bytes?
+  hostKeyFingerprint String?
+  keyPairName        String?              @db.VarChar(255)
+  staticIpName       String?              @db.VarChar(255)
+  host               String?              @db.VarChar(255)
+  sshPort            Int?
+  tags               Json?
   // Set when the panel stopped the machine on purpose (schedule, idle or power off)
-  stoppedOnPurposeAt  DateTime?
-  powerSchedule       CloudPowerSchedules?
+  stoppedOnPurposeAt DateTime?
+  powerSchedule      CloudPowerSchedules?
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -332,7 +333,7 @@ model CloudProjectUser {
   projectId String
   role      CloudProjectRole
 
-  user    Users           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user    Users         @relation(fields: [userId], references: [id], onDelete: Cascade)
   project CloudProjects @relation(fields: [projectId], references: [id], onDelete: Cascade)
 
   @@id([userId, projectId])
@@ -353,7 +354,7 @@ model Servers {
   host                String
   port                Int
   user                String
-  password            String @db.Text
+  password            String  @db.Text
   filemanagerUrl      String?
   filemanagerPassword String? @db.Text
 
@@ -367,36 +368,36 @@ model Servers {
   scriptSettingsSavedMessage String?
   mapListChangeMessage       String?
 
-  enableHelpCommand Boolean @default(true)
+  enableHelpCommand    Boolean @default(true)
   // Built-in chat commands that are off; null turns off those the linked controller also has
-  disabledCommands  Json?
+  disabledCommands     Json?
   // Opt-in: store raw dedicated-server callbacks in the event archive
-  recordEvents      Boolean @default(false)
+  recordEvents         Boolean @default(false)
   // Opt-in: keep player chat in chat_messages for moderators
   chatLogEnabled       Boolean @default(false)
   chatLogRetentionDays Int     @default(30)
   // Manialink theme; null falls back to a group's theme, then the default
-  theme             Json?
+  theme                Json?
 
-  groupServers     GroupServers[]
-  userServers      UserServers[]
-  serverPlugins    ServerPlugins[]
-  pluginStorage    PluginStorage[]
-  matches          Matches[]
-  records          Records[]
-  codriverSettings CodriverSettings?
-  codriverRequests CodriverRequests[]
-  apiKeys          ApiKeys[]
-  scheduledTasks   ScheduledTasks[]
-  webhooks         Webhooks[]
+  groupServers      GroupServers[]
+  userServers       UserServers[]
+  serverPlugins     ServerPlugins[]
+  pluginStorage     PluginStorage[]
+  matches           Matches[]
+  records           Records[]
+  codriverSettings  CodriverSettings?
+  codriverRequests  CodriverRequests[]
+  apiKeys           ApiKeys[]
+  scheduledTasks    ScheduledTasks[]
+  webhooks          Webhooks[]
   webhookDeliveries WebhookDeliveries[]
-  uiModules        ServerUiModules[]
-  chatMessages     ChatMessages[]
-  playerSessions   PlayerSessions[]
-  watchdog         ServerWatchdogs?
-  snapshots        ServerSnapshots[]
-  statusPage       ServerStatusPages?
-  controller       ServerControllers?
+  uiModules         ServerUiModules[]
+  chatMessages      ChatMessages[]
+  playerSessions    PlayerSessions[]
+  watchdog          ServerWatchdogs?
+  snapshots         ServerSnapshots[]
+  statusPage        ServerStatusPages?
+  controller        ServerControllers?
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -579,10 +580,10 @@ model Notifications {
 }
 
 model HetznerServers {
-  id         String  @id @default(uuid())
-  hetznerId  Int     @unique
-  publicKey  String? @db.LongText
-  privateKey Bytes?
+  id                 String  @id @default(uuid())
+  hetznerId          Int     @unique
+  publicKey          String? @db.LongText
+  privateKey         Bytes?
   // SHA256 fingerprint of the SSH host key, pinned on the first connection
   hostKeyFingerprint String?
 
@@ -774,22 +775,34 @@ model CodriverRequests {
 
 // Keys for the public API. Exactly one of serverId and groupId is set; the app enforces it.
 model ApiKeys {
-  id          String    @id @default(uuid())
-  name        String
+  id                 String    @id @default(uuid())
+  name               String
   // First characters of the token, to recognise a key in the UI
-  prefix      String    @db.VarChar(16)
+  prefix             String    @db.VarChar(16)
   // sha256 of the token; the token itself is never stored
-  hash        String    @unique @db.VarChar(64)
-  scopes      Json      @default("[]")
-  serverId    String?
-  server      Servers?  @relation(fields: [serverId], references: [id], onDelete: Cascade)
-  groupId     String?
-  group       Groups?   @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  createdById String
-  createdBy   Users     @relation(fields: [createdById], references: [id], onDelete: Cascade)
-  expiresAt   DateTime?
-  lastUsedAt  DateTime?
-  revokedAt   DateTime?
+  hash               String    @unique @db.VarChar(64)
+  scopes             Json      @default("[]")
+  serverId           String?
+  server             Servers?  @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  groupId            String?
+  group              Groups?   @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  createdById        String
+  createdBy          Users     @relation("ApiKeyCreator", fields: [createdById], references: [id], onDelete: Cascade)
+  // User tokens act as this user with their live roles; null for server and group keys
+  userId             String?
+  user               Users?    @relation("ApiKeyUser", fields: [userId], references: [id], onDelete: Cascade)
+  // OAuth client holding a user token; null for personal tokens
+  clientId           String?   @db.VarChar(64)
+  // Allow-lists of ids for user tokens; null means everything the user can reach
+  restrictServerIds  Json?
+  restrictGroupIds   Json?
+  restrictProjectIds Json?
+  grantId            String?   @db.VarChar(64)
+  // Client context shown in the panel, such as a Discord server name
+  label              String?   @db.VarChar(191)
+  expiresAt          DateTime?
+  lastUsedAt         DateTime?
+  revokedAt          DateTime?
 
   auditLogs AuditLogs[]
 
@@ -800,26 +813,28 @@ model ApiKeys {
   @@index([serverId])
   @@index([groupId])
   @@index([createdById])
+  @@index([userId])
+  @@index([grantId])
   @@map("api_keys")
 }
 
 // Outbound webhook of a server or a group (exactly one is set; the app enforces it)
 model Webhooks {
-  id          String    @id @default(uuid())
+  id          String   @id @default(uuid())
   name        String
   // "discord" (embed) or "generic" (signed JSON)
-  type        String    @db.VarChar(16)
-  url         String    @db.Text
+  type        String   @db.VarChar(16)
+  url         String   @db.Text
   // url and secret (HMAC key) are encrypted with SECRETS_KEY, like server credentials
-  secret      String?   @db.Text
-  events      Json      @default("[]")
-  enabled     Boolean   @default(true)
+  secret      String?  @db.Text
+  events      Json     @default("[]")
+  enabled     Boolean  @default(true)
   serverId    String?
-  server      Servers?  @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  server      Servers? @relation(fields: [serverId], references: [id], onDelete: Cascade)
   groupId     String?
-  group       Groups?   @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  group       Groups?  @relation(fields: [groupId], references: [id], onDelete: Cascade)
   createdById String?
-  createdBy   Users?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdBy   Users?   @relation(fields: [createdById], references: [id], onDelete: SetNull)
 
   deliveries WebhookDeliveries[]
 
@@ -891,17 +906,17 @@ model ScheduledTasks {
 
 // A saved copy of a server's settings, mode, map list and plugin config (ServerSnapshotData)
 model ServerSnapshots {
-  id          String    @id @default(uuid())
+  id          String  @id @default(uuid())
   serverId    String
-  server      Servers   @relation(fields: [serverId], references: [id], onDelete: Cascade)
-  name        String    @db.VarChar(100)
+  server      Servers @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  name        String  @db.VarChar(100)
   // One of SNAPSHOT_TRIGGERS in @tmcontrolpanel/shared
-  trigger     String    @default("manual") @db.VarChar(16)
+  trigger     String  @default("manual") @db.VarChar(16)
   // Audit action that caused an automatic snapshot
-  reason      String?   @db.VarChar(100)
+  reason      String? @db.VarChar(100)
   data        Json
   createdById String?
-  createdBy   Users?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdBy   Users?  @relation(fields: [createdById], references: [id], onDelete: SetNull)
 
   createdAt DateTime  @default(now())
   deletedAt DateTime?
@@ -913,23 +928,23 @@ model ServerSnapshots {
 
 // Health watchdog of one server; recovery targets a cloud machine and stack when one is linked
 model ServerWatchdogs {
-  serverId          String   @id
-  server            Servers  @relation(fields: [serverId], references: [id], onDelete: Cascade)
-  enabled           Boolean  @default(false)
+  serverId           String  @id
+  server             Servers @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  enabled            Boolean @default(false)
   // One of WATCHDOG_ACTIONS in @tmcontrolpanel/shared
-  action            String   @default("notify") @db.VarChar(16)
-  pingTimeoutSec    Int      @default(10)
-  pingFailures      Int      @default(3)
-  offlineSec        Int      @default(180)
+  action             String  @default("notify") @db.VarChar(16)
+  pingTimeoutSec     Int     @default(10)
+  pingFailures       Int     @default(3)
+  offlineSec         Int     @default(180)
   callbackSilenceSec Int     @default(0)
-  playerStallSec    Int      @default(900)
-  maxAttempts       Int      @default(3)
-  backoffSec        Int      @default(120)
-  hetznerProjectId  String?
+  playerStallSec     Int     @default(900)
+  maxAttempts        Int     @default(3)
+  backoffSec         Int     @default(120)
+  hetznerProjectId   String?
   // Superseded by cloudServerId; still written for rollbacks until it is dropped
-  hetznerServerId   Int?
-  cloudServerId     String?  @db.VarChar(128)
-  tmServerNumber    Int?
+  hetznerServerId    Int?
+  cloudServerId      String? @db.VarChar(128)
+  tmServerNumber     Int?
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -975,16 +990,16 @@ model ServerStatusPages {
 
 // A player banned on every server of a group; unbanning deletes the row, the audit log keeps history
 model GroupBans {
-  id          String    @id @default(uuid())
-  groupId     String
-  group       Groups    @relation(fields: [groupId], references: [id], onDelete: Cascade)
-  login       String
-  nickName    String    @default("")
-  reason      String    @default("") @db.VarChar(255)
+  id         String    @id @default(uuid())
+  groupId    String
+  group      Groups    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  login      String
+  nickName   String    @default("")
+  reason     String    @default("") @db.VarChar(255)
   // null: permanent
-  expiresAt   DateTime?
-  bannedById  String?
-  bannedBy    Users?    @relation(fields: [bannedById], references: [id], onDelete: SetNull)
+  expiresAt  DateTime?
+  bannedById String?
+  bannedBy   Users?    @relation(fields: [bannedById], references: [id], onDelete: SetNull)
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt

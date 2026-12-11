@@ -75,6 +75,19 @@ Installing or updating a plugin through the API needs the same consent as the pa
 - **Admin → API Keys** lists every key. It needs the `api-keys:view` permission; revoking from there needs `api-keys:revoke`.
 - Creating, renaming and revoking keys is recorded in the audit log of the server or group. Changes made through the API are audited like panel changes, under the key's creator, with the key recorded on the entry.
 
+## Personal tokens
+
+A personal token acts as you instead of as a server or group. Create one under **Settings → API tokens**: give it a name, its scopes, an optional expiry and, optionally, the servers and groups it is limited to. Leaving the server or group list empty means everything you can reach. Like keys, the token is shown once and only its hash is stored.
+
+A personal token is checked against your account on every request:
+
+- It uses your current roles. Losing a role or being removed from a server takes effect on the next request; a deleted account's tokens stop working.
+- It needs the endpoint's scope even when your role would allow the action. A token with only `players:read` cannot kick, even for a server admin.
+- A server limit also applies to the servers of your groups. A limited token of a panel admin acts as Admin of the listed servers and groups only, without panel-wide permissions.
+- A limited token whose servers and groups you can no longer reach stops working.
+
+Changes made with a personal token are audited under your account with the token recorded on the entry, and chat shows you as `<nickname> (via personal token)`. You can rename and revoke your tokens in Settings; **Admin → API Keys** lists them too, for revoking with `api-keys:revoke`.
+
 ## Requests
 
 Send the key as a bearer token:
@@ -152,6 +165,8 @@ A path that does not exist answers `404`, and a wrong method `405`, without the 
 ### Rate limits
 
 Each key may make 120 requests a minute, with bursts of up to 30. The limit is per key and counts every request with a valid key, including ones that fail with `400` or `403`. A request over the limit answers `429` with a `Retry-After` header.
+
+Personal tokens also share a per-user limit of 240 requests a minute, with bursts of up to 60, so creating more tokens does not raise your limit.
 
 ## Contributing an endpoint
 

@@ -3,7 +3,7 @@
 import { doServerActionWithAuth } from "@/lib/actions";
 import { actorFromSession } from "@/lib/actor";
 import {
-  type ApiKeyTarget,
+  type ResourceTarget,
   canManageApiKeysFor,
 } from "@/lib/api-keys/authenticate";
 import { getClient } from "@/lib/dbclient";
@@ -75,21 +75,21 @@ function checkUrl(url: string, type: "discord" | "generic"): void {
 
 const newSecret = () => `whsec_${randomBytes(32).toString("base64url")}`;
 
-const targetId = (target: ApiKeyTarget) =>
+const targetId = (target: ResourceTarget) =>
   target.type === "server" ? target.serverId : target.groupId;
 
 // Audit entries land on the server or group the webhook belongs to
-const auditAction = (target: ApiKeyTarget, verb: string) =>
+const auditAction = (target: ResourceTarget, verb: string) =>
   `${target.type}.webhooks.${verb}`;
 
 // Same rule as API keys: admins of the server or group, and panel admins
-function requireManage(session: Session, target: ApiKeyTarget): void {
+function requireManage(session: Session, target: ResourceTarget): void {
   if (!canManageApiKeysFor(actorFromSession(session), target)) {
     throw new ServerError("Unauthorized", "Unauthorized");
   }
 }
 
-async function requireLiveTarget(target: ApiKeyTarget): Promise<void> {
+async function requireLiveTarget(target: ResourceTarget): Promise<void> {
   const db = getClient();
   const found =
     target.type === "server"
@@ -117,7 +117,7 @@ async function findManagedHook(session: Session, id: string) {
       server: { select: { id: true, name: true } },
     },
   });
-  const target: ApiKeyTarget | null = hook?.serverId
+  const target: ResourceTarget | null = hook?.serverId
     ? { type: "server", serverId: hook.serverId }
     : hook?.groupId
       ? { type: "group", groupId: hook.groupId }
@@ -138,7 +138,7 @@ export async function createWebhook(
 ): Promise<ServerResponse<{ webhook: WebhookRow; secret: string | null }>> {
   return doServerActionWithAuth([], async (session) => {
     const values = parse(createSchema, input);
-    const target: ApiKeyTarget = values.target;
+    const target: ResourceTarget = values.target;
     requireManage(session, target);
     checkUrl(values.url, values.type);
     await requireLiveTarget(target);

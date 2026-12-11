@@ -6,7 +6,7 @@ import { DataTable } from "@/components/table/data-table";
 import { Button } from "@/components/ui/button";
 import { useQueryErrorToast } from "@/hooks/use-query-error-toast";
 import { useGroupWebhooks, useServerWebhooks } from "@/hooks/use-webhooks";
-import type { ApiKeyTarget } from "@/lib/api-keys/authenticate";
+import type { ResourceTarget } from "@/lib/api-keys/authenticate";
 import { getErrorMessage } from "@/lib/utils";
 import { routes } from "@/routes";
 import type { WebhookRow } from "@/services/database/webhooks";
@@ -48,7 +48,7 @@ function CreateButton({
   target,
   onCreated,
 }: {
-  target: ApiKeyTarget;
+  target: ResourceTarget;
   onCreated: () => void;
 }) {
   return (
@@ -67,7 +67,7 @@ export function ServerWebhooks({ serverId }: { serverId: string }) {
   const query = useServerWebhooks(serverId);
   useQueryErrorToast(query.error, "Failed to fetch webhooks");
   const refetch = query.refetch as () => void;
-  const target: ApiKeyTarget = { type: "server", serverId };
+  const target: ResourceTarget = { type: "server", serverId };
 
   // A failed refetch keeps the table, so an open dialog is not lost
   if (query.error && !query.data) {

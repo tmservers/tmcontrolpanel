@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Copy } from "@/components/ui/copy";
 import { DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import CreateApiKeyForm from "@/forms/api-keys/create-api-key-form";
-import type { ApiKeyTarget } from "@/lib/api-keys/authenticate";
+import type { ResourceTarget } from "@/lib/api-keys/authenticate";
 import { IconAlertTriangle } from "@tabler/icons-react";
 import { useState } from "react";
 import { DefaultModalProps } from "../default-props";
@@ -14,7 +14,7 @@ export default function CreateApiKeyModal({
   closeModal,
   onSubmit,
   data: target,
-}: DefaultModalProps<ApiKeyTarget>) {
+}: DefaultModalProps<ResourceTarget>) {
   // Shown once: the panel only keeps the token's hash
   const [token, setToken] = useState<string | null>(null);
 

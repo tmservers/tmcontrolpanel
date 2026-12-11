@@ -119,7 +119,7 @@ describe("deleteOwnAccount", () => {
       where: { userId: "user-1" },
     });
     expect(mocks.tx.apiKeys.deleteMany).toHaveBeenCalledWith({
-      where: { createdById: "user-1" },
+      where: { OR: [{ createdById: "user-1" }, { userId: "user-1" }] },
     });
     expect(mocks.tx.codriverRequests.deleteMany).toHaveBeenCalledWith({
       where: { OR: [{ userId: "user-1" }, { login: "driver" }] },

@@ -1,6 +1,6 @@
 # Discord bot design
 
-Status: design for epic #394. Sections marked **Proposed** are the default unless the open questions at the end change them.
+Status: accepted design for epic #394. The decisions are listed at the end.
 
 One official Discord bot that any community can add to its Discord server with an invite link, then use to run its TMControlPanel setup from Discord: game servers, maps, players, groups and permissions, cloud machines, health and statuses, records and more. It works with the hosted panel at tmcontrolpanel.com and with self-hosted panels that are reachable from the internet.
 
@@ -29,7 +29,7 @@ Non-goals for v1:
                                                └──── WebSocket (live ticket) ──▶ GBX service
 ```
 
-- **Bot service:** a separate repository (`tmservers/tmcontrolpanel-discord`), hosted by us. Stateless HTTP handlers plus a small worker for live messages and bridges, backed by its own PostgreSQL database. It never reads the panel database and never opens a dedicated-server connection.
+- **Bot service:** a separate repository (`tmservers/tmcontrolpanel-discord`), hosted by us on Coolify. Stateless HTTP handlers plus a small worker for live messages and bridges, backed by its own PostgreSQL database through Prisma. It never reads the panel database and never opens a dedicated-server connection.
 - **Discord transport:** HTTP interactions (Discord POSTs signed interactions to `/interactions`); replies, follow-ups and channel messages go through Discord's REST API with the bot token. No gateway connection, unless the chat bridge needs Discord → game messages (see [Chat bridge](#chat-bridge)).
 - **Panel access:** only `/api/v1`, with a token bound to the Discord user's panel account. The panel authorizes every call as it does for the browser.
 - **Events from the panel:** the panel's existing webhook dispatcher sends signed generic webhooks to the bot, which renders them as Discord messages with buttons.
@@ -42,7 +42,7 @@ Non-goals for v1:
 
 An API key (`ApiKeys`) targets exactly one server or group. `authenticateApiKey` resolves it to an `Actor` whose claims are narrowed to that target with the role Admin, and the key stops working when its creator is no longer an admin of the target. That model cannot manage groups, permissions or cloud projects, and everyone using a shared key acts as its creator.
 
-### Proposed: user-bound tokens
+### User-bound tokens
 
 Add a third target type to `ApiKeys`: **user**. Schema changes (both providers):
 
@@ -67,7 +67,7 @@ Add a third target type to `ApiKeys`: **user**. Schema changes (both providers):
 
 Rate limits: per token as today, plus a per-user bucket so one user cannot multiply their limit with many tokens.
 
-### Proposed: OAuth2 authorization server
+### OAuth2 authorization server
 
 The panel issues user tokens through the authorization code flow with PKCE:
 
@@ -120,18 +120,18 @@ allowed = panel permission of the linked user (live)
 
 The GBX service already streams per-server channels (`/ws/live/:id` with chat and match events, `/ws/players/:id`, `/ws/map/:id`, `/ws/servers`) to browsers that present a 60-second ticket signed with `WS_TICKET_SECRET`. Channels send a snapshot first, resync after worker failover, and close after a maximum lifetime.
 
-**Proposed:** add `POST /api/v1/live-tickets` (`live:read`) that signs a ticket with the token actor's filtered claims and returns it with `GBX_SERVICE_WS_URL`. The bot connects directly to the GBX service, exactly like a browser.
+Add `POST /api/v1/live-tickets` (`live:read`) that signs a ticket with the token actor's filtered claims and returns it with `GBX_SERVICE_WS_URL`. The bot connects directly to the GBX service, exactly like a browser.
 
 - No new streaming code in the web process, and the web process still never touches a dedicated server.
 - Failover and snapshots already work.
 - Cost: the WebSocket message format becomes a public contract. Add a protocol version field and document the messages the bot uses; breaking changes need a new channel version.
 - The bot requests a new ticket on every reconnect (lifetime expiry, failover), so revoked access ends at the next reconnect at the latest. The ticket lifetime and the channel maximum lifetime bound the delay.
 
-The SSE endpoint in #414 is replaced by this unless the GBX WebSocket URL is not reachable from the internet in some deployments (it must be, since browsers use it).
+This replaces the SSE endpoint first planned in #414. The GBX WebSocket URL is already reachable from the internet, since browsers use it.
 
 ## Event feeds and alerts
 
-**Proposed:** the panel sends events to the bot as **generic signed webhooks**, and the bot renders and posts them.
+The panel sends events to the bot as **generic signed webhooks**, and the bot renders and posts them.
 
 1. A guild admin runs `/feed add` in a channel. The bot creates a generic webhook target on the panel (`webhooks:write`) pointing at `https://<bot>/panel-events/<feedId>`, with a per-feed secret and the chosen events. The target is marked with the bot's client id.
 2. The GBX service's dispatcher delivers with its existing retries and `SIGNATURE_HEADER` signature.
@@ -176,7 +176,7 @@ Discord → game needs either:
 - **`/say` only:** no privileged intent and no gateway. Simple, but not a real bridge.
 - **Real bridge:** a gateway connection with the Message Content intent. Under Discord's current policy, apps below a user-based threshold can enable it in the Developer Portal; above it they apply and reapply yearly. The gateway would run as a single sharded worker that only handles bridge channels.
 
-**Proposed:** `/say` for v1; a real bridge later if communities ask for it.
+v1 ships the game → Discord mirror and `/say`. A real bridge comes later if communities ask for it.
 
 ## Bot data model
 
@@ -229,15 +229,15 @@ MVP:
 
 Later: maps, records, server administration, groups and permissions, cloud, control panels, in-game reports, chat bridge.
 
-## Open questions
+## Decisions
 
-These are answered before implementation starts; the answers update this document and the affected issues.
-
-1. Where the bot service is hosted, and its database.
-2. ORM for the bot: Prisma (same as the panel) or Drizzle.
-3. Whether personal user tokens (Settings → API tokens) ship together with OAuth.
-4. Whether public commands use the connecting admin's token, or only work for linked users.
-5. Live data through GBX WebSocket tickets (proposed) or an SSE endpoint on the panel.
-6. Event feeds through generic webhooks to the bot (proposed) or application-owned Discord webhooks.
-7. Chat bridge: `/say` only in v1 (proposed) or a real bridge with the Message Content intent.
-8. MVP scope as listed above.
+| Topic           | Decision                                                                                                                                |
+| --------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| Hosting         | Coolify on the VPS, deployed from the public bot repository, with its own PostgreSQL container.                                         |
+| ORM             | Prisma, like the panel.                                                                                                                 |
+| Personal tokens | Ship with OAuth: users can create user-bound tokens under Settings → API tokens for scripts.                                            |
+| Public commands | Unlinked members can use public read commands, which run with the connecting admin's token restricted to read scopes and bound servers. |
+| Live data       | `POST /api/v1/live-tickets` and the GBX service's existing WebSocket channels; no SSE endpoint.                                         |
+| Event feeds     | Generic signed webhooks from the panel to the bot; the bot renders and posts.                                                           |
+| Chat bridge     | Game → Discord mirror and `/say` in v1; no gateway or privileged intent.                                                                |
+| MVP             | As listed under [Delivery plan](#delivery-plan).                                                                                        |

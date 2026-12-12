@@ -10,6 +10,7 @@ const db = vi.hoisted(() => {
     oAuthGrants: [],
     oAuthRefreshTokens: [],
     apiKeys: [],
+    webhooks: [],
   };
   const matches = (row: Row, where: Record<string, unknown>) =>
     Object.entries(where).every(([key, want]) => {
@@ -30,6 +31,8 @@ const db = vi.hoisted(() => {
       tables[name].find((r) => matches(r, where)) ?? null,
     findFirst: async ({ where }: { where: Record<string, unknown> }) =>
       tables[name].find((r) => matches(r, where)) ?? null,
+    findMany: async ({ where }: { where: Record<string, unknown> }) =>
+      tables[name].filter((r) => matches(r, where)),
     update: async ({
       where,
       data,
@@ -139,6 +142,7 @@ vi.mock("@/lib/dbclient", () => ({
           : null;
       },
     },
+    webhooks: db.table("webhooks"),
     users: {
       findFirst: async () => ({ id: "user-1" }),
       findUnique: async () => owner,
@@ -583,6 +587,56 @@ describe("revocation", () => {
     await expect(
       authenticateApiKey(`Bearer ${tokens.access_token}`),
     ).rejects.toThrow("revoked");
+  });
+});
+
+describe("webhook cleanup on revoke", () => {
+  it("removes only the webhooks of the revoked grant", async () => {
+    await exchange(await approve());
+    await exchange(await approve());
+    const [first, second] = db.tables.oAuthGrants.map((g) => g.id);
+    expect(first).not.toBe(second);
+    const hook = (id: string, extra: Record<string, unknown>) => ({
+      id,
+      name: id,
+      enabled: true,
+      deletedAt: null,
+      serverId: "server-a",
+      groupId: null,
+      clientId: "discord-bot",
+      grantId: first,
+      ...extra,
+    });
+    db.tables.webhooks.push(
+      hook("mine", {}),
+      hook("same-client-other-grant", { grantId: second }),
+      hook("panel-made", { grantId: null, clientId: null }),
+      hook("group", { serverId: null, groupId: "group-1" }),
+      hook("already-gone", { deletedAt: new Date(0) }),
+    );
+
+    expect((await revokeOAuthGrant(first as string)).error).toBeUndefined();
+
+    const byId = (id: string) => db.tables.webhooks.find((h) => h.id === id)!;
+    expect(byId("mine")).toMatchObject({ enabled: false });
+    expect(byId("mine").deletedAt).toBeInstanceOf(Date);
+    expect(byId("group").deletedAt).toBeInstanceOf(Date);
+    expect(byId("already-gone").deletedAt).toEqual(new Date(0));
+    for (const id of ["same-client-other-grant", "panel-made"]) {
+      expect(byId(id)).toMatchObject({ enabled: true, deletedAt: null });
+    }
+    expect(mocks.audit).toHaveBeenCalledWith(
+      null,
+      "server-a",
+      "server.webhooks.delete",
+      expect.objectContaining({ id: "mine", grantId: first }),
+    );
+    expect(mocks.audit).toHaveBeenCalledWith(
+      null,
+      "group-1",
+      "group.webhooks.delete",
+      expect.objectContaining({ id: "group" }),
+    );
   });
 });
 

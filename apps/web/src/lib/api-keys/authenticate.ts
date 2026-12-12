@@ -47,6 +47,9 @@ export interface ApiKeyPrincipal {
   actor: Actor;
   // User tokens only: the allow-lists the token was created with
   restrictions?: ApiKeyRestrictions;
+  // OAuth tokens only: the client and grant that issued the token
+  clientId?: string;
+  grantId?: string;
 }
 
 function invalid(message: string): ServerError {
@@ -305,6 +308,8 @@ export async function authenticateApiKey(
       restrictGroupIds: true,
       restrictProjectIds: true,
       label: true,
+      clientId: true,
+      grantId: true,
       expiresAt: true,
       revokedAt: true,
       deletedAt: true,
@@ -380,6 +385,8 @@ type UserTokenRow = {
   name: string;
   scopes: unknown;
   label: string | null;
+  clientId: string | null;
+  grantId: string | null;
   lastUsedAt: Date | null;
   restrictServerIds: unknown;
   restrictGroupIds: unknown;
@@ -430,6 +437,8 @@ async function authenticateUserToken(
     target,
     servers,
     restrictions,
+    ...(key.clientId && { clientId: key.clientId }),
+    ...(key.grantId && { grantId: key.grantId }),
     actor: {
       userId: user.userId,
       login: user.login,

@@ -91,9 +91,11 @@ vi.mock("@/actions/database/server-only/audit-logs", () => ({
   },
 }));
 
+import * as groupRotateRoute from "@/app/api/v1/groups/[groupId]/webhooks/[webhookId]/rotate-secret/route";
 import * as groupHookRoute from "@/app/api/v1/groups/[groupId]/webhooks/[webhookId]/route";
 import * as groupTestRoute from "@/app/api/v1/groups/[groupId]/webhooks/[webhookId]/test/route";
 import * as groupHooksRoute from "@/app/api/v1/groups/[groupId]/webhooks/route";
+import * as serverRotateRoute from "@/app/api/v1/servers/[serverId]/webhooks/[webhookId]/rotate-secret/route";
 import * as serverHookRoute from "@/app/api/v1/servers/[serverId]/webhooks/[webhookId]/route";
 import * as serverTestRoute from "@/app/api/v1/servers/[serverId]/webhooks/[webhookId]/test/route";
 import * as serverHooksRoute from "@/app/api/v1/servers/[serverId]/webhooks/route";
@@ -149,6 +151,7 @@ function hook(overrides: Hook = {}): Hook {
     serverId: "server-a",
     groupId: null,
     clientId: null,
+    grantId: null,
     createdById: "user-1",
     createdAt: new Date("2026-12-01T00:00:00Z"),
     deletedAt: null,
@@ -231,7 +234,10 @@ describe("v1 server webhooks", () => {
 
   it("returns a generic secret once on create and records the client", async () => {
     mocks.authenticate.mockResolvedValue(
-      keyPrincipal(serverKey, ["webhooks:write"], { clientId: "discord-bot" }),
+      keyPrincipal(serverKey, ["webhooks:write"], {
+        clientId: "discord-bot",
+        grantId: "grant-1",
+      }),
     );
     const res = await serverHooksRoute.POST(
       req("/servers/server-a/webhooks", {
@@ -254,6 +260,7 @@ describe("v1 server webhooks", () => {
       serverId: "server-a",
       groupId: null,
       clientId: "discord-bot",
+      grantId: "grant-1",
       secret: `enc:${data.secret}`,
     });
     expect(mocks.audit).toHaveBeenCalledWith(
@@ -463,5 +470,89 @@ describe("v1 group webhooks", () => {
         )
       ).status,
     ).toBe(404);
+  });
+});
+
+describe("v1 webhook secret rotation", () => {
+  const generic = (overrides: Hook = {}) =>
+    hook({
+      id: "gen",
+      type: "generic",
+      url: "enc:https://bot.example.com/panel-events",
+      secret: "enc:whsec_old",
+      ...overrides,
+    });
+  const rotate = (hookId = "gen", serverId = "server-a") =>
+    serverRotateRoute.POST(
+      req(`/servers/${serverId}/webhooks/${hookId}/rotate-secret`, {
+        method: "POST",
+      }),
+      onServer(serverId, { webhookId: hookId }),
+    );
+
+  it("returns the new secret once and stores it encrypted", async () => {
+    mocks.hooks.push(generic());
+    const res = await rotate();
+    expect(res.status).toBe(200);
+    const { data } = await res.json();
+    expect(data.secret).toMatch(/^whsec_/);
+    expect(data.secret).not.toBe("whsec_old");
+    expect(mocks.hooks[0].secret).toBe(`enc:${data.secret}`);
+    expect(mocks.audit).toHaveBeenCalledWith(
+      "user-1",
+      "server-a",
+      "server.webhooks.rotate-secret",
+      expect.anything(),
+    );
+
+    const read = await serverHookRoute.GET(
+      req("/servers/server-a/webhooks/gen"),
+      onServer("server-a", { webhookId: "gen" }),
+    );
+    expect(JSON.stringify(await read.json())).not.toContain(data.secret);
+  });
+
+  it("needs webhooks:write", async () => {
+    mocks.hooks.push(generic());
+    mocks.authenticate.mockResolvedValue(
+      keyPrincipal(serverKey, ["webhooks:read"]),
+    );
+    expect((await rotate()).status).toBe(403);
+    expect(mocks.hooks[0].secret).toBe("enc:whsec_old");
+  });
+
+  it("refuses Discord webhooks and other servers' webhooks", async () => {
+    mocks.hooks.push(hook({ id: "disc" }), generic({ serverId: "server-b" }));
+    expect((await rotate("disc")).status).toBe(400);
+    mocks.authenticate.mockResolvedValue(keyPrincipal(groupKey));
+    // A group key reaches both servers, but the webhook is not on the path's server
+    expect((await rotate("gen", "server-a")).status).toBe(404);
+    expect(mocks.hooks[1].secret).toBe("enc:whsec_old");
+  });
+
+  it("is limited to keys of the group for group webhooks", async () => {
+    mocks.hooks.push(generic({ serverId: null, groupId: "group-1" }));
+    const call = () =>
+      groupRotateRoute.POST(
+        req("/groups/group-1/webhooks/gen/rotate-secret", { method: "POST" }),
+        onGroup("group-1", { webhookId: "gen" }),
+      );
+    mocks.authenticate.mockResolvedValue(keyPrincipal(serverKey));
+    expect((await call()).status).toBe(403);
+    expect(mocks.hooks[0].secret).toBe("enc:whsec_old");
+
+    mocks.authenticate.mockResolvedValue(keyPrincipal(groupKey));
+    const res = await call();
+    expect(res.status).toBe(200);
+    expect((await res.json()).data.secret).toMatch(/^whsec_/);
+    expect(mocks.hooks[0].secret).not.toBe("enc:whsec_old");
+
+    // A server webhook is not reachable through the group path
+    mocks.hooks.push(generic({ id: "srv" }));
+    const wrong = await groupRotateRoute.POST(
+      req("/groups/group-1/webhooks/srv/rotate-secret", { method: "POST" }),
+      onGroup("group-1", { webhookId: "srv" }),
+    );
+    expect(wrong.status).toBe(404);
   });
 });

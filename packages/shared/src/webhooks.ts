@@ -18,6 +18,8 @@ export const WEBHOOK_EVENTS = [
   "watchdog.recovered",
   "watchdog.gave_up",
   "watchdog.acknowledged",
+  "scheduled_task.failed",
+  "cloud.machine.state_changed",
 ] as const;
 
 export type WebhookEventType = (typeof WEBHOOK_EVENTS)[number];
@@ -42,6 +44,9 @@ export const WEBHOOK_EVENT_DESCRIPTIONS: Record<WebhookEventType, string> = {
   "watchdog.gave_up": "The watchdog stopped after its maximum attempts",
   "watchdog.acknowledged":
     "An incident was acknowledged, so the watchdog stops alerting and recovering",
+  "scheduled_task.failed": "A scheduled task failed",
+  "cloud.machine.state_changed":
+    "A power action changed a cloud machine this server runs on",
 };
 
 export const WEBHOOK_TYPES = ["discord", "generic"] as const;
@@ -108,6 +113,24 @@ export interface WebhookEventData {
   "watchdog.recovered": { attempts: number; downtimeMs: number };
   "watchdog.gave_up": { reason: WatchdogReason; attempts: number };
   "watchdog.acknowledged": { reason: WatchdogReason; attempts: number };
+  "scheduled_task.failed": {
+    taskId: string;
+    name: string;
+    type: string;
+    error: string | null;
+    scheduledFor: string;
+    durationMs: number;
+  };
+  // Sent once per panel server linked to the machine by its public IP
+  "cloud.machine.state_changed": {
+    machineId: string;
+    machineName: string;
+    action: "on" | "off" | "reboot";
+    previousStatus: string;
+    // The state the machine is moving to; the provider confirms it later
+    status: "starting" | "stopping";
+    source: "panel" | "schedule";
+  };
 }
 
 // The JSON body of a generic webhook; Discord gets an embed built from it

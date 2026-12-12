@@ -1,4 +1,5 @@
 import type {
+  ScheduledTaskRunEvent,
   Scores,
   SMapInfo,
   WebhookEventData,
@@ -91,6 +92,19 @@ export class ServerNotifier {
       case "BlackList":
         return this.emit("player.banned", { login, blacklisted: true });
     }
+  }
+
+  // Failures only; skipped (missed) runs after an outage would only be noise
+  taskRan(run: ScheduledTaskRunEvent): void {
+    if (run.status !== "failed") return;
+    this.emit("scheduled_task.failed", {
+      taskId: run.taskId,
+      name: run.name,
+      type: run.type,
+      error: run.error?.slice(0, 1000) ?? null,
+      scheduledFor: run.scheduledFor,
+      durationMs: run.durationMs,
+    });
   }
 
   pluginCrashed(plugin: string, error: string): void {

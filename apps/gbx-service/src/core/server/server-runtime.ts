@@ -580,7 +580,10 @@ export class ServerRuntime {
               action,
               scheduledFor,
             ),
-          onRun: deps.onTaskRun,
+          onRun: async (run) => {
+            notifier?.taskRan(run);
+            await deps.onTaskRun?.(run);
+          },
         })
       : null;
     this.uiModules = new UiModules({

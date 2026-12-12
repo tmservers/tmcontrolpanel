@@ -203,6 +203,25 @@ export function toDiscordMessage(payload: WebhookPayload): DiscordMessage {
         "The watchdog stops alerting and recovering until the server is healthy again.";
       fields = [field("Reason", reasonLabel(d.reason))];
       break;
+    case "scheduled_task.failed":
+      title = "Scheduled task failed";
+      color = 0xe67e22;
+      fields = [
+        field("Task", safe(String(d.name))),
+        field("Type", safe(String(d.type)), true),
+      ];
+      if (d.error) description = safe(String(d.error));
+      break;
+    case "cloud.machine.state_changed":
+      title = "Cloud machine power change";
+      color = 0x3498db;
+      fields = [
+        field("Machine", safe(String(d.machineName))),
+        field("Action", safe(String(d.action)), true),
+        field("Now", safe(String(d.status)), true),
+        field("Source", safe(String(d.source)), true),
+      ];
+      break;
     case WEBHOOK_TEST_EVENT:
       title = "Test notification";
       description = "This webhook is set up correctly.";

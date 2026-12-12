@@ -70,7 +70,7 @@ Every key has one or more scopes:
 | `snapshots:read`    | Configuration snapshots and comparisons, without passwords or secret plugin settings                                                                 |
 | `snapshots:write`   | Taking snapshots, restoring them, and cloning them onto other servers the key reaches                                                                |
 | `webhooks:read`     | Webhooks of the key's server or group and their events, with masked URLs                                                                             |
-| `webhooks:write`    | Creating, changing, testing and deleting webhooks of the key's server or group                                                                       |
+| `webhooks:write`    | Creating, changing, testing, rotating the secret of and deleting webhooks of the key's server or group                                               |
 | `controllers:read`  | The server controller's type, version, container state and recent logs, secrets masked                                                               |
 | `controllers:write` | Starting, stopping, restarting and updating the server controller                                                                                    |
 | `cloud:read`        | Cloud projects you are a member of and their machines, without provider credentials; personal tokens only                                            |
@@ -106,9 +106,9 @@ With `webhooks:read` and `webhooks:write` a key manages the webhooks described i
 | `/servers/{serverId}/webhooks[/{webhookId}[/test]]` | Server keys, and group keys for any server in the group |
 | `/groups/{groupId}/webhooks[/{webhookId}[/test]]`   | Only keys of that group                                 |
 
-Each has `GET` (list) and `POST` (create) on the collection, `GET`, `PATCH` and `DELETE` on a webhook, and `POST …/test` to send a test delivery. A webhook is only reachable under the server or group it belongs to; group webhooks are not listed under a server.
+Each has `GET` (list) and `POST` (create) on the collection, `GET`, `PATCH` and `DELETE` on a webhook, `POST …/test` to send a test delivery, and `POST …/rotate-secret` to replace the signing secret of a generic webhook (`{ "data": { "secret": "whsec_…" } }`, shown once; Discord webhooks are not signed and answer 400). A webhook is only reachable under the server or group it belongs to; group webhooks are not listed under a server.
 
-Webhook URLs are never returned, only their scheme and host (`https://discord.com/…`), because the path often holds a token. Creating a generic webhook returns its signing secret once, in `secret`; store it then. Deleting is a soft delete, and changes are audited like panel changes. Webhooks created with an OAuth client carry its `clientId` and show "Managed by" in the panel.
+Webhook URLs are never returned, only their scheme and host (`https://discord.com/…`), because the path often holds a token. Creating a generic webhook returns its signing secret once, in `secret`; store it then. Deleting is a soft delete, and changes are audited like panel changes. Webhooks created with an OAuth client carry its `clientId` and `grantId`, show "Managed by" in the panel, and are removed when that grant is revoked.
 
 ### Cloud projects and machines
 

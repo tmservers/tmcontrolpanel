@@ -142,7 +142,7 @@ async function findManagedHook(
 export async function createWebhookAs(
   actor: Actor,
   input: CreateWebhookInput,
-  options: { clientId?: string | null } = {},
+  options: { clientId?: string | null; grantId?: string | null } = {},
 ): Promise<{ webhook: WebhookRow; secret: string | null }> {
   const values = parse(createSchema, input);
   const target: ResourceTarget = values.target;
@@ -165,6 +165,7 @@ export async function createWebhookAs(
           groupId: target.type === "group" ? target.groupId : null,
           createdById: actor.userId,
           clientId: options.clientId ?? null,
+          grantId: options.grantId ?? null,
         },
         select: webhookRowSelect,
       }),
@@ -232,9 +233,10 @@ export async function updateWebhookAs(
 export async function rotateWebhookSecretAs(
   actor: Actor,
   id: string,
+  expected?: ResourceTarget,
 ): Promise<{ secret: string }> {
   const hookId = parse(resourceId, id);
-  const hook = await findManagedHook(actor, hookId);
+  const hook = await findManagedHook(actor, hookId, expected);
   if (hook.type !== "generic") {
     throw new ServerError(
       "Only generic webhooks are signed",

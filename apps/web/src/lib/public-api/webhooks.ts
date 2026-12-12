@@ -1,6 +1,7 @@
 import {
   createWebhookAs,
   deleteWebhookAs,
+  rotateWebhookSecretAs,
   testWebhookAs,
   updateWebhookAs,
 } from "@/actions/database/server-only/webhooks";
@@ -42,8 +43,7 @@ export function toApiWebhook(row: WebhookRow): ApiWebhook {
 
 // OAuth user tokens carry the client they were issued to; API keys have none
 export function principalClientId(principal: ApiKeyPrincipal): string | null {
-  const clientId = (principal as { clientId?: unknown }).clientId;
-  return typeof clientId === "string" && clientId ? clientId : null;
+  return principal.clientId || null;
 }
 
 // Group webhooks are group management: only keys issued for that very group qualify,
@@ -88,7 +88,10 @@ export async function createWebhook(
   const { webhook, secret } = await createWebhookAs(
     principal.actor,
     { target, ...body, events: body.events as WebhookEventType[] },
-    { clientId: principalClientId(principal) },
+    {
+      clientId: principalClientId(principal),
+      grantId: principal.grantId ?? null,
+    },
   );
   return { data: { ...toApiWebhook(webhook), secret } };
 }
@@ -126,6 +129,14 @@ export async function deleteWebhook(
   webhookId: string,
 ) {
   await deleteWebhookAs(actor, webhookId, target);
+}
+
+export async function rotateWebhookSecret(
+  actor: Actor,
+  target: ResourceTarget,
+  webhookId: string,
+) {
+  return { data: await rotateWebhookSecretAs(actor, webhookId, target) };
 }
 
 export async function testWebhook(

@@ -1,3 +1,4 @@
+import { logAudit } from "@/actions/database/server-only/audit-logs";
 import { parseIdList } from "@/lib/api-keys/authenticate";
 import { generateApiKeyToken, hashApiKeyToken } from "@/lib/api-keys/token";
 import { getClient } from "@/lib/dbclient";
@@ -73,12 +74,17 @@ export async function createAuthorizationCode(input: {
   return code;
 }
 
-// Revokes a grant, every access token it issued, and its refresh tokens
+// Revokes a grant, every access token it issued, its refresh tokens and the webhooks it created
 export async function revokeGrantById(
   grantId: string,
   now = new Date(),
 ): Promise<void> {
   const db = getClient();
+  // Only live webhooks of exactly this grant; another grant of the same client keeps its own
+  const hooks = await db.webhooks.findMany({
+    where: { grantId, deletedAt: null },
+    select: { id: true, name: true, serverId: true, groupId: true },
+  });
   await db.$transaction([
     db.oAuthGrants.updateMany({
       where: { id: grantId, revokedAt: null },
@@ -92,7 +98,31 @@ export async function revokeGrantById(
       where: { grantId, usedAt: null },
       data: { usedAt: now },
     }),
+    db.webhooks.updateMany({
+      where: { grantId, deletedAt: null },
+      data: { deletedAt: now, enabled: false },
+    }),
   ]);
+  // The revocation already happened; a failed audit write must not undo or hide it
+  for (const hook of hooks) {
+    const targetId = hook.serverId ?? hook.groupId;
+    if (!targetId) continue;
+    try {
+      await logAudit(
+        null,
+        targetId,
+        `${hook.serverId ? "server" : "group"}.webhooks.delete`,
+        {
+          id: hook.id,
+          name: hook.name,
+          reason: "OAuth grant revoked",
+          grantId,
+        },
+      );
+    } catch {
+      // Best effort
+    }
+  }
 }
 
 // Access token row and refresh token for a grant; the DB operations are returned for one transaction

@@ -2,6 +2,18 @@
 
 Release notes of TMControlPanel, newest first. The entries are the descriptions of the [GitHub releases](https://github.com/tmservers/tmcontrolpanel/releases).
 
+## [Unreleased]
+
+### New Features
+
+- **Public API: user tokens and OAuth**: personal tokens and OAuth user tokens act as the user, with live roles, narrowed to the chosen scopes and to the servers and groups they are limited to. `GET /api/v1/me` shows what a token may do. Integrations sign users in with the OAuth 2 authorization code flow (PKCE `S256`); the endpoints are documented step by step.
+- **Public API: new areas**: groups, group and server members, shared group bans, panel users, cloud projects and machines (with power actions), server controllers, records and player profiles, the searchable chat log, Trackmania Exchange search, status and the health watchdog (including acknowledging an incident), scheduled tasks, snapshots, webhooks (including rotating a signing secret), live tickets and audit logs, plus an open `/api/v1/meta` for discovery.
+- **OpenAPI document**: `/api/v1/openapi.json` now covers every endpoint with a summary, tag, required scope (`x-required-scope`), error responses and examples, and describes the OAuth endpoints under an `OAuth` tag. A test fails when a route is missing from it. Clients generate their types from the document instead of installing a package.
+
+### Documentation
+
+- `docs/public-api.md` covers user tokens, restriction semantics, the OAuth flow step by step, generating a client, and every new area.
+
 ## [1.4.1] - 2026-12-11
 
 ### New Features

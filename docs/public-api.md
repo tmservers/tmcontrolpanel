@@ -4,6 +4,18 @@ TMControlPanel has a versioned HTTP API at `/api/v1` for tools outside the panel
 
 The OpenAPI 3.1 description is served at `/api/v1/openapi.json`; import it into Bruno, Postman, Insomnia or a client generator. Its server URL is the address you fetched it from, so imported requests work without editing. An interactive reference at `/api/v1/docs` is linked from every API Keys page.
 
+The document is generated from the same contract the routes use, so it cannot lag behind them: every `/api/v1` endpoint has a summary, a tag (with a description), its scope in `x-required-scope` (absent when any valid key may call it), the error responses it can give with example bodies, and an example response or request per tag. A test walks every route file under `apps/web/src/app/api/v1` and fails when one is missing from the document. The OAuth endpoints are included under the `OAuth` tag. They live at the panel root, not under `/api/v1`, so those operations carry their own `servers` entry pointing at the panel's origin.
+
+### Clients
+
+There is no published client package. Generate types from `openapi.json` instead, so a client always matches the panel it talks to and no release of a package has to follow a panel release. The Discord bot does this with [openapi-typescript](https://openapi-ts.dev) (`bun run gen-api-types` writes `src/panel/schema.d.ts`) and a small typed `fetch` wrapper:
+
+```sh
+bunx openapi-typescript https://panel.example.com/api/v1/openapi.json -o schema.d.ts
+```
+
+Check `apiVersion` from `GET /api/v1/meta` against the version your client was generated for before you trust the shapes, and regenerate when it changes. The contract lives in `packages/shared/src/public-api` if you want the zod schemas themselves instead.
+
 ## API keys
 
 A key belongs to exactly one server or one group:
@@ -201,14 +213,24 @@ Changes made with a personal token are audited under your account with the token
 
 ## OAuth
 
-Integrations such as the Discord bot obtain a personal-token-style user token through the OAuth 2 authorization code flow. Only PKCE with `S256` is supported, and `state` is required. The metadata document is at `/.well-known/oauth-authorization-server`.
+Integrations such as the Discord bot obtain a personal-token-style user token through the OAuth 2 authorization code flow. Only PKCE with `S256` is supported, and `state` is required. Clients are public (no client secret). The authorization server metadata (RFC 8414) is at `/.well-known/oauth-authorization-server` and answers 404 when the panel has no registered client. These endpoints sit at the panel root, outside `/api/v1`, and are described in the OpenAPI document under the `OAuth` tag.
 
-- `GET /oauth/authorize` shows the consent screen. Logged-out users sign in first and return. The user can narrow the requested scopes and limit the token to servers and groups, but never widen the request. `client_context` (up to 191 characters) is shown as plain text and stored as the grant's label.
-- `POST /oauth/token` (form-encoded) takes `authorization_code` (`client_id`, `redirect_uri`, `code`, `code_verifier`) or `refresh_token` (`client_id`, `refresh_token`). Codes last 5 minutes and work once; replaying one revokes what it produced. Access tokens last 1 hour and refresh tokens 60 days. A refresh token rotates on every use, and presenting a used one revokes the whole grant.
-- `POST /oauth/revoke` (form-encoded `token`, `client_id`) revokes the grant of an access or refresh token of that client.
-- Clients are registered by the panel. The official bot is built in, with the redirect URI `<DISCORD_BOT_URL>/oauth/callback`, matched exactly. The token endpoints are rate limited per client IP.
+### Flow, step by step
 
-Users see and revoke grants under **Settings → Connected apps**; holders of `api-keys:view` or `api-keys:revoke` can list all users' grants and revoke them.
+1. **Discover.** `GET /api/v1/meta` returns `oauth.metadataUrl`; fetch it for the endpoint URLs and `scopes_supported`.
+2. **Prepare PKCE.** Create a random `code_verifier` (43 to 128 URL-safe characters) and a random `state`. The `code_challenge` is the base64url SHA-256 of the verifier.
+3. **Send the user to the consent screen.** `GET /oauth/authorize?response_type=code&client_id=<id>&redirect_uri=<uri>&scope=<space separated>&state=<state>&code_challenge=<challenge>&code_challenge_method=S256`. Logged-out users sign in first and return. The user can narrow the requested scopes and limit the token to servers and groups, but never widen the request. Leaving the restrictions empty needs the **Full panel access** confirmation for panel admins and holders of `servers:view`. `client_context` (up to 191 characters) is shown as plain text and stored as the grant's label.
+4. **Receive the code.** The browser is redirected to your `redirect_uri` with `code` and your `state` (check it), or with `error`, `error_description` and `state` when the user refuses or the request is invalid. A wrong `client_id` or `redirect_uri` shows an error page instead of redirecting.
+5. **Exchange it.** `POST /oauth/token`, form-encoded, with `grant_type=authorization_code`, `client_id`, `redirect_uri`, `code` and `code_verifier`. The answer holds `access_token`, `refresh_token`, `token_type: "Bearer"`, `expires_in` (seconds) and the granted `scope`.
+6. **Call the API.** `Authorization: Bearer <access_token>`, like a key. The token acts as the user, with their live roles, narrowed to the granted scopes and restrictions (see [Personal tokens](#personal-tokens)). `GET /api/v1/me` shows what the token may do.
+7. **Refresh.** Before `expires_in` runs out, `POST /oauth/token` with `grant_type=refresh_token`, `client_id` and `refresh_token`. The scope cannot be changed while refreshing. Every refresh returns a new refresh token and invalidates the old one.
+8. **Revoke.** `POST /oauth/revoke` (form-encoded `token`, `client_id`) revokes the whole grant of an access or refresh token of that client.
+
+Codes last 5 minutes and work once; replaying one revokes what it produced. Access tokens last 1 hour and refresh tokens 60 days. Presenting an already used refresh token revokes the whole grant. Token and revoke errors follow RFC 6749: `{ "error": "invalid_grant", "error_description": "…" }` with status 400, or 429 with `Retry-After` when rate limited per client IP.
+
+Clients are registered by the panel. The official bot is built in, with client ID `discord-bot` and the redirect URI `<DISCORD_BOT_URL>/oauth/callback`, matched exactly; it exists while `DISCORD_BOT_URL` is set.
+
+Users see and revoke grants under **Settings → Connected apps**; holders of `api-keys:view` or `api-keys:revoke` can list all users' grants and revoke them. Revoking a grant also removes the webhooks that client created.
 
 ## Requests
 

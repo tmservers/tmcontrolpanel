@@ -1,76 +1,29 @@
 "use server";
 
 import { doServerActionWithAuth } from "@/lib/actions";
-import { getClient } from "@/lib/dbclient";
-import { publishServerEvent } from "@/lib/gbx-service";
-import { logger } from "@/lib/logger";
-import {
-  type GroupBan,
-  groupBanRoles,
-  groupBanSelect,
-} from "@/services/database/group-bans";
+import { actorFromSession } from "@/lib/actor";
+import { type GroupBan, groupBanRoles } from "@/services/database/group-bans";
 import { ServerError, ServerResponse } from "@/types/responses";
-import slugid from "slugid";
 import { z } from "zod";
 import { withAudit } from "./server-only/audit-logs";
+import {
+  addGroupBanAs,
+  type GroupBanInput,
+  groupBanInput,
+  notifyGroupServers,
+  removeGroupBanAs,
+  requireLiveGroup,
+} from "./server-only/group-bans";
+
+export type { GroupBanInput };
 
 const resourceId = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
-const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const MAX_IMPORT = 5000;
-
-// A Trackmania login, or an account ID that is turned into one
-const login = z
-  .string()
-  .trim()
-  .transform((value) => (UUID.test(value) ? slugid.encode(value) : value))
-  .pipe(z.string().regex(/^[A-Za-z0-9_-]{22}$/, "Not a valid login"));
-
-const banInput = z.object({
-  login,
-  nickName: z.string().trim().max(191).default(""),
-  reason: z.string().trim().max(255).default(""),
-  expiresAt: z.coerce.date().nullable().default(null),
-});
-
-export type GroupBanInput = z.input<typeof banInput>;
 
 const banFile = z.object({
   version: z.literal(1),
-  bans: z.array(banInput).max(MAX_IMPORT),
+  bans: z.array(groupBanInput).max(MAX_IMPORT),
 });
-
-async function requireGroup(groupId: string): Promise<void> {
-  const group = await getClient().groups.findFirst({
-    where: { id: groupId, deletedAt: null },
-    select: { id: true },
-  });
-  if (!group) throw new ServerError("Group not found", "NotFound");
-}
-
-// Asks the owning workers to check the connected players of every server in the group
-async function notifyGroupServers(groupId: string): Promise<void> {
-  const servers = await getClient().groupServers.findMany({
-    where: { groupId, server: { deletedAt: null } },
-    select: { serverId: true },
-  });
-  const results = await Promise.allSettled(
-    servers.map(({ serverId }) =>
-      publishServerEvent({ type: "server.bans.updated", serverId }),
-    ),
-  );
-  if (results.some((r) => r.status === "rejected")) {
-    // The ban is stored; players are still kicked when they next join
-    logger.warn({ groupId }, "Could not notify every server of a ban change");
-  }
-}
-
-async function knownNickName(login: string): Promise<string> {
-  const user = await getClient().users.findUnique({
-    where: { login },
-    select: { nickName: true },
-  });
-  return user?.nickName ?? "";
-}
 
 // Bans a player on every server of the group; banning again replaces reason and expiry
 export async function addGroupBan(
@@ -78,42 +31,9 @@ export async function addGroupBan(
   input: GroupBanInput,
 ): Promise<ServerResponse<GroupBan>> {
   const id = resourceId.parse(groupId);
-  return doServerActionWithAuth(groupBanRoles(id), async (session) => {
-    const ban = banInput.parse(input);
-    if (ban.expiresAt && ban.expiresAt.getTime() <= Date.now()) {
-      throw new ServerError("Expiry must be in the future", "ValidationError");
-    }
-    await requireGroup(id);
-    const nickName = ban.nickName || (await knownNickName(ban.login));
-    const data = {
-      nickName,
-      reason: ban.reason,
-      expiresAt: ban.expiresAt,
-      bannedById: session.user.id,
-    };
-
-    const saved = await withAudit(
-      (tx) =>
-        tx.groupBans.upsert({
-          where: { groupId_login: { groupId: id, login: ban.login } },
-          create: { groupId: id, login: ban.login, ...data },
-          update: data,
-          select: groupBanSelect,
-        }),
-      () => [
-        session.user.id,
-        id,
-        "group.bans.add",
-        {
-          login: ban.login,
-          reason: ban.reason,
-          expiresAt: ban.expiresAt?.toISOString() ?? null,
-        },
-      ],
-    );
-    await notifyGroupServers(id);
-    return saved;
-  });
+  return doServerActionWithAuth(groupBanRoles(id), (session) =>
+    addGroupBanAs(actorFromSession(session), id, input),
+  );
 }
 
 export async function removeGroupBan(
@@ -122,26 +42,9 @@ export async function removeGroupBan(
 ): Promise<ServerResponse> {
   const id = resourceId.parse(groupId);
   const ban = resourceId.parse(banId);
-  return doServerActionWithAuth(groupBanRoles(id), async (session) => {
-    await withAudit(
-      async (tx) => {
-        // Scoped to the group, so an ID from another group is not found
-        const existing = await tx.groupBans.findFirst({
-          where: { id: ban, groupId: id },
-          select: { login: true },
-        });
-        if (!existing) throw new ServerError("Ban not found", "NotFound");
-        await tx.groupBans.delete({ where: { id: ban } });
-        return existing;
-      },
-      (removed) => [
-        session.user.id,
-        id,
-        "group.bans.remove",
-        { login: removed.login },
-      ],
-    );
-  });
+  return doServerActionWithAuth(groupBanRoles(id), (session) =>
+    removeGroupBanAs(actorFromSession(session), id, ban),
+  );
 }
 
 // Imports a shared list; bans for players already banned in the group are left as they are
@@ -164,7 +67,7 @@ export async function importGroupBans(
         "ValidationError",
       );
     }
-    await requireGroup(id);
+    await requireLiveGroup(id);
 
     const now = Date.now();
     const unique = new Map(

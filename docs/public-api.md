@@ -79,6 +79,9 @@ Every key has one or more scopes:
 | `groups:write`      | Creating, renaming and deleting groups; adding and removing their servers                                                                            |
 | `members:read`      | Members and roles of groups you moderate or administer, and direct members of servers you administer                                                 |
 | `members:write`     | Adding, removing and changing the role of group and server members                                                                                   |
+| `bans:read`         | Shared ban lists of groups you moderate or administer                                                                                                |
+| `bans:write`        | Adding and removing shared bans of groups you moderate or administer                                                                                 |
+| `admin:users`       | Listing panel users and changing their permissions or deleting them; personal tokens of users with the matching panel permissions only               |
 
 `GET /api/v1/servers` works with any key.
 
@@ -136,6 +139,31 @@ Group and member endpoints follow the panel's rules and use the live roles of th
 | `GET`, `POST /servers/{serverId}/members`, `PATCH`, `DELETE …/{userId}` | `members:read`, `members:write` | Direct server roles, for server admins; personal tokens only                                  |
 
 Members are added by panel user ID or by Trackmania `login`; the user must already exist in the panel. Roles are `Admin`, `Moderator` and `Member`. A group always keeps one Admin: demoting or removing the last one answers 409 `LastAdmin`, and adding an existing member answers 409 `AlreadyMember`. A group key reaches its own group only (and cannot create or delete groups); server keys never reach groups or members. Changes are audited as `group.create`, `group.edit`, `group.delete`, `group.servers.add|remove`, `group.members.add|role|remove` and `server.members.add|role|remove`.
+
+### Shared bans
+
+Shared bans apply on every server of a group and are what the panel's group **Bans** dialog edits. They are separate from the per-server ban list under `/servers/{serverId}/bans`.
+
+| Endpoint                                                                   | Scope        | Who                                                    |
+| -------------------------------------------------------------------------- | ------------ | ------------------------------------------------------ |
+| `GET /groups/{groupId}/bans` (`q`, `page`, `pageSize`)                     | `bans:read`  | Group moderators and admins, and panel admins          |
+| `POST /groups/{groupId}/bans` (`login`, `nickName`, `reason`, `expiresAt`) | `bans:write` | The same; banning again replaces the reason and expiry |
+| `DELETE /groups/{groupId}/bans/{banId}`                                    | `bans:write` | The same; a ban of another group answers 404           |
+
+`login` may also be an account ID. `expiresAt` must be in the future; `null` bans permanently. Connected players on the group's servers are checked right away. A group key reaches its own group only. Changes are audited as `group.bans.add` and `group.bans.remove`.
+
+### Panel users
+
+`admin:users` is for personal tokens only and cannot be put on server or group keys. Every call also checks your live panel permission, exactly as Admin → Users does, so the scope alone grants nothing.
+
+| Endpoint                                               | Permission     | Notes                                                     |
+| ------------------------------------------------------ | -------------- | --------------------------------------------------------- |
+| `GET /admin/users` (`q`, `page`, `pageSize`)           | `users:view`   | Users who have signed in, searchable by login or nickname |
+| `GET /admin/users/{userId}`                            | `users:view`   |                                                           |
+| `PATCH /admin/users/{userId}` (`admin`, `permissions`) | `users:edit`   | Panel-wide permissions from the panel's permission list   |
+| `DELETE /admin/users/{userId}?confirm=true`            | `users:delete` | Soft delete; clears sign-in, admin flag and permissions   |
+
+Responses hold id, login, nickname, admin flag, permissions, whether the user has signed in, and timestamps, never sign-in data, tokens or hashes. Only panel admins can edit or delete admins or grant admin; other managers can only grant or remove permissions they hold themselves. You cannot change your own admin flag or delete yourself, and the last panel admin cannot be demoted or deleted (409 `LastAdmin`). Changes are audited as `user.edit` and `user.delete`.
 
 ### Records, players, chat log and Trackmania Exchange
 

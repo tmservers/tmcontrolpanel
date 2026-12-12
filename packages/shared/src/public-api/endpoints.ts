@@ -1,6 +1,7 @@
 import { z } from "zod/v4";
 import { WEBHOOK_EVENTS, WEBHOOK_TYPES } from "../webhooks";
 import { accountEndpoints, listServers } from "./account";
+import { cloudEndpoints } from "./cloud";
 import { controllerEndpoints } from "./controllers";
 import { defineEndpoint } from "./endpoint";
 import {
@@ -1746,6 +1747,7 @@ export const publicApiEndpoints = [
   createLiveTicket,
   ...statusEndpoints,
   ...controllerEndpoints,
+  ...cloudEndpoints,
   listScheduledTasks,
   getScheduledTask,
   createScheduledTask,

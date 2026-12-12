@@ -63,6 +63,13 @@ const STATUS: Record<string, number> = {
   ControllerUnsupported: 409,
   ControllerMissing: 409,
   ControllerCommandFailed: 502,
+  // Cloud machines
+  CloudProjectNotFound: 404,
+  CloudServerNotFound: 404,
+  InvalidCloudServerId: 400,
+  InvalidRange: 400,
+  CloudCapabilityUnsupported: 409,
+  ConfirmationRequired: 409,
 };
 
 type Issue = { path: string; message: string };

@@ -38,6 +38,9 @@ export const API_KEY_SCOPES = [
   // Server controller status, logs and lifecycle (#409)
   "controllers:read",
   "controllers:write",
+  // Cloud projects and machines; personal tokens only
+  "cloud:read",
+  "cloud:power",
 ] as const;
 
 export type ApiKeyScope = (typeof API_KEY_SCOPES)[number];
@@ -83,7 +86,16 @@ export const API_KEY_SCOPE_DESCRIPTIONS: Record<ApiKeyScope, string> = {
   "webhooks:write": "Create, change, test and delete webhooks",
   "controllers:read": "Server controller type, version, state and logs",
   "controllers:write": "Start, stop, restart and update the server controller",
+  "cloud:read":
+    "Cloud projects you are a member of and their machines, without provider credentials",
+  "cloud:power": "Start, stop and reboot cloud machines",
 };
+
+// Account-level scopes: server and group keys have no cloud projects, so they cannot carry these
+export const USER_TOKEN_ONLY_SCOPES: readonly ApiKeyScope[] = [
+  "cloud:read",
+  "cloud:power",
+];
 
 // Every token starts with this, so leaked keys are easy to recognise and scan for
 export const API_KEY_TOKEN_PREFIX = "tmcp_";

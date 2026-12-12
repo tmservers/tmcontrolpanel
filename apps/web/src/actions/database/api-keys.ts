@@ -17,7 +17,11 @@ import {
   toApiKeyRow,
 } from "@/services/database/api-keys";
 import { ServerError, ServerResponse } from "@/types/responses";
-import { API_KEY_SCOPES, canViewServer } from "@tmcontrolpanel/shared";
+import {
+  API_KEY_SCOPES,
+  USER_TOKEN_ONLY_SCOPES,
+  canViewServer,
+} from "@tmcontrolpanel/shared";
 import type { Session } from "next-auth";
 import { z } from "zod";
 import { withAudit } from "./server-only/audit-logs";
@@ -36,6 +40,13 @@ const createSchema = z.object({
     .union([z.literal(30), z.literal(90), z.literal(365)])
     .nullable(),
 });
+
+// Server and group keys additionally refuse the account-level scopes
+const createKeySchema = createSchema.refine(
+  (value) =>
+    !value.scopes.some((scope) => USER_TOKEN_ONLY_SCOPES.includes(scope)),
+  { message: "Cloud scopes are only available for personal tokens" },
+);
 
 export type CreateApiKeyInput = z.input<typeof createSchema>;
 
@@ -121,7 +132,7 @@ export async function createApiKey(
   input: CreateApiKeyInput,
 ): Promise<ServerResponse<{ token: string; key: ApiKeyRow }>> {
   return doServerActionWithAuth([], async (session) => {
-    const values = parse(createSchema, input);
+    const values = parse(createKeySchema, input);
     const target: ResourceTarget = values.target;
     requireManage(session, target);
     await requireLiveTarget(target);

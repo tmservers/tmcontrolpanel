@@ -133,19 +133,24 @@ async function cached<T>(key: string, load: () => Promise<T>): Promise<T> {
   return value;
 }
 
+// Callers check permissions first
+export async function loadCloudServerTypes(
+  projectId: string,
+): Promise<CloudServerType[]> {
+  const types = await cached(getKeyCloudServerTypes(projectId), async () =>
+    (await getCloudProvider(projectId)).listServerTypes(),
+  );
+  // Applied after the cache too, so lists cached before the minimum don't offer small plans
+  return types.filter((type) => type.memoryGb >= MIN_SERVER_MEMORY_GB);
+}
+
 export async function getCloudServerTypes(
   projectId: string,
 ): Promise<ServerResponse<CloudServerType[]>> {
   assertResourceId(projectId);
   return doServerActionWithAuth(
     [...viewPermissions(projectId), "hetzner:servers:create"],
-    async () => {
-      const types = await cached(getKeyCloudServerTypes(projectId), async () =>
-        (await getCloudProvider(projectId)).listServerTypes(),
-      );
-      // Applied after the cache too, so lists cached before the minimum don't offer small plans
-      return types.filter((type) => type.memoryGb >= MIN_SERVER_MEMORY_GB);
-    },
+    () => loadCloudServerTypes(projectId),
   );
 }
 

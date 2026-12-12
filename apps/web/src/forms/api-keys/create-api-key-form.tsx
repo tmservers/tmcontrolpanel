@@ -11,7 +11,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { IconKey } from "@tabler/icons-react";
 import {
   API_KEY_SCOPE_DESCRIPTIONS,
-  API_KEY_SCOPES,
+  scopesForKeyType,
 } from "@tmcontrolpanel/shared";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
@@ -74,7 +74,7 @@ export default function CreateApiKeyForm({
           placeholder="Select what the key may do"
           type="multi-select"
           isRequired
-          options={API_KEY_SCOPES.map((scope) => ({
+          options={scopesForKeyType(target.type).map((scope) => ({
             label: `${scope}: ${API_KEY_SCOPE_DESCRIPTIONS[scope]}`,
             value: scope,
           }))}

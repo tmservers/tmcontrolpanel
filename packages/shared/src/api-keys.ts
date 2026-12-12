@@ -112,6 +112,22 @@ export const USER_TOKEN_ONLY_SCOPES: readonly ApiKeyScope[] = [
   "cloud:power",
 ];
 
+export type ApiKeyType = "server" | "group" | "user";
+
+// The one rule for which key types may carry which scope; UI, creation and OAuth all use it
+export function scopesForKeyType(type: ApiKeyType): ApiKeyScope[] {
+  return type === "user"
+    ? [...API_KEY_SCOPES]
+    : API_KEY_SCOPES.filter((scope) => !USER_TOKEN_ONLY_SCOPES.includes(scope));
+}
+
+export function keyTypeCanCarryScope(
+  type: ApiKeyType,
+  scope: ApiKeyScope,
+): boolean {
+  return type === "user" || !USER_TOKEN_ONLY_SCOPES.includes(scope);
+}
+
 // Every token starts with this, so leaked keys are easy to recognise and scan for
 export const API_KEY_TOKEN_PREFIX = "tmcp_";
 

@@ -8,7 +8,7 @@ import {
   apiKeyTarget,
   canManageApiKeysFor,
 } from "@/lib/api-keys/authenticate";
-import { assertWithinReach } from "@/lib/api-keys/restrictions";
+import { resolveNewRestrictions } from "@/lib/api-keys/restrictions";
 import { generateApiKeyToken } from "@/lib/api-keys/token";
 import { getClient } from "@/lib/dbclient";
 import { hasPermissionSync } from "@/lib/utils";
@@ -18,7 +18,7 @@ import {
   toApiKeyRow,
 } from "@/services/database/api-keys";
 import { ServerError, ServerResponse } from "@/types/responses";
-import { API_KEY_SCOPES, USER_TOKEN_ONLY_SCOPES } from "@tmcontrolpanel/shared";
+import { API_KEY_SCOPES, keyTypeCanCarryScope } from "@tmcontrolpanel/shared";
 import type { Session } from "next-auth";
 import { z } from "zod";
 import { withAudit } from "./server-only/audit-logs";
@@ -41,7 +41,9 @@ const createSchema = z.object({
 // Server and group keys additionally refuse the account-level scopes
 const createKeySchema = createSchema.refine(
   (value) =>
-    !value.scopes.some((scope) => USER_TOKEN_ONLY_SCOPES.includes(scope)),
+    value.scopes.every((scope) =>
+      keyTypeCanCarryScope(value.target.type, scope),
+    ),
   { message: "Cloud scopes are only available for personal tokens" },
 );
 
@@ -54,9 +56,11 @@ const createTokenSchema = z.object({
   name: keyName,
   scopes: createSchema.shape.scopes,
   expiresInDays: createSchema.shape.expiresInDays,
-  // Empty means unrestricted
+  // Picking either list leaves the other empty; no picks means unrestricted
   serverIds: restrictionList.default([]),
   groupIds: restrictionList.default([]),
+  // Required for users who reach every server when nothing is picked
+  fullAccess: z.boolean().default(false),
 });
 
 export type CreateApiTokenInput = z.input<typeof createTokenSchema>;
@@ -180,13 +184,9 @@ export async function createApiToken(
   return doServerActionWithAuth([], async (session) => {
     const values = parse(createTokenSchema, input);
     const userId = session.user.id;
-    const serverIds = [...new Set(values.serverIds)];
-    const groupIds = [...new Set(values.groupIds)];
-
-    await assertWithinReach(
+    const { serverIds, groupIds, projectIds } = await resolveNewRestrictions(
       actorFromSession(session).login,
-      serverIds,
-      groupIds,
+      values,
     );
 
     const { token, prefix, hash } = generateApiKeyToken();
@@ -202,8 +202,9 @@ export async function createApiToken(
             scopes: values.scopes,
             userId,
             createdById: userId,
-            ...(serverIds.length > 0 && { restrictServerIds: serverIds }),
-            ...(groupIds.length > 0 && { restrictGroupIds: groupIds }),
+            ...(serverIds && { restrictServerIds: serverIds }),
+            ...(groupIds && { restrictGroupIds: groupIds }),
+            ...(projectIds && { restrictProjectIds: projectIds }),
             expiresAt,
           },
           select: apiKeyRowSelect,
@@ -219,6 +220,7 @@ export async function createApiToken(
           scopes: values.scopes,
           serverIds,
           groupIds,
+          fullAccess: !serverIds && !groupIds,
           expiresAt: expiresAt?.toISOString() ?? null,
         },
       ],

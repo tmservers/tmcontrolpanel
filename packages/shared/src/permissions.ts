@@ -129,6 +129,11 @@ export function canViewServer(
   );
 }
 
+// Panel admins and holders of the panel-wide view permission reach every server
+export function reachesAllServers(claims: SessionClaims): boolean {
+  return claims.admin || claims.permissions.includes("servers:view");
+}
+
 // Servers shown in the server switcher: group servers plus admin-group servers
 export function getAccessibleServers(
   claims: SessionClaims,

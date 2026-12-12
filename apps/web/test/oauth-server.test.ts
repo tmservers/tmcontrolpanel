@@ -240,6 +240,7 @@ async function approve(
 }
 
 beforeEach(() => {
+  owner.admin = false;
   for (const rows of Object.values(db.tables)) rows.length = 0;
   vi.clearAllMocks();
   mocks.config.DISCORD_BOT.URL = "https://bot.example.com";
@@ -337,6 +338,31 @@ describe("consent decision", () => {
     });
     expect(result.error).toBe("Unauthorized");
     expect(db.tables.oAuthAuthCodes).toHaveLength(0);
+  });
+
+  it("refuses a panel admin's approval without an explicit choice", async () => {
+    owner.admin = true;
+    const base = {
+      params: authorizeParams(),
+      decision: "approve" as const,
+      scopes: ["server:read"],
+    };
+    const refused = await decideOAuthAuthorization(base);
+    expect(refused.error).toMatch(/full panel access/);
+    expect(db.tables.oAuthAuthCodes).toHaveLength(0);
+
+    const ok = await decideOAuthAuthorization({ ...base, fullAccess: true });
+    expect(ok.error).toBeUndefined();
+    expect(db.tables.oAuthAuthCodes[0].restrictServerIds ?? null).toBeNull();
+  });
+
+  it("stores an empty list for the kind that was not picked", async () => {
+    await approve(authorizeParams(), {
+      scopes: ["server:read"],
+      serverIds: ["server-a"],
+    });
+    expect(db.tables.oAuthAuthCodes[0].restrictServerIds).toEqual(["server-a"]);
+    expect(db.tables.oAuthAuthCodes[0].restrictGroupIds).toEqual([]);
   });
 
   it("returns access_denied with the state when denied", async () => {

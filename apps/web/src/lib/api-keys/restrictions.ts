@@ -1,7 +1,7 @@
 import { actorForLogin } from "@/lib/actor";
 import { getClient } from "@/lib/dbclient";
 import { ServerError } from "@/types/responses";
-import { canViewServer } from "@tmcontrolpanel/shared";
+import { canViewServer, reachesAllServers } from "@tmcontrolpanel/shared";
 import "server-only";
 
 // Throws unless every listed server and group exists and the user reaches it right now
@@ -37,4 +37,38 @@ export async function assertWithinReach(
       throw new ServerError("Unauthorized", "Unauthorized");
     }
   }
+}
+
+// Decides what a new personal token or OAuth grant stores. null means "all of that kind" and is
+// only produced on purpose; picking one kind leaves the other empty rather than unrestricted.
+export async function resolveNewRestrictions(
+  login: string,
+  input: { serverIds: string[]; groupIds: string[]; fullAccess: boolean },
+): Promise<{
+  serverIds: string[] | null;
+  groupIds: string[] | null;
+  projectIds: string[] | null;
+}> {
+  const serverIds = [...new Set(input.serverIds)];
+  const groupIds = [...new Set(input.groupIds)];
+  const picked = serverIds.length > 0 || groupIds.length > 0;
+
+  if (picked && input.fullAccess) {
+    throw new ServerError(
+      "Pick servers or groups, or choose full panel access, not both",
+      "ValidationError",
+    );
+  }
+  await assertWithinReach(login, serverIds, groupIds);
+  // There is no project picker yet, so a restricted token reaches no cloud projects
+  if (picked) return { serverIds, groupIds, projectIds: [] };
+
+  const { claims } = await actorForLogin(login);
+  if (reachesAllServers(claims) && !input.fullAccess) {
+    throw new ServerError(
+      "Pick servers or groups, or confirm full panel access",
+      "ValidationError",
+    );
+  }
+  return { serverIds: null, groupIds: null, projectIds: null };
 }

@@ -1,7 +1,12 @@
 import { redactSecrets } from "@/lib/audit-redact";
 import type { ControllerStatus } from "@/lib/controllers/definitions";
 import type { ServerAuditLog } from "@/services/database/audit-logs";
+import type { ChatMessage } from "@/services/database/chat-messages";
 import type { getMatchAs, MatchSummary } from "@/services/database/matches";
+import type {
+  PlayerProfile,
+  PlayerSearchResult,
+} from "@/services/database/player-profiles";
 import type { ScheduledTaskRow } from "@/services/database/scheduled-tasks";
 import type { ServerSnapshotSummary } from "@/services/database/snapshots";
 import type { ModeScriptInfo } from "@/types/gbx";
@@ -12,6 +17,7 @@ import type { Maps } from "@tmcontrolpanel/db";
 import type { PlayerInfo, SMapInfo } from "@tmcontrolpanel/shared";
 import type {
   ApiAuditLog,
+  ApiChatLogEntry,
   ApiController,
   ApiInstalledPlugin,
   ApiJukeboxEntry,
@@ -20,6 +26,8 @@ import type {
   ApiMatch,
   ApiMatchDetail,
   ApiPlayer,
+  ApiPlayerProfile,
+  ApiPlayerSearchResult,
   ApiScheduledTask,
   ApiScriptInfo,
   ApiServerScriptPlugin,
@@ -236,5 +244,77 @@ export function toApiController(status: ControllerStatus): ApiController {
     exitCode: status.exitCode,
     restarts: status.restarts,
     canUpdate: status.capabilities.update,
+  };
+}
+
+const iso = (date: Date) => date.toISOString();
+
+export function toApiChatLogEntry(message: ChatMessage): ApiChatLogEntry {
+  return {
+    id: message.id,
+    login: message.login,
+    nickName: message.nickName,
+    message: message.message,
+    // Whisper recipients stay hidden, as in the panel's chat log
+    whisper: message.recipient !== null,
+    createdAt: iso(message.createdAt),
+  };
+}
+
+export function toApiPlayerSearchResult(
+  player: PlayerSearchResult,
+): ApiPlayerSearchResult {
+  return {
+    login: player.login,
+    nickName: player.nickName,
+    lastSeen: player.lastSeen ? iso(player.lastSeen) : null,
+    lastServer: player.lastServer,
+    online: player.online,
+  };
+}
+
+export function toApiPlayerProfile(
+  profile: PlayerProfile,
+  recentMatches: ApiPlayerProfile["recentMatches"],
+): ApiPlayerProfile {
+  return {
+    login: profile.login,
+    nickName: profile.nickName,
+    firstSeen: profile.firstSeen ? iso(profile.firstSeen) : null,
+    lastSeen: profile.lastSeen ? iso(profile.lastSeen) : null,
+    totalPlaytimeMs: profile.totalPlaytimeMs,
+    nicknames: profile.nicknames.map((n) => ({
+      nickName: n.nickName,
+      firstSeen: iso(n.firstSeen),
+      lastSeen: iso(n.lastSeen),
+    })),
+    servers: profile.servers.map((s) => ({
+      ...s,
+      firstSeen: iso(s.firstSeen),
+      lastSeen: iso(s.lastSeen),
+    })),
+    stats: profile.stats,
+    recentMatches,
+    // Moderators are named by nickname only, as in the panel
+    moderation: profile.moderation && {
+      entries: profile.moderation.entries.slice(0, 50).map((e) => ({
+        action: e.action,
+        scope: e.scope,
+        scopeId: e.scopeId,
+        scopeName: e.scopeName,
+        reason: e.reason,
+        by: e.actor?.nickName ?? null,
+        viaApi: e.viaApi,
+        createdAt: iso(e.createdAt),
+      })),
+      groupBans: profile.moderation.groupBans.map((b) => ({
+        groupId: b.groupId,
+        groupName: b.groupName,
+        reason: b.reason,
+        expiresAt: b.expiresAt ? iso(b.expiresAt) : null,
+        createdAt: iso(b.createdAt),
+        by: b.bannedBy?.nickName ?? null,
+      })),
+    },
   };
 }

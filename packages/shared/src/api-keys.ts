@@ -19,6 +19,8 @@ export const API_KEY_SCOPES = [
   "files:read",
   "files:write",
   "matches:read",
+  // Map leaderboards, personal bests and player profiles (#412)
+  "records:read",
   // Audit trail of the key's servers, secrets redacted
   "audit:read",
   // Live WebSocket tickets; the players channel also needs players:read
@@ -54,14 +56,15 @@ export const API_KEY_SCOPE_DESCRIPTIONS: Record<ApiKeyScope, string> = {
   "server:read": "Server info",
   "players:read": "Connected players, bans, blacklist and guestlist",
   "players:write": "Kick, ban, spectate, blacklist, guestlist and fake players",
-  "maps:read": "Map list, current map and map files",
+  "maps:read":
+    "Map list, current map and map files; Trackmania Exchange search",
   "maps:write": "Add, remove and reorder maps, also from Trackmania Exchange",
   "jukebox:read": "Jukebox contents",
   "jukebox:write": "Queue, remove, reorder and clear jukebox maps",
   "game:read": "Game mode script, its settings and opponent visibility",
   "game:write":
     "Restart, skip and pause; game mode, settings, points and script events",
-  "chat:read": "Chat history",
+  "chat:read": "Chat history and, for moderators, the searchable chat log",
   "chat:write": "Send chat messages",
   "commands:write":
     "Execute built-in and plugin chat commands as the key's creator",
@@ -74,6 +77,7 @@ export const API_KEY_SCOPE_DESCRIPTIONS: Record<ApiKeyScope, string> = {
   "files:write":
     "Create, change, move and delete files on the dedicated server",
   "matches:read": "Recorded matches",
+  "records:read": "Map records, personal bests and player profiles",
   "audit:read": "Audit log entries, secrets redacted",
   "live:read": "Live WebSocket tickets for chat, map, match and server events",
   "status:read":

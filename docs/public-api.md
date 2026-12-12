@@ -60,7 +60,7 @@ Every key has one or more scopes:
 | `files:write`       | Creating, changing, moving and deleting files on the dedicated server                                                                                |
 | `records:read`      | Map leaderboards, personal bests and player profiles                                                                                                 |
 | `matches:read`      | Recorded matches and their records                                                                                                                   |
-| `audit:read`        | The audit log of the key's servers, secrets redacted                                                                                                 |
+| `audit:read`        | The audit log entries the key can see, secrets redacted                                                                                              |
 | `live:read`         | Tickets for the live WebSocket channels: chat, map, match and server events; the `players` channel also needs `players:read`                         |
 | `status:read`       | Live status of servers (online state, player counts, current map and mode); the status page settings and link                                        |
 | `watchdog:read`     | Health watchdog settings and recent watchdog events                                                                                                  |
@@ -233,6 +233,8 @@ Times are in milliseconds and `-1` is a DNF. Names can contain Trackmania format
 - `actor`: login of the panel user who made the change.
 - `action`: an exact action such as `server.settings.edit`, or a family such as `server.players.*`.
 - `from` and `to`: ISO 8601 times; `from` is inclusive, `to` exclusive.
+
+`GET /api/v1/audit-logs` lists every entry the key can see across servers and groups, newest first, paged by cursor: pass `nextCursor` as `cursor` for older entries (`limit` up to 100, default 50). Visibility is the panel's: panel admins and holders of the audit permission see everything; otherwise only entries of servers, groups and cloud projects the key's user administers. Server keys see their server, group keys their group and its servers, and a personal token's restrictions apply. Entries carry `target` (`type` and `id`). Besides `actor`, `action`, `from` and `to` it filters by `server` or `group` (not both) and `actor` also takes a user ID.
 
 Values under secret-looking keys in `details` (passwords, secrets, tokens, API keys) are replaced with `[redacted]`. Changes made through an API key name the key in `via`; it is `null` for changes made in the panel.
 

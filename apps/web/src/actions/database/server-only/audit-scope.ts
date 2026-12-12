@@ -1,4 +1,5 @@
 import { Prisma } from "@tmcontrolpanel/db";
+import type { SessionClaims } from "@tmcontrolpanel/shared";
 import { Session } from "next-auth";
 import "server-only";
 
@@ -7,7 +8,13 @@ import "server-only";
 export function adminAuditScope(
   session: Session,
 ): Prisma.AuditLogsWhereInput | null {
-  const { user } = session;
+  return auditScopeForClaims(session.user);
+}
+
+// Same rule on bare claims, so API keys and tokens see exactly what the panel shows
+export function auditScopeForClaims(
+  user: Pick<SessionClaims, "servers" | "groups" | "projects">,
+): Prisma.AuditLogsWhereInput | null {
   const serverIds = [
     ...user.servers.filter((s) => s.role === "Admin").map((s) => s.id),
     ...user.groups

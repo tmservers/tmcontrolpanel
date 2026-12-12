@@ -350,6 +350,17 @@ export const AuditLogSchema = z
   })
   .meta({ id: "AuditLog" });
 
+export const AuditLogEntrySchema = AuditLogSchema.extend({
+  target: z
+    .object({
+      type: z.string().meta({ example: "server" }),
+      id: z.string(),
+    })
+    .meta({
+      description: "What the entry is about: a server, group or project",
+    }),
+}).meta({ id: "AuditLogEntry" });
+
 // Relative to the server's Maps folder, like the panel's scheduled task form
 const taskMatchSettingsFile = z
   .string()
@@ -627,6 +638,7 @@ export type ApiFileEntry = z.output<typeof FileEntrySchema>;
 export type ApiMatch = z.output<typeof MatchSchema>;
 export type ApiMatchDetail = z.output<typeof MatchDetailSchema>;
 export type ApiAuditLog = z.output<typeof AuditLogSchema>;
+export type ApiAuditLogEntry = z.output<typeof AuditLogEntrySchema>;
 export type ApiScheduledTask = z.output<typeof ScheduledTaskSchema>;
 export type ApiSnapshotSummary = z.output<typeof SnapshotSummarySchema>;
 export type ApiWebhook = z.input<typeof WebhookSchema>;

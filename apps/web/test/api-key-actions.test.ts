@@ -345,6 +345,7 @@ describe("createApiToken restrictions", () => {
     expect(mocks.apiKeys.create.mock.calls[0][0].data).toMatchObject({
       restrictServerIds: ["server-a"],
       restrictGroupIds: [],
+      restrictProjectIds: [],
     });
   });
 

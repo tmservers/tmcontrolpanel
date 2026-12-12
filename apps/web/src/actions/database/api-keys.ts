@@ -184,7 +184,7 @@ export async function createApiToken(
   return doServerActionWithAuth([], async (session) => {
     const values = parse(createTokenSchema, input);
     const userId = session.user.id;
-    const { serverIds, groupIds } = await resolveNewRestrictions(
+    const { serverIds, groupIds, projectIds } = await resolveNewRestrictions(
       actorFromSession(session).login,
       values,
     );
@@ -204,6 +204,7 @@ export async function createApiToken(
             createdById: userId,
             ...(serverIds && { restrictServerIds: serverIds }),
             ...(groupIds && { restrictGroupIds: groupIds }),
+            ...(projectIds && { restrictProjectIds: projectIds }),
             expiresAt,
           },
           select: apiKeyRowSelect,

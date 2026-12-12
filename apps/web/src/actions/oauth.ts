@@ -65,7 +65,7 @@ export async function decideOAuthAuthorization(
     }
     const scopes = request.scopes.filter((s) => granted.includes(s));
 
-    const { serverIds, groupIds } = await resolveNewRestrictions(
+    const { serverIds, groupIds, projectIds } = await resolveNewRestrictions(
       actorFromSession(session).login,
       values,
     );
@@ -78,7 +78,7 @@ export async function decideOAuthAuthorization(
       restrictions: {
         serverIds,
         groupIds,
-        projectIds: null,
+        projectIds,
       },
       label: request.label,
       codeChallenge: request.codeChallenge,

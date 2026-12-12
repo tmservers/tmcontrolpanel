@@ -44,7 +44,11 @@ export async function assertWithinReach(
 export async function resolveNewRestrictions(
   login: string,
   input: { serverIds: string[]; groupIds: string[]; fullAccess: boolean },
-): Promise<{ serverIds: string[] | null; groupIds: string[] | null }> {
+): Promise<{
+  serverIds: string[] | null;
+  groupIds: string[] | null;
+  projectIds: string[] | null;
+}> {
   const serverIds = [...new Set(input.serverIds)];
   const groupIds = [...new Set(input.groupIds)];
   const picked = serverIds.length > 0 || groupIds.length > 0;
@@ -56,7 +60,8 @@ export async function resolveNewRestrictions(
     );
   }
   await assertWithinReach(login, serverIds, groupIds);
-  if (picked) return { serverIds, groupIds };
+  // There is no project picker yet, so a restricted token reaches no cloud projects
+  if (picked) return { serverIds, groupIds, projectIds: [] };
 
   const { claims } = await actorForLogin(login);
   if (reachesAllServers(claims) && !input.fullAccess) {
@@ -65,5 +70,5 @@ export async function resolveNewRestrictions(
       "ValidationError",
     );
   }
-  return { serverIds: null, groupIds: null };
+  return { serverIds: null, groupIds: null, projectIds: null };
 }

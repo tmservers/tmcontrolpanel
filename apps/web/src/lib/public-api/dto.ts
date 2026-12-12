@@ -1,6 +1,9 @@
 import { redactSecrets } from "@/lib/audit-redact";
 import type { ControllerStatus } from "@/lib/controllers/definitions";
-import type { ServerAuditLog } from "@/services/database/audit-logs";
+import type {
+  AuditEntry,
+  ServerAuditLog,
+} from "@/services/database/audit-logs";
 import type { ChatMessage } from "@/services/database/chat-messages";
 import type { getMatchAs, MatchSummary } from "@/services/database/matches";
 import type {
@@ -17,6 +20,7 @@ import type { Maps } from "@tmcontrolpanel/db";
 import type { PlayerInfo, SMapInfo } from "@tmcontrolpanel/shared";
 import type {
   ApiAuditLog,
+  ApiAuditLogEntry,
   ApiChatLogEntry,
   ApiController,
   ApiInstalledPlugin,
@@ -185,6 +189,13 @@ export function toApiServerScriptPlugin(
 }
 
 // Details go through the same redaction as the panel; nothing else in an entry holds secrets
+export function toApiAuditLogEntry(log: AuditEntry): ApiAuditLogEntry {
+  return {
+    ...toApiAuditLog(log),
+    target: { type: log.targetType, id: log.targetId },
+  };
+}
+
 export function toApiAuditLog(log: ServerAuditLog): ApiAuditLog {
   return {
     id: log.id,

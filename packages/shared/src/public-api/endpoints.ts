@@ -7,6 +7,7 @@ import { defineEndpoint } from "./endpoint";
 import { groupEndpoints } from "./groups";
 import { recordsEndpoints } from "./records";
 import {
+  AuditLogEntrySchema,
   AuditLogSchema,
   CreatedWebhookSchema,
   CurrentMapsSchema,
@@ -1242,6 +1243,55 @@ export const listAuditLogs = defineEndpoint({
   response: pageOf(AuditLogSchema),
 });
 
+export const listAllAuditLogs = defineEndpoint({
+  id: "listAllAuditLogs",
+  method: "get",
+  path: "/audit-logs",
+  scope: "audit:read",
+  tag: "Audit logs",
+  summary: "List every audit entry the key can see, newest first",
+  description:
+    "Same visibility as Admin → Audit logs: panel admins and holders of the audit permission see everything, everyone else only entries of servers and groups they administer. Server keys see their server, group keys their group and its servers, and a token's restrictions apply. Secrets are redacted. Pages by cursor: pass nextCursor as cursor to get older entries.",
+  query: z
+    .object({
+      server: resourceId.optional().meta({
+        description: "Only entries about this server",
+      }),
+      group: resourceId.optional().meta({
+        description: "Only entries about this group",
+      }),
+      actor: z
+        .string()
+        .regex(/^[A-Za-z0-9_-]{1,64}$/)
+        .optional()
+        .meta({ description: "Panel user ID or login of who made the change" }),
+      action: auditAction.optional(),
+      from: z.iso
+        .datetime({ offset: true })
+        .optional()
+        .meta({ description: "Only entries at or after this time" }),
+      to: z.iso
+        .datetime({ offset: true })
+        .optional()
+        .meta({ description: "Only entries before this time" }),
+      cursor: z.string().max(200).optional(),
+      limit: z.coerce.number().int().min(1).max(100).default(50),
+    })
+    .refine((q) => !q.server || !q.group, {
+      message: "Filter by server or group, not both",
+      path: ["group"],
+    })
+    .refine((q) => !q.from || !q.to || Date.parse(q.from) < Date.parse(q.to), {
+      message: "from must be before to",
+      path: ["from"],
+    }),
+  status: 200,
+  response: z.object({
+    data: z.array(AuditLogEntrySchema),
+    nextCursor: z.string().nullable(),
+  }),
+});
+
 export const LIVE_TICKET_CHANNELS = [
   "live",
   "players",
@@ -1746,6 +1796,7 @@ export const publicApiEndpoints = [
   listMatches,
   getMatch,
   listAuditLogs,
+  listAllAuditLogs,
   createLiveTicket,
   ...statusEndpoints,
   ...controllerEndpoints,

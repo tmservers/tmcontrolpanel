@@ -78,7 +78,7 @@ export const API_KEY_SCOPE_DESCRIPTIONS: Record<ApiKeyScope, string> = {
     "Create, change, move and delete files on the dedicated server",
   "matches:read": "Recorded matches",
   "records:read": "Map records, personal bests and player profiles",
-  "audit:read": "Audit log entries, secrets redacted",
+  "audit:read": "Audit log entries you can see in the panel, secrets redacted",
   "live:read": "Live WebSocket tickets for chat, map, match and server events",
   "status:read":
     "Online state, player counts, current map and status page settings",

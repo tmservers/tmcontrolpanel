@@ -35,6 +35,37 @@ function setup() {
 }
 
 describe("ServerNotifier", () => {
+  it("emits scheduled_task.failed for failed runs only", () => {
+    const ctx = setup();
+    const run = {
+      taskId: "t1",
+      serverId: "s1",
+      name: "Restart",
+      type: "restart_map",
+      scheduledFor: "2026-12-12T10:00:00.000Z",
+      startedAt: "2026-12-12T10:00:00.000Z",
+      durationMs: 40,
+      details: null,
+    } as const;
+    ctx.notifier.taskRan({ ...run, status: "success", error: null } as never);
+    ctx.notifier.taskRan({ ...run, status: "missed", error: "late" } as never);
+    expect(ctx.emit).not.toHaveBeenCalled();
+    ctx.notifier.taskRan({ ...run, status: "failed", error: "boom" } as never);
+    expect(ctx.emit).toHaveBeenCalledWith(
+      "s1",
+      "Server",
+      "scheduled_task.failed",
+      {
+        taskId: "t1",
+        name: "Restart",
+        type: "restart_map",
+        error: "boom",
+        scheduledFor: "2026-12-12T10:00:00.000Z",
+        durationMs: 40,
+      },
+    );
+  });
+
   it("emits connected only after a state change and suppresses disposal disconnects", async () => {
     const ctx = setup();
     ctx.bus.emit("connect");

@@ -57,6 +57,39 @@ export async function stopMachineOnPurpose(
   await provider.powerOff(server.id);
 }
 
+// Tells the webhooks of every panel server on the machine; cloud projects have no webhook
+// target of their own. Best effort: a failed notification never fails the power action.
+async function emitMachineStateChanged(
+  server: CloudServer,
+  action: CloudPowerAction,
+  source: "panel" | "schedule",
+): Promise<void> {
+  try {
+    const data = {
+      machineId: server.id,
+      machineName: server.name,
+      action,
+      previousStatus: server.status,
+      status: action === "off" ? "stopping" : "starting",
+      source,
+    };
+    await Promise.all(
+      (await linkedPanelServers(server)).map((id) =>
+        gbxService
+          .emitEvent(id, { type: "cloud.machine.state_changed", data })
+          .catch((error) =>
+            logger.warn(
+              { error, serverId: id },
+              "Could not publish the cloud machine event",
+            ),
+          ),
+      ),
+    );
+  } catch (error) {
+    logger.warn({ error }, "Could not publish the cloud machine event");
+  }
+}
+
 export async function startMachine(
   projectId: string,
   provider: CloudProvider,
@@ -119,6 +152,7 @@ export async function applyCloudPower(
     id: serverId,
     action,
   });
+  await emitMachineStateChanged(server, action, "panel");
 }
 
 function parseWindows(value: unknown): PowerWindow[] {
@@ -182,6 +216,11 @@ export async function runPowerTick(now = new Date()): Promise<number> {
           }
           actions += 1;
           await logAudit(null, projectId, "cloud.server.schedule", details);
+          await emitMachineStateChanged(
+            server,
+            decision.action === "stop" ? "off" : "on",
+            "schedule",
+          );
         } catch (error) {
           await logAudit(
             null,

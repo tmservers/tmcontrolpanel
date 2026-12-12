@@ -1,4 +1,5 @@
 import {
+  applyCloudPower,
   machineActivity,
   runPowerTick,
   startMachine,
@@ -12,6 +13,7 @@ const m = vi.hoisted(() => ({
   snapshot: vi.fn(),
   disconnect: vi.fn(),
   reconnect: vi.fn(),
+  emitEvent: vi.fn(),
   updateMany: vi.fn(),
   schedules: vi.fn(),
   updateSchedule: vi.fn(),
@@ -33,6 +35,7 @@ vi.mock("@/lib/gbx-service", () => ({
     liveSnapshot: m.snapshot,
     disconnect: m.disconnect,
     reconnect: m.reconnect,
+    emitEvent: m.emitEvent,
   },
 }));
 vi.mock("@/lib/cloud/registry", () => ({ getCloudProvider: m.provider }));
@@ -71,6 +74,7 @@ beforeEach(() => {
   m.snapshot.mockResolvedValue({ activePlayers: [] });
   m.disconnect.mockResolvedValue(undefined);
   m.reconnect.mockResolvedValue(undefined);
+  m.emitEvent.mockResolvedValue(null);
   m.updateMany.mockResolvedValue({ count: 1 });
   m.schedules.mockResolvedValue([]);
   m.updateSchedule.mockResolvedValue({});
@@ -185,5 +189,69 @@ describe("cloud power runner", () => {
         data: { scheduleState: "on", lastActiveAt: expect.any(Date) },
       }),
     );
+  });
+
+  it("publishes cloud.machine.state_changed to every linked server after a panel power action", async () => {
+    m.linked.mockResolvedValue([{ id: "panel-1" }, { id: "panel-2" }]);
+    await applyCloudPower("user-1", "project-1", "external-1", "off");
+    expect(m.emitEvent).toHaveBeenCalledTimes(2);
+    for (const id of ["panel-1", "panel-2"]) {
+      expect(m.emitEvent).toHaveBeenCalledWith(id, {
+        type: "cloud.machine.state_changed",
+        data: {
+          machineId: "external-1",
+          machineName: "machine",
+          action: "off",
+          previousStatus: "running",
+          status: "stopping",
+          source: "panel",
+        },
+      });
+    }
+  });
+
+  it("publishes nothing when the power action fails or no server is linked", async () => {
+    const provider = await m.provider("project-1");
+    provider.powerOff.mockRejectedValueOnce(new Error("provider down"));
+    await expect(
+      applyCloudPower("user-1", "project-1", "external-1", "off"),
+    ).rejects.toThrow("provider down");
+    expect(m.emitEvent).not.toHaveBeenCalled();
+
+    m.linked.mockResolvedValue([]);
+    await applyCloudPower("user-1", "project-1", "external-1", "off");
+    expect(m.emitEvent).not.toHaveBeenCalled();
+  });
+
+  it("does not fail the power action when publishing fails", async () => {
+    m.emitEvent.mockRejectedValue(new Error("service down"));
+    await expect(
+      applyCloudPower("user-1", "project-1", "external-1", "off"),
+    ).resolves.toBeUndefined();
+    expect(m.warn).toHaveBeenCalled();
+  });
+
+  it("marks scheduled transitions with the schedule source", async () => {
+    m.schedules.mockResolvedValue([
+      {
+        ...schedule,
+        windows: [{ day: 5, start: "22:00", stop: "23:59" }],
+        scheduleState: "off",
+      },
+    ]);
+    m.provider.mockResolvedValue({
+      capabilities: { schedules: true },
+      getServer: vi.fn().mockResolvedValue({ ...server, status: "off" }),
+      powerOn: vi.fn(),
+    });
+    await runPowerTick(new Date("2026-01-02T23:00:00Z"));
+    expect(m.emitEvent).toHaveBeenCalledWith("panel-1", {
+      type: "cloud.machine.state_changed",
+      data: expect.objectContaining({
+        action: "on",
+        status: "starting",
+        source: "schedule",
+      }),
+    });
   });
 });

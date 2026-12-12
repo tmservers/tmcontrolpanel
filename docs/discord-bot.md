@@ -139,7 +139,7 @@ The panel sends events to the bot as **generic signed webhooks**, and the bot re
 
 Why not Discord webhooks: interactive components through Execute Webhook need an application-owned webhook and `?with_components=true`, and component-only messages through application-owned webhooks have had bugs. Rendering in the bot keeps all Discord layout code in one place, lets alerts update in place ("acknowledged by …"), and the panel needs no Discord component code. Plain Discord webhooks stay available for panels without the bot.
 
-Requirements on the panel side: webhook endpoints in the public API, the `clientId` marker on targets, cleanup when the grant is revoked, and a few new events (`map.changed`, `player.reported`, `admin.called`, `cloud.machine.state_changed`, `controller.crashed`, `scheduled_task.failed`).
+Requirements on the panel side: webhook endpoints in the public API, the `clientId` marker on targets, cleanup when the grant is revoked, and a few new events (`map.changed`, `player.reported`, `admin.called`, `cloud.machine.state_changed`, `controller.crashed`, `scheduled_task.failed`; of these `cloud.machine.state_changed` and `scheduled_task.failed` exist, `controller.crashed` is deferred because nothing watches controller containers in the background yet).
 
 ## Connecting a guild
 

@@ -32,6 +32,7 @@ import {
   PlayerSchema,
   pointsType,
   resourceId,
+  RotatedWebhookSecretSchema,
   ScheduledTaskInputSchema,
   ScheduledTaskSchema,
   ScriptInfoSchema,
@@ -1558,6 +1559,8 @@ const GROUP_ONLY = "Only keys of this group can manage its webhooks.";
 const CREATE_NOTE =
   "Generic webhooks get a signing secret, returned once in this response. The URL is never returned again.";
 const PATCH_NOTE = "Fields left out keep their value.";
+const ROTATE_NOTE =
+  "Replaces the signing secret of a generic webhook and returns the new one once. Discord webhooks are not signed.";
 const TEST_NOTE =
   "Sends a webhook.test delivery now and reports the target's answer.";
 
@@ -1638,6 +1641,19 @@ export const testServerWebhook = defineEndpoint({
   response: dataOf(WebhookTestResultSchema),
 });
 
+export const rotateServerWebhookSecret = defineEndpoint({
+  id: "rotateServerWebhookSecret",
+  method: "post",
+  path: "/servers/{serverId}/webhooks/{webhookId}/rotate-secret",
+  scope: "webhooks:write",
+  tag: "Webhooks",
+  summary: "Rotate the signing secret of a server webhook",
+  description: ROTATE_NOTE,
+  params: serverWebhookParams,
+  status: 200,
+  response: dataOf(RotatedWebhookSecretSchema),
+});
+
 export const listGroupWebhooks = defineEndpoint({
   id: "listGroupWebhooks",
   method: "get",
@@ -1715,6 +1731,19 @@ export const testGroupWebhook = defineEndpoint({
   params: groupWebhookParams,
   status: 200,
   response: dataOf(WebhookTestResultSchema),
+});
+
+export const rotateGroupWebhookSecret = defineEndpoint({
+  id: "rotateGroupWebhookSecret",
+  method: "post",
+  path: "/groups/{groupId}/webhooks/{webhookId}/rotate-secret",
+  scope: "webhooks:write",
+  tag: "Webhooks",
+  summary: "Rotate the signing secret of a group webhook",
+  description: `${ROTATE_NOTE} ${GROUP_ONLY}`,
+  params: groupWebhookParams,
+  status: 200,
+  response: dataOf(RotatedWebhookSecretSchema),
 });
 
 export const publicApiEndpoints = [
@@ -1823,12 +1852,14 @@ export const publicApiEndpoints = [
   updateServerWebhook,
   deleteServerWebhook,
   testServerWebhook,
+  rotateServerWebhookSecret,
   listGroupWebhooks,
   createGroupWebhook,
   getGroupWebhook,
   updateGroupWebhook,
   deleteGroupWebhook,
   testGroupWebhook,
+  rotateGroupWebhookSecret,
   ...groupEndpoints,
   ...banEndpoints,
   ...panelUserEndpoints,

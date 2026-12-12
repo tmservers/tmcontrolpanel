@@ -102,6 +102,36 @@ describe("Discord webhook formatting", () => {
     expect(message.embeds[0].footer.text).toBe("Server");
   });
 
+  it("renders scheduled task failures and cloud power changes", () => {
+    const task = toDiscordMessage(
+      payload("scheduled_task.failed", {
+        name: "$f00Restart",
+        type: "restart_map",
+        error: "Not connected",
+      }),
+    ).embeds[0];
+    expect(task).toMatchObject({
+      title: "Scheduled task failed",
+      description: "Not connected",
+      fields: [{ name: "Task", value: "Restart" }, { name: "Type" }],
+    });
+    const cloud = toDiscordMessage(
+      payload("cloud.machine.state_changed", {
+        machineName: "eu-1",
+        action: "off",
+        status: "stopping",
+        source: "schedule",
+      }),
+    ).embeds[0];
+    expect(cloud.title).toBe("Cloud machine power change");
+    expect(cloud.fields?.map((f) => f.value)).toEqual([
+      "eu-1",
+      "off",
+      "stopping",
+      "schedule",
+    ]);
+  });
+
   it("renders watchdog events", () => {
     const unhealthy = toDiscordMessage(
       payload("watchdog.unhealthy", {

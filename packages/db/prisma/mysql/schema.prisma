@@ -909,6 +909,8 @@ model Webhooks {
   createdBy   Users?   @relation(fields: [createdById], references: [id], onDelete: SetNull)
   // OAuth client that created it through the public API, so the client can be cleaned up
   clientId    String?  @db.VarChar(128)
+  // Grant that created it, so revoking that grant removes exactly its webhooks
+  grantId     String?  @db.VarChar(64)
 
   deliveries WebhookDeliveries[]
 
@@ -918,6 +920,7 @@ model Webhooks {
 
   @@index([serverId])
   @@index([groupId])
+  @@index([grantId])
   @@index([deletedAt])
   @@map("webhooks")
 }

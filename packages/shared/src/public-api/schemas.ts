@@ -590,6 +590,15 @@ export const CreatedWebhookSchema = WebhookSchema.extend({
   }),
 }).meta({ id: "CreatedWebhook" });
 
+export const RotatedWebhookSecretSchema = z
+  .object({
+    secret: z.string().meta({
+      description:
+        "The new signing secret. Shown only in this response; the old one stops working at once.",
+    }),
+  })
+  .meta({ id: "RotatedWebhookSecret" });
+
 export const WebhookTestResultSchema = z
   .object({
     ok: z.boolean(),

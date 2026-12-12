@@ -4,6 +4,7 @@ import { accountEndpoints, listServers } from "./account";
 import { cloudEndpoints } from "./cloud";
 import { controllerEndpoints } from "./controllers";
 import { defineEndpoint } from "./endpoint";
+import { groupEndpoints } from "./groups";
 import {
   AuditLogSchema,
   CreatedWebhookSchema,
@@ -1773,4 +1774,5 @@ export const publicApiEndpoints = [
   updateGroupWebhook,
   deleteGroupWebhook,
   testGroupWebhook,
+  ...groupEndpoints,
 ] as const;

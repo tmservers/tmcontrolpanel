@@ -74,6 +74,10 @@ Every key has one or more scopes:
 | `controllers:write` | Starting, stopping, restarting and updating the server controller                                                                                    |
 | `cloud:read`        | Cloud projects you are a member of and their machines, without provider credentials; personal tokens only                                            |
 | `cloud:power`       | Starting, stopping and rebooting cloud machines; personal tokens only                                                                                |
+| `groups:read`       | Groups you belong to or administer, with role and servers; `GET /groups` and `GET /groups/{groupId}`                                                 |
+| `groups:write`      | Creating, renaming and deleting groups; adding and removing their servers                                                                            |
+| `members:read`      | Members and roles of groups you moderate or administer, and direct members of servers you administer                                                 |
+| `members:write`     | Adding, removing and changing the role of group and server members                                                                                   |
 
 `GET /api/v1/servers` works with any key.
 
@@ -116,6 +120,21 @@ Personal tokens with `cloud:read` list the cloud projects they may view and the 
 Access follows the panel: viewing needs a project role or the panel-wide view permission, and power actions need the project's Admin role or the panel-wide manage permission. A token's project restrictions apply. Stop and reboot answer `409 ConfirmationRequired` while players are online on the machine, or when that cannot be checked, until the request repeats with `"confirm": true`. Power actions are audited. Provider tokens, SSH keys and machine labels are never returned.
 
 Creating and deleting machines, power schedules and match events are not available yet.
+
+### Groups and members
+
+Group and member endpoints follow the panel's rules and use the live roles of the key's user:
+
+| Endpoint                                                                | Scope                           | Who                                                                                           |
+| ----------------------------------------------------------------------- | ------------------------------- | --------------------------------------------------------------------------------------------- |
+| `GET /groups` (`q`, `limit`), `GET /groups/{groupId}`                   | `groups:read`                   | Groups you are a member of, or all with `groups:view`/`groups:edit`; others answer 404        |
+| `POST /groups`                                                          | `groups:write`                  | Personal tokens with `groups:create` and admin rights on the listed servers; you become Admin |
+| `PATCH`, `DELETE /groups/{groupId}` (`?confirm=true`)                   | `groups:write`                  | Group admins or `groups:edit`/`groups:delete`; delete is a soft delete, personal tokens only  |
+| `PUT`, `DELETE /groups/{groupId}/servers/{serverId}`                    | `groups:write`                  | Group admins who also administer the server                                                   |
+| `GET`, `POST /groups/{groupId}/members`, `PATCH`, `DELETE …/{userId}`   | `members:read`, `members:write` | Listing: group moderators and admins; changes: group admins                                   |
+| `GET`, `POST /servers/{serverId}/members`, `PATCH`, `DELETE …/{userId}` | `members:read`, `members:write` | Direct server roles, for server admins; personal tokens only                                  |
+
+Members are added by panel user ID or by Trackmania `login`; the user must already exist in the panel. Roles are `Admin`, `Moderator` and `Member`. A group always keeps one Admin: demoting or removing the last one answers 409 `LastAdmin`, and adding an existing member answers 409 `AlreadyMember`. A group key reaches its own group only (and cannot create or delete groups); server keys never reach groups or members. Changes are audited as `group.create`, `group.edit`, `group.delete`, `group.servers.add|remove`, `group.members.add|role|remove` and `server.members.add|role|remove`.
 
 ### Managing keys
 

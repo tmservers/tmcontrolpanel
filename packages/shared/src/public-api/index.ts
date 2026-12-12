@@ -4,5 +4,6 @@ export * from "./controllers";
 export * from "./cloud";
 export * from "./endpoint";
 export * from "./endpoints";
+export * from "./groups";
 export * from "./schemas";
 export * from "./status";

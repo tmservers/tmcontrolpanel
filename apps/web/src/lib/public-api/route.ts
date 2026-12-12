@@ -70,6 +70,9 @@ const STATUS: Record<string, number> = {
   InvalidRange: 400,
   CloudCapabilityUnsupported: 409,
   ConfirmationRequired: 409,
+  // Group and server members
+  AlreadyMember: 409,
+  LastAdmin: 409,
 };
 
 type Issue = { path: string; message: string };

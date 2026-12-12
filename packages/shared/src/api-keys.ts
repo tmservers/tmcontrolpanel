@@ -35,12 +35,17 @@ export const API_KEY_SCOPES = [
   // Webhook targets of the key's server or group, e.g. for bot event feeds
   "webhooks:read",
   "webhooks:write",
-  // Server controller status, logs and lifecycle (#409)
+  // Server controller status, logs and lifecycle
   "controllers:read",
   "controllers:write",
   // Cloud projects and machines; personal tokens only
   "cloud:read",
   "cloud:power",
+  // Groups, their servers and members; group keys reach their own group only
+  "groups:read",
+  "groups:write",
+  "members:read",
+  "members:write",
 ] as const;
 
 export type ApiKeyScope = (typeof API_KEY_SCOPES)[number];
@@ -89,6 +94,12 @@ export const API_KEY_SCOPE_DESCRIPTIONS: Record<ApiKeyScope, string> = {
   "cloud:read":
     "Cloud projects you are a member of and their machines, without provider credentials",
   "cloud:power": "Start, stop and reboot cloud machines",
+  "groups:read": "Groups you belong to or administer, with their servers",
+  "groups:write":
+    "Create, rename and delete groups; add and remove their servers",
+  "members:read": "Members and roles of groups and servers you administer",
+  "members:write":
+    "Add, remove and change the role of group and server members",
 };
 
 // Account-level scopes: server and group keys have no cloud projects, so they cannot carry these

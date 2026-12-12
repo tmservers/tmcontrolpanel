@@ -1,5 +1,6 @@
 import { z } from "zod/v4";
 import { WEBHOOK_EVENTS, WEBHOOK_TYPES } from "../webhooks";
+import { accountEndpoints, listServers } from "./account";
 import { defineEndpoint } from "./endpoint";
 import {
   AuditLogSchema,
@@ -66,19 +67,6 @@ export const getMeta = defineEndpoint({
     "Lets integrations confirm that a URL is a TMControlPanel and check its version, scopes and integrations before asking for credentials. Contains no private data.",
   status: 200,
   response: PanelMetaSchema,
-});
-
-export const listServers = defineEndpoint({
-  id: "listServers",
-  method: "get",
-  path: "/servers",
-  scope: null,
-  tag: "Servers",
-  summary: "List the servers this key can reach",
-  description:
-    "The key's server, or every server currently in the key's group.",
-  status: 200,
-  response: dataOf(z.array(ServerSchema)),
 });
 
 export const getServer = defineEndpoint({
@@ -1676,6 +1664,7 @@ export const testGroupWebhook = defineEndpoint({
 export const publicApiEndpoints = [
   getMeta,
   listServers,
+  ...accountEndpoints,
   getServer,
   listPlayers,
   kickPlayer,

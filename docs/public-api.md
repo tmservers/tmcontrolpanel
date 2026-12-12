@@ -73,6 +73,10 @@ Every key has one or more scopes:
 
 `GET /api/v1/servers` works with any key.
 
+`GET /api/v1/me` needs no scope but only works with a personal token; server and group keys get `403`. It returns the user's id, login, nickname, avatar, panel admin flag, panel-wide permissions, group and cloud project roles, the number of servers the token reaches, and the token's own scopes and restrictions. Roles are live and already narrowed to the token's restrictions.
+
+For a personal token, `GET /api/v1/servers` lists only the servers you can reach within the token's restrictions, each with your highest `role`, how you reach it (`access`: `panel-admin`, `direct` or `group`) and whether the panel is `online` to it. `?q=` searches names case-insensitively (names that start with it come first) and `?limit=` (1 to 100, default 100 for personal tokens) caps the result, which suits autocomplete. Server and group keys get the plain list as before. Group and cloud project discovery come with their own endpoints.
+
 `files:write` can rewrite any file below `UserData`, including the dedicated server's config with its passwords. Give it only to tools you trust as much as a server admin.
 
 Some panel actions are not in the API: reconnecting or disconnecting the panel from a dedicated server and resending manialinks need a panel-wide permission that keys never hold, and private plugin uploads are managed in the panel only.

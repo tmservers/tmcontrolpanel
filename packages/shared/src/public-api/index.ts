@@ -5,5 +5,6 @@ export * from "./cloud";
 export * from "./endpoint";
 export * from "./endpoints";
 export * from "./groups";
+export * from "./records";
 export * from "./schemas";
 export * from "./status";

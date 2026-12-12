@@ -5,6 +5,7 @@ import { cloudEndpoints } from "./cloud";
 import { controllerEndpoints } from "./controllers";
 import { defineEndpoint } from "./endpoint";
 import { groupEndpoints } from "./groups";
+import { recordsEndpoints } from "./records";
 import {
   AuditLogSchema,
   CreatedWebhookSchema,
@@ -1749,6 +1750,7 @@ export const publicApiEndpoints = [
   ...statusEndpoints,
   ...controllerEndpoints,
   ...cloudEndpoints,
+  ...recordsEndpoints,
   listScheduledTasks,
   getScheduledTask,
   createScheduledTask,

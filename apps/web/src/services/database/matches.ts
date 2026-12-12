@@ -294,6 +294,24 @@ export async function getMatchesPageAs(
   return { matches, total };
 }
 
+// The newest recorded match with its records, for an actor; null when there is none
+export async function getLatestMatchAs(actor: Actor, serverId: string) {
+  requirePermission(actor, serverPermissions.member, serverId);
+
+  return getClient().matches.findFirst({
+    where: recordedMatches(serverId),
+    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+    include: {
+      ...matchSummary,
+      records: {
+        where: { deletedAt: null },
+        orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+        include: { user: { select: { nickName: true } } },
+      },
+    },
+  });
+}
+
 // One of the server's matches with its records, for an actor; null when it is not this server's
 export async function getMatchAs(
   actor: Actor,

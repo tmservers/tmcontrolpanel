@@ -49,7 +49,7 @@ Every key has one or more scopes:
 | `jukebox:write`     | Queueing, removing and reordering maps, and clearing the jukebox                                                                                     |
 | `game:read`         | The game mode script, its settings and opponent visibility                                                                                           |
 | `game:write`        | Restarting, skipping, jumping and pausing; changing the game mode, its settings and opponent visibility; match settings files; points; script events |
-| `chat:read`         | The chat history                                                                                                                                     |
+| `chat:read`         | The chat history; the searchable chat log of servers where the key's user moderates                                                                  |
 | `chat:write`        | Sending chat messages, shown as `[Admin] <key name> (API key)`                                                                                       |
 | `commands:write`    | Executing built-in and plugin chat commands as the key's creator                                                                                     |
 | `settings:read`     | Server settings and the join link, passwords included                                                                                                |
@@ -58,6 +58,7 @@ Every key has one or more scopes:
 | `plugins:write`     | Installing marketplace plugins, enabling, configuring, updating and uninstalling plugins; the dedicated server's script plugin                       |
 | `files:read`        | Reading files on the dedicated server, configs included                                                                                              |
 | `files:write`       | Creating, changing, moving and deleting files on the dedicated server                                                                                |
+| `records:read`      | Map leaderboards, personal bests and player profiles                                                                                                 |
 | `matches:read`      | Recorded matches and their records                                                                                                                   |
 | `audit:read`        | The audit log of the key's servers, secrets redacted                                                                                                 |
 | `live:read`         | Tickets for the live WebSocket channels: chat, map, match and server events; the `players` channel also needs `players:read`                         |
@@ -135,6 +136,20 @@ Group and member endpoints follow the panel's rules and use the live roles of th
 | `GET`, `POST /servers/{serverId}/members`, `PATCH`, `DELETE …/{userId}` | `members:read`, `members:write` | Direct server roles, for server admins; personal tokens only                                  |
 
 Members are added by panel user ID or by Trackmania `login`; the user must already exist in the panel. Roles are `Admin`, `Moderator` and `Member`. A group always keeps one Admin: demoting or removing the last one answers 409 `LastAdmin`, and adding an existing member answers 409 `AlreadyMember`. A group key reaches its own group only (and cannot create or delete groups); server keys never reach groups or members. Changes are audited as `group.create`, `group.edit`, `group.delete`, `group.servers.add|remove`, `group.members.add|role|remove` and `server.members.add|role|remove`.
+
+### Records, players, chat log and Trackmania Exchange
+
+All of these are read-only and paged or capped.
+
+| Endpoint                                                | Scope          | Notes                                                                                                                                                                                                                                                                                  |
+| ------------------------------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET /servers/{serverId}/maps/{mapUid}/records`         | `records:read` | Each player's best time on the server, fastest first, with `page` and `pageSize` (max 100). Players are shown by nickname, as in the panel.                                                                                                                                            |
+| `GET /servers/{serverId}/maps/{mapUid}/records/{login}` | `records:read` | A player's personal best with rank; 404 without a finished time.                                                                                                                                                                                                                       |
+| `GET /players?query=&limit=`                            | `players:read` | Players seen on the servers the key reaches; `limit` max 50.                                                                                                                                                                                                                           |
+| `GET /players/{login}`                                  | `records:read` | Profile like the panel's player page, limited to servers and groups the key reaches. Moderation history only for moderators.                                                                                                                                                           |
+| `GET /servers/{serverId}/chat/log`                      | `chat:read`    | Moderators and admins only, and only while the server's chat log is on (409 `ChatLogDisabled`). Filters `login`, `text`, `from`, `to`; newest first, `limit` max 100, `nextCursor` for older messages. Messages past the retention are not returned; whisper recipients are not shown. |
+| `GET /servers/{serverId}/matches/latest`                | `matches:read` | The newest recorded match with its records; 404 without matches.                                                                                                                                                                                                                       |
+| `GET /tmx/maps`, `/tmx/mappacks`, `/tmx/tags`           | `maps:read`    | Cached search on Trackmania Exchange by `name`, `author` (maps) and `tags` (names or IDs); `limit` max 50 and `after` from the previous page's `next`. 30 searches per minute and key.                                                                                                 |
 
 ### Managing keys
 

@@ -1,6 +1,8 @@
 import { doServerActionWithAuth } from "@/lib/actions";
+import type { Actor } from "@/lib/actor";
 import { getClient } from "@/lib/dbclient";
 import {
+  type Access,
   accessibleServerIds,
   moderatedGroupIds,
   moderatedServerIds,
@@ -12,7 +14,6 @@ import {
 } from "@/types/responses";
 import { PaginationState } from "@tanstack/react-table";
 import { Prisma } from "@tmcontrolpanel/db";
-import type { Session } from "next-auth";
 import "server-only";
 
 // A session counts as online while the GBX heartbeat (5 min) keeps it fresh
@@ -147,136 +148,154 @@ const inIds = (ids: string[] | null) => (ids ? { in: ids } : undefined);
 export async function getPlayerProfile(
   rawLogin: string,
 ): Promise<ServerResponse<PlayerProfile>> {
-  return doServerActionWithAuth([], async (session) => {
-    const login = parseLogin(rawLogin);
-    const db = getClient();
-    const visible = accessibleServerIds(session);
-    const moderated = moderatedServerIds(session);
-    const groups = moderatedGroupIds(session);
+  return doServerActionWithAuth([], (session) =>
+    profileFor(session, session.user.id, rawLogin),
+  );
+}
 
-    // Deleted servers stay hidden, like everywhere else in the panel
-    const servers = await db.servers.findMany({
-      where: { deletedAt: null, id: inIds(visible) },
-      select: { id: true, name: true },
-    });
-    const serverName = new Map(servers.map((s) => [s.id, s.name]));
-    const serverIds = servers.map((s) => s.id);
-    const modServerIds = serverIds.filter(
-      (id) => !moderated || moderated.includes(id),
+// The same profile for an actor, such as a public API key's; claims limit it to what the actor reaches
+export function getPlayerProfileAs(
+  actor: Actor,
+  rawLogin: string,
+): Promise<PlayerProfile> {
+  return profileFor({ user: actor.claims }, actor.userId, rawLogin);
+}
+
+async function profileFor(
+  session: Access,
+  userId: string | null,
+  rawLogin: string,
+): Promise<PlayerProfile> {
+  const login = parseLogin(rawLogin);
+  const db = getClient();
+  const visible = accessibleServerIds(session);
+  const moderated = moderatedServerIds(session);
+  const groups = moderatedGroupIds(session);
+
+  // Deleted servers stay hidden, like everywhere else in the panel
+  const servers = await db.servers.findMany({
+    where: { deletedAt: null, id: inIds(visible) },
+    select: { id: true, name: true },
+  });
+  const serverName = new Map(servers.map((s) => [s.id, s.name]));
+  const serverIds = servers.map((s) => s.id);
+  const modServerIds = serverIds.filter(
+    (id) => !moderated || moderated.includes(id),
+  );
+  const canModerate = modServerIds.length > 0 || groups?.length !== 0;
+  const deletedServers = await getDeletedServers(userId, visible === null);
+  const deletedIds = new Set(deletedServers.map((s) => s.id));
+  for (const s of deletedServers) serverName.set(s.id, s.name);
+
+  const [sessions, user, recordCount, matchCount] = await Promise.all([
+    db.playerSessions.findMany({
+      where: { login, serverId: { in: [...serverIds, ...deletedIds] } },
+      select: {
+        serverId: true,
+        nickName: true,
+        connectedAt: true,
+        lastSeenAt: true,
+        endedAt: true,
+      },
+      orderBy: { connectedAt: "asc" },
+    }),
+    db.users.findUnique({
+      where: { login },
+      select: { nickName: true },
+    }),
+    db.records.count({
+      where: { login, deletedAt: null, serverId: { in: serverIds } },
+    }),
+    db.matches.count({
+      where: {
+        deletedAt: null,
+        serverId: { in: serverIds },
+        records: { some: { login, deletedAt: null } },
+      },
+    }),
+  ]);
+
+  const now = Date.now();
+  const perServer = new Map<string, PlayerProfileServer>();
+  const nicknames = new Map<string, PlayerProfileNickname>();
+  let totalPlaytimeMs = 0;
+  for (const s of sessions) {
+    const duration = Math.max(
+      0,
+      s.lastSeenAt.getTime() - s.connectedAt.getTime(),
     );
-    const canModerate = modServerIds.length > 0 || groups?.length !== 0;
-    const deletedServers = await getDeletedServers(session, visible === null);
-    const deletedIds = new Set(deletedServers.map((s) => s.id));
-    for (const s of deletedServers) serverName.set(s.id, s.name);
+    totalPlaytimeMs += duration;
+    const deleted = deletedIds.has(s.serverId);
+    const online =
+      !deleted &&
+      s.endedAt === null &&
+      now - s.lastSeenAt.getTime() < ONLINE_GRACE_MS;
 
-    const [sessions, user, recordCount, matchCount] = await Promise.all([
-      db.playerSessions.findMany({
-        where: { login, serverId: { in: [...serverIds, ...deletedIds] } },
-        select: {
-          serverId: true,
-          nickName: true,
-          connectedAt: true,
-          lastSeenAt: true,
-          endedAt: true,
-        },
-        orderBy: { connectedAt: "asc" },
-      }),
-      db.users.findUnique({
-        where: { login },
-        select: { nickName: true },
-      }),
-      db.records.count({
-        where: { login, deletedAt: null, serverId: { in: serverIds } },
-      }),
-      db.matches.count({
-        where: {
-          deletedAt: null,
-          serverId: { in: serverIds },
-          records: { some: { login, deletedAt: null } },
-        },
-      }),
-    ]);
-
-    const now = Date.now();
-    const perServer = new Map<string, PlayerProfileServer>();
-    const nicknames = new Map<string, PlayerProfileNickname>();
-    let totalPlaytimeMs = 0;
-    for (const s of sessions) {
-      const duration = Math.max(
-        0,
-        s.lastSeenAt.getTime() - s.connectedAt.getTime(),
-      );
-      totalPlaytimeMs += duration;
-      const deleted = deletedIds.has(s.serverId);
-      const online =
-        !deleted &&
-        s.endedAt === null &&
-        now - s.lastSeenAt.getTime() < ONLINE_GRACE_MS;
-
-      const server = perServer.get(s.serverId);
-      if (server) {
-        server.playtimeMs += duration;
-        server.sessions += 1;
-        if (s.lastSeenAt > server.lastSeen) server.lastSeen = s.lastSeenAt;
-        server.online ||= online;
-      } else {
-        perServer.set(s.serverId, {
-          serverId: s.serverId,
-          serverName: serverName.get(s.serverId) ?? s.serverId,
-          playtimeMs: duration,
-          sessions: 1,
-          firstSeen: s.connectedAt,
-          lastSeen: s.lastSeenAt,
-          online,
-          deleted,
-        });
-      }
-
-      const nick = nicknames.get(s.nickName);
-      if (nick) {
-        if (s.lastSeenAt > nick.lastSeen) nick.lastSeen = s.lastSeenAt;
-      } else {
-        nicknames.set(s.nickName, {
-          nickName: s.nickName,
-          firstSeen: s.connectedAt,
-          lastSeen: s.lastSeenAt,
-        });
-      }
+    const server = perServer.get(s.serverId);
+    if (server) {
+      server.playtimeMs += duration;
+      server.sessions += 1;
+      if (s.lastSeenAt > server.lastSeen) server.lastSeen = s.lastSeenAt;
+      server.online ||= online;
+    } else {
+      perServer.set(s.serverId, {
+        serverId: s.serverId,
+        serverName: serverName.get(s.serverId) ?? s.serverId,
+        playtimeMs: duration,
+        sessions: 1,
+        firstSeen: s.connectedAt,
+        lastSeen: s.lastSeenAt,
+        online,
+        deleted,
+      });
     }
 
-    const byLastSeen = <T extends { lastSeen: Date }>(a: T, b: T) =>
-      b.lastSeen.getTime() - a.lastSeen.getTime();
-    const serverList = [...perServer.values()].sort(byLastSeen);
-    const nicknameList = [...nicknames.values()].sort(byLastSeen);
+    const nick = nicknames.get(s.nickName);
+    if (nick) {
+      if (s.lastSeenAt > nick.lastSeen) nick.lastSeen = s.lastSeenAt;
+    } else {
+      nicknames.set(s.nickName, {
+        nickName: s.nickName,
+        firstSeen: s.connectedAt,
+        lastSeen: s.lastSeenAt,
+      });
+    }
+  }
 
-    const moderation = canModerate
-      ? await getModeration(login, modServerIds, groups, serverName)
-      : null;
+  const byLastSeen = <T extends { lastSeen: Date }>(a: T, b: T) =>
+    b.lastSeen.getTime() - a.lastSeen.getTime();
+  const serverList = [...perServer.values()].sort(byLastSeen);
+  const nicknameList = [...nicknames.values()].sort(byLastSeen);
 
-    return {
-      login,
-      nickName: nicknameList[0]?.nickName ?? user?.nickName ?? null,
-      firstSeen: sessions[0]?.connectedAt ?? null,
-      lastSeen: serverList[0]?.lastSeen ?? null,
-      totalPlaytimeMs,
-      nicknames: nicknameList,
-      servers: serverList,
-      stats: { records: recordCount, matches: matchCount },
-      moderation,
-      canViewChat: modServerIds.length > 0,
-    };
-  });
+  const moderation = canModerate
+    ? await getModeration(login, modServerIds, groups, serverName)
+    : null;
+
+  return {
+    login,
+    nickName: nicknameList[0]?.nickName ?? user?.nickName ?? null,
+    firstSeen: sessions[0]?.connectedAt ?? null,
+    lastSeen: serverList[0]?.lastSeen ?? null,
+    totalPlaytimeMs,
+    nicknames: nicknameList,
+    servers: serverList,
+    stats: { records: recordCount, matches: matchCount },
+    moderation,
+    canViewChat: modServerIds.length > 0,
+  };
 }
 
 // Deleted servers the viewer had access to before deletion; memberships outlive the soft delete
-function getDeletedServers(session: Session, all: boolean) {
-  const userId = session.user.id;
+function getDeletedServers(userId: string | null, all: boolean) {
+  // Guests have no memberships to outlive a deletion
+  if (!userId && !all) return Promise.resolve([]);
+  const id = userId ?? "";
   return getClient().servers.findMany({
     where: {
       deletedAt: { not: null },
       ...(!all && {
         OR: [
-          { userServers: { some: { userId } } },
+          { userServers: { some: { userId: id } } },
           {
             groupServers: {
               some: {
@@ -284,7 +303,7 @@ function getDeletedServers(session: Session, all: boolean) {
                   deletedAt: null,
                   OR: [
                     { public: true },
-                    { groupMembers: { some: { userId } } },
+                    { groupMembers: { some: { userId: id } } },
                   ],
                 },
               },
@@ -483,109 +502,124 @@ export interface PlayerSearchResult {
 export async function searchPlayers(
   rawQuery: string,
 ): Promise<ServerResponse<PlayerSearchResult[]>> {
-  return doServerActionWithAuth([], async (session) => {
-    const query = rawQuery.trim().slice(0, MAX_QUERY);
-    const db = getClient();
-    const visible = accessibleServerIds(session);
-    const servers = await db.servers.findMany({
-      where: { deletedAt: null, id: inIds(visible) },
-      select: { id: true, name: true },
-    });
-    if (servers.length === 0) return [];
-    const serverIds = servers.map((s) => s.id);
-    const serverName = new Map(servers.map((s) => [s.id, s.name]));
+  return doServerActionWithAuth([], (session) =>
+    searchFor(session, rawQuery, SEARCH_LIMIT),
+  );
+}
 
-    if (query.length > 0 && query.length < MIN_QUERY) return [];
-    // Dedicated-server fake players (*fakeplayer1*) aren't people worth finding
-    const real = { NOT: { login: { startsWith: FAKE_PLAYER_PREFIX } } };
-    const match = query
-      ? {
-          OR: [
-            { login: { contains: query } },
-            { nickName: { contains: query } },
-          ],
-        }
-      : {};
+// The same search for an actor; limit is capped at the panel's own page size
+export function searchPlayersAs(
+  actor: Actor,
+  rawQuery: string,
+  limit = SEARCH_LIMIT,
+): Promise<PlayerSearchResult[]> {
+  return searchFor({ user: actor.claims }, rawQuery, limit);
+}
 
-    const seen = await db.playerSessions.groupBy({
-      by: ["login"],
-      where: { serverId: { in: serverIds }, AND: [match, real] },
-      _max: { lastSeenAt: true },
-      orderBy: { _max: { lastSeenAt: "desc" } },
-      take: SEARCH_LIMIT,
-    });
-    const logins = seen.map((s) => s.login);
-
-    // Latest session per login gives the current nickname, server and online state
-    const latest = new Map<
-      string,
-      { nickName: string; serverId: string; lastSeenAt: Date; online: boolean }
-    >();
-    if (logins.length > 0) {
-      const rows = await db.playerSessions.findMany({
-        where: { login: { in: logins }, serverId: { in: serverIds } },
-        select: {
-          login: true,
-          nickName: true,
-          serverId: true,
-          lastSeenAt: true,
-          endedAt: true,
-        },
-        orderBy: { lastSeenAt: "desc" },
-        // Enough rows to hold every login's newest session in the usual case
-        take: SEARCH_LIMIT * 20,
-      });
-      const now = Date.now();
-      for (const row of rows) {
-        const online =
-          row.endedAt === null &&
-          now - row.lastSeenAt.getTime() < ONLINE_GRACE_MS;
-        const current = latest.get(row.login);
-        if (!current) latest.set(row.login, { ...row, online });
-        else if (online) current.online = true;
-      }
-    }
-
-    const results: PlayerSearchResult[] = seen.map((s) => {
-      const row = latest.get(s.login);
-      return {
-        login: s.login,
-        nickName: row?.nickName ?? s.login,
-        lastSeen: s._max.lastSeenAt,
-        lastServer: row
-          ? { id: row.serverId, name: serverName.get(row.serverId) ?? "" }
-          : null,
-        online: row?.online ?? false,
-      };
-    });
-
-    // Players from before session tracking, found through their records
-    if (query && results.length < SEARCH_LIMIT) {
-      const users = await db.users.findMany({
-        where: {
-          AND: [match, real, { login: { notIn: logins } }],
-          ...(visible && {
-            records: {
-              some: { serverId: { in: serverIds }, deletedAt: null },
-            },
-          }),
-        },
-        select: { login: true, nickName: true },
-        orderBy: { updatedAt: "desc" },
-        take: SEARCH_LIMIT - results.length,
-      });
-      for (const user of users) {
-        results.push({
-          login: user.login,
-          nickName: user.nickName,
-          lastSeen: null,
-          lastServer: null,
-          online: false,
-        });
-      }
-    }
-    return results;
+async function searchFor(
+  session: Access,
+  rawQuery: string,
+  limit: number,
+): Promise<PlayerSearchResult[]> {
+  const max = Math.min(Math.max(1, limit), SEARCH_LIMIT);
+  const query = rawQuery.trim().slice(0, MAX_QUERY);
+  const db = getClient();
+  const visible = accessibleServerIds(session);
+  const servers = await db.servers.findMany({
+    where: { deletedAt: null, id: inIds(visible) },
+    select: { id: true, name: true },
   });
+  if (servers.length === 0) return [];
+  const serverIds = servers.map((s) => s.id);
+  const serverName = new Map(servers.map((s) => [s.id, s.name]));
+
+  if (query.length > 0 && query.length < MIN_QUERY) return [];
+  // Dedicated-server fake players (*fakeplayer1*) aren't people worth finding
+  const real = { NOT: { login: { startsWith: FAKE_PLAYER_PREFIX } } };
+  const match = query
+    ? {
+        OR: [{ login: { contains: query } }, { nickName: { contains: query } }],
+      }
+    : {};
+
+  const seen = await db.playerSessions.groupBy({
+    by: ["login"],
+    where: { serverId: { in: serverIds }, AND: [match, real] },
+    _max: { lastSeenAt: true },
+    orderBy: { _max: { lastSeenAt: "desc" } },
+    take: max,
+  });
+  const logins = seen.map((s) => s.login);
+
+  // Latest session per login gives the current nickname, server and online state
+  const latest = new Map<
+    string,
+    { nickName: string; serverId: string; lastSeenAt: Date; online: boolean }
+  >();
+  if (logins.length > 0) {
+    const rows = await db.playerSessions.findMany({
+      where: { login: { in: logins }, serverId: { in: serverIds } },
+      select: {
+        login: true,
+        nickName: true,
+        serverId: true,
+        lastSeenAt: true,
+        endedAt: true,
+      },
+      orderBy: { lastSeenAt: "desc" },
+      // Enough rows to hold every login's newest session in the usual case
+      take: max * 20,
+    });
+    const now = Date.now();
+    for (const row of rows) {
+      const online =
+        row.endedAt === null &&
+        now - row.lastSeenAt.getTime() < ONLINE_GRACE_MS;
+      const current = latest.get(row.login);
+      if (!current) latest.set(row.login, { ...row, online });
+      else if (online) current.online = true;
+    }
+  }
+
+  const results: PlayerSearchResult[] = seen.map((s) => {
+    const row = latest.get(s.login);
+    return {
+      login: s.login,
+      nickName: row?.nickName ?? s.login,
+      lastSeen: s._max.lastSeenAt,
+      lastServer: row
+        ? { id: row.serverId, name: serverName.get(row.serverId) ?? "" }
+        : null,
+      online: row?.online ?? false,
+    };
+  });
+
+  // Players from before session tracking, found through their records
+  if (query && results.length < max) {
+    const users = await db.users.findMany({
+      where: {
+        AND: [match, real, { login: { notIn: logins } }],
+        ...(visible && {
+          records: {
+            some: { serverId: { in: serverIds }, deletedAt: null },
+          },
+        }),
+      },
+      select: { login: true, nickName: true },
+      orderBy: { updatedAt: "desc" },
+      take: max - results.length,
+    });
+    for (const user of users) {
+      results.push({
+        login: user.login,
+        nickName: user.nickName,
+        lastSeen: null,
+        lastServer: null,
+        online: false,
+      });
+    }
+  }
+  return results;
 }
 
 const RECORD_SORTS = new Set(["createdAt", "time", "round", "points"]);
@@ -655,5 +689,36 @@ export async function getPlayerRecordsPaginated(
         mode: r.match?.mode ?? null,
       })),
     };
+  });
+}
+
+// Latest recorded matches of a player on the servers the actor reaches, newest first
+export async function getPlayerRecentMatchesAs(
+  actor: Actor,
+  rawLogin: string,
+  limit = 10,
+) {
+  const login = parseLogin(rawLogin);
+  const visible = accessibleServerIds({ user: actor.claims });
+  const servers = await getClient().servers.findMany({
+    where: { deletedAt: null, id: inIds(visible) },
+    select: { id: true },
+  });
+  if (servers.length === 0) return [];
+  return getClient().matches.findMany({
+    where: {
+      deletedAt: null,
+      serverId: { in: servers.map((s) => s.id) },
+      records: { some: { login, deletedAt: null, time: { not: -1 } } },
+    },
+    select: {
+      id: true,
+      serverId: true,
+      mode: true,
+      createdAt: true,
+      map: { select: { uid: true, name: true } },
+    },
+    orderBy: [{ createdAt: "desc" }, { id: "asc" }],
+    take: limit,
   });
 }

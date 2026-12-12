@@ -1,8 +1,14 @@
 import { doServerActionWithAuth } from "@/lib/actions";
+import { type Actor, requirePermission } from "@/lib/actor";
 import { getClient } from "@/lib/dbclient";
-import { PaginationResponse, ServerResponse } from "@/types/responses";
+import {
+  PaginationResponse,
+  ServerError,
+  ServerResponse,
+} from "@/types/responses";
 import { PaginationState } from "@tanstack/react-table";
 import { ChatMessages, Prisma } from "@tmcontrolpanel/db";
+import { serverPermissions } from "@tmcontrolpanel/shared";
 import "server-only";
 
 export type ChatMessage = Pick<
@@ -88,4 +94,95 @@ export async function getRecentPlayerChat(
       take: limit,
     }),
   );
+}
+
+const DAY_MS = 24 * 60 * 60_000;
+
+export interface ChatLogSearch {
+  login?: string;
+  text?: string;
+  from?: Date;
+  to?: Date;
+  cursor?: string;
+  limit: number;
+}
+
+// The cursor is the last row's time and id; the id breaks ties between messages from one millisecond
+function decodeCursor(cursor: string): { at: Date; id: string } {
+  try {
+    const [at, id] = JSON.parse(
+      Buffer.from(cursor, "base64url").toString("utf8"),
+    );
+    const date = new Date(at);
+    if (typeof id === "string" && !Number.isNaN(date.getTime())) {
+      return { at: date, id };
+    }
+  } catch {
+    // Falls through to the error below
+  }
+  throw new ServerError("Invalid cursor", "ValidationError");
+}
+
+const encodeCursor = (row: { createdAt: Date; id: string }) =>
+  Buffer.from(JSON.stringify([row.createdAt.toISOString(), row.id])).toString(
+    "base64url",
+  );
+
+// Newest-first page of the chat log for a moderator, only while the log is on and within its retention
+export async function searchChatLogAs(
+  actor: Actor,
+  serverId: string,
+  search: ChatLogSearch,
+  now = new Date(),
+) {
+  requirePermission(actor, serverPermissions.moderator, serverId);
+
+  const db = getClient();
+  const server = await db.servers.findFirst({
+    where: { id: serverId, deletedAt: null },
+    select: { chatLogEnabled: true, chatLogRetentionDays: true },
+  });
+  if (!server) throw new ServerError("Server not found", "NotFound");
+  if (!server.chatLogEnabled) {
+    throw new ServerError(
+      "The chat log is turned off for this server",
+      "ChatLogDisabled",
+    );
+  }
+
+  // Pruning runs hourly, so rows slightly past retention may still exist
+  const oldest = new Date(now.getTime() - server.chatLogRetentionDays * DAY_MS);
+  const from = search.from && search.from > oldest ? search.from : oldest;
+  const and: Prisma.ChatMessagesWhereInput[] = [];
+  if (search.cursor) {
+    const { at, id } = decodeCursor(search.cursor);
+    and.push({
+      OR: [{ createdAt: { lt: at } }, { createdAt: at, id: { lt: id } }],
+    });
+  }
+  if (search.text) {
+    and.push({
+      OR: [
+        { message: { contains: search.text } },
+        { nickName: { contains: search.text } },
+      ],
+    });
+  }
+  const rows = await db.chatMessages.findMany({
+    where: {
+      serverId,
+      ...(search.login && { login: search.login }),
+      createdAt: { gte: from, ...(search.to && { lte: search.to }) },
+      ...(and.length > 0 && { AND: and }),
+    },
+    select,
+    orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    take: search.limit + 1,
+  });
+  const page = rows.slice(0, search.limit);
+  return {
+    entries: page,
+    nextCursor:
+      rows.length > search.limit ? encodeCursor(page[page.length - 1]) : null,
+  };
 }

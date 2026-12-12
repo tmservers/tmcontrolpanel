@@ -73,6 +73,10 @@ const STATUS: Record<string, number> = {
   // Group and server members
   AlreadyMember: 409,
   LastAdmin: 409,
+  // Chat log search
+  ChatLogDisabled: 409,
+  // Trackmania Exchange search
+  TMXRequestError: 502,
 };
 
 type Issue = { path: string; message: string };

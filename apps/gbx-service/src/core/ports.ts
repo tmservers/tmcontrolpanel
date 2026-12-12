@@ -439,6 +439,16 @@ export interface GroupBanRepository {
   ): Promise<Map<string, ActiveGroupBan>>;
 }
 
+export interface WatchdogEventRepository {
+  append(
+    serverId: string,
+    type: string,
+    data: Record<string, unknown>,
+  ): Promise<void>;
+  // Deletes this server's events older than `before`
+  prune(serverId: string, before: Date): Promise<number>;
+}
+
 export interface ChatLogSettings {
   enabled: boolean;
   retentionDays: number;

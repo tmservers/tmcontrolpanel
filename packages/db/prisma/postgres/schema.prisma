@@ -397,6 +397,7 @@ model Servers {
   chatMessages      ChatMessages[]
   playerSessions    PlayerSessions[]
   watchdog          ServerWatchdogs?
+  watchdogEvents    WatchdogEvents[]
   snapshots         ServerSnapshots[]
   statusPage        ServerStatusPages?
   controller        ServerControllers?
@@ -1023,6 +1024,20 @@ model ServerWatchdogs {
   updatedAt DateTime @updatedAt
 
   @@map("server_watchdogs")
+}
+
+// History of watchdog events per server; the GBX service prunes it after 30 days
+model WatchdogEvents {
+  id        String   @id @default(uuid())
+  serverId  String
+  server    Servers  @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  // One of the watchdog.* webhook events
+  type      String   @db.VarChar(32)
+  data      Json
+  createdAt DateTime @default(now())
+
+  @@index([serverId, createdAt])
+  @@map("watchdog_events")
 }
 
 // Third-party server controller (PyPlanet, EvoSC, ...) that runs in Docker next to a server

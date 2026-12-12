@@ -132,6 +132,16 @@ describe("connection controls", () => {
     expect(res.json().error.code).toBe("BadRequest");
   });
 
+  it("acknowledges a watchdog incident through the owning runtime", async () => {
+    const { request } = await setup();
+    const res = await request(
+      "POST",
+      internalPaths.watchdogAcknowledge("server-1"),
+    );
+    expect(res.statusCode).toBe(200);
+    expect(res.json().data).toEqual({ state: "none" });
+  });
+
   it("resends manialinks and reloads plugins", async () => {
     const { request } = await setup();
     expect(

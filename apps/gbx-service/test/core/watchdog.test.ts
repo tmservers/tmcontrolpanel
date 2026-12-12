@@ -3,7 +3,11 @@ import {
   watchdogBackoffMs,
 } from "@tmcontrolpanel/shared";
 import { describe, expect, it, vi } from "vitest";
-import { Watchdog, type WatchdogProbe } from "../../src/core/server/watchdog";
+import {
+  Watchdog,
+  watchdogHistory,
+  type WatchdogProbe,
+} from "../../src/core/server/watchdog";
 import { FakeClock, flush } from "../fakes/clock";
 import { silentLogger } from "../fakes/logger";
 
@@ -46,6 +50,7 @@ function setup(overrides: Record<string, unknown> = {}) {
     probe,
     recovery,
     emit,
+    ...overrides,
   });
   const configure = (settings: Record<string, unknown> = {}) =>
     watchdog.configure({
@@ -319,5 +324,99 @@ describe("Watchdog", () => {
     h.watchdog.configure(null);
     expect(h.watchdog.state.incident).toBeNull();
     expect(h.emit).not.toHaveBeenCalled();
+  });
+
+  it("stops recovering and alerting after an acknowledgement, until the next incident", async () => {
+    const h = setup();
+    h.configure({
+      action: "restart",
+      pingFailures: 1,
+      offlineSec: 0,
+      backoffSec: 30,
+      maxAttempts: 2,
+    });
+    expect(h.watchdog.acknowledge()).toBe("none");
+    h.state.pingFails = true;
+    await h.watchdog.tick();
+    expect(h.recovery.recover).toHaveBeenCalledTimes(1);
+
+    expect(h.watchdog.acknowledge()).toBe("acknowledged");
+    expect(h.watchdog.acknowledge()).toBe("already");
+    expect(h.emit).toHaveBeenLastCalledWith("watchdog.acknowledged", {
+      reason: "ping",
+      attempts: 1,
+    });
+    h.emit.mockClear();
+
+    for (let i = 0; i < 3; i++) {
+      await h.clock.advance(watchdogBackoffMs(30, 3));
+      await h.watchdog.tick();
+    }
+    expect(h.recovery.recover).toHaveBeenCalledTimes(1);
+    expect(h.emit).not.toHaveBeenCalled();
+
+    h.state.pingFails = false;
+    await h.watchdog.tick();
+    expect(h.emit).toHaveBeenCalledWith(
+      "watchdog.recovered",
+      expect.objectContaining({ attempts: 1 }),
+    );
+    expect(h.watchdog.acknowledge()).toBe("none");
+
+    h.state.pingFails = true;
+    await h.watchdog.tick();
+    expect(h.emit).toHaveBeenCalledWith(
+      "watchdog.unhealthy",
+      expect.anything(),
+    );
+    expect(h.recovery.recover).toHaveBeenCalledTimes(2);
+  });
+
+  it("records every event in the history and prunes it after 30 days", async () => {
+    const repo = {
+      append: vi.fn(async () => undefined),
+      prune: vi.fn(async () => 0),
+    };
+    const clock = new FakeClock();
+    const h = setup({ history: watchdogHistory(repo, "s1", clock) });
+    h.configure({ action: "notify", pingFailures: 1, offlineSec: 0 });
+    h.state.pingFails = true;
+    await h.watchdog.tick();
+    h.watchdog.acknowledge();
+    await flush();
+    expect(repo.append).toHaveBeenNthCalledWith(1, "s1", "watchdog.unhealthy", {
+      reason: "ping",
+      detail: "1 pings in a row failed",
+    });
+    expect(repo.append).toHaveBeenNthCalledWith(
+      2,
+      "s1",
+      "watchdog.acknowledged",
+      { reason: "ping", attempts: 0 },
+    );
+    const [serverId, before] = repo.prune.mock.calls[0] as unknown as [
+      string,
+      Date,
+    ];
+    expect(serverId).toBe("s1");
+    expect(clock.now() - before.getTime()).toBe(30 * 24 * 60 * 60_000);
+  });
+
+  it("keeps working when the history cannot be written", async () => {
+    const h = setup({
+      history: {
+        record: vi.fn(async () => {
+          throw new Error("db down");
+        }),
+      },
+    });
+    h.configure({ action: "notify", pingFailures: 1, offlineSec: 0 });
+    h.state.pingFails = true;
+    await h.watchdog.tick();
+    await flush();
+    expect(h.emit).toHaveBeenCalledWith(
+      "watchdog.unhealthy",
+      expect.anything(),
+    );
   });
 });

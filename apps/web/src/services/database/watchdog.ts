@@ -8,7 +8,6 @@ import { ServerError, ServerResponse } from "@/types/responses";
 import { Prisma } from "@tmcontrolpanel/db";
 import {
   DEFAULT_WATCHDOG_SETTINGS,
-  parseWebhookEvents,
   type WatchdogAction,
   type WatchdogSettings,
   type WebhookEventType,
@@ -75,81 +74,48 @@ export async function getWatchdogSettingsAs(
   return loadWatchdogSettings(serverId);
 }
 
-const WATCHDOG_EVENTS = [
-  "watchdog.unhealthy",
-  "watchdog.recovering",
-  "watchdog.recovered",
-  "watchdog.gave_up",
-] as const satisfies readonly WebhookEventType[];
-
 export interface WatchdogEvent {
   id: string;
-  type: (typeof WATCHDOG_EVENTS)[number];
+  type: Extract<WebhookEventType, `watchdog.${string}`>;
   occurredAt: string;
   data: Record<string, unknown>;
 }
 
 export interface WatchdogEventLog {
   enabled: boolean;
-  // Events are only kept as webhook deliveries, so nothing is stored without a subscribed webhook
+  // Always true: events are stored by the GBX service whether or not a webhook subscribes
   recorded: boolean;
   events: WatchdogEvent[];
 }
 
-// Recent watchdog events from the webhook delivery log, newest first, one row per event
+// Recent watchdog events from the stored history, newest first
 export async function getWatchdogEventsAs(
   actor: Actor,
   serverId: string,
   limit: number,
 ): Promise<WatchdogEventLog> {
   requirePermission(actor, watchdogPermissions(serverId));
-  const db = getClient();
-  const [settings, webhooks, deliveries] = await Promise.all([
+  const [settings, rows] = await Promise.all([
     loadWatchdogSettings(serverId),
-    db.webhooks.findMany({
-      where: {
-        enabled: true,
-        deletedAt: null,
-        OR: [
-          { serverId },
-          { group: { deletedAt: null, groupServers: { some: { serverId } } } },
-        ],
-      },
-      select: { events: true },
-    }),
-    db.webhookDeliveries.findMany({
-      where: { serverId, event: { in: [...WATCHDOG_EVENTS] } },
-      select: { eventId: true, event: true, payload: true, createdAt: true },
+    getClient().watchdogEvents.findMany({
+      where: { serverId },
+      select: { id: true, type: true, data: true, createdAt: true },
       orderBy: [{ createdAt: "desc" }, { id: "asc" }],
-      distinct: ["eventId"],
       take: limit,
     }),
   ]);
-  const watched = new Set<string>(WATCHDOG_EVENTS);
   return {
     enabled: settings.enabled,
-    recorded: webhooks.some((hook) =>
-      parseWebhookEvents(hook.events).some((event) => watched.has(event)),
-    ),
-    events: deliveries.map((row) => {
-      const payload = (row.payload ?? {}) as {
-        occurredAt?: unknown;
-        data?: unknown;
-      };
-      const data = payload.data;
-      return {
-        id: row.eventId,
-        type: row.event as WatchdogEvent["type"],
-        occurredAt:
-          typeof payload.occurredAt === "string"
-            ? payload.occurredAt
-            : row.createdAt.toISOString(),
-        data:
-          data && typeof data === "object" && !Array.isArray(data)
-            ? (data as Record<string, unknown>)
-            : {},
-      };
-    }),
+    recorded: true,
+    events: rows.map((row) => ({
+      id: row.id,
+      type: row.type as WatchdogEvent["type"],
+      occurredAt: row.createdAt.toISOString(),
+      data:
+        row.data && typeof row.data === "object" && !Array.isArray(row.data)
+          ? (row.data as Record<string, unknown>)
+          : {},
+    })),
   };
 }
 

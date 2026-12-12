@@ -9,7 +9,7 @@ import {
 } from "@tmcontrolpanel/shared";
 import type { Logger } from "../logger";
 import { metrics } from "../metrics";
-import type { Clock } from "../ports";
+import type { Clock, WatchdogEventRepository } from "../ports";
 
 const recoveries = metrics.counter(
   "tmcp_gbx_watchdog_recoveries_total",
@@ -19,6 +19,29 @@ const recoveries = metrics.counter(
 // Asks the panel to restart or power-cycle a server; the panel holds the cloud secrets
 export interface WatchdogRecoveryClient {
   recover(request: WatchdogRecoveryRequest): Promise<WatchdogRecoveryResponse>;
+}
+
+export const WATCHDOG_HISTORY_RETENTION_MS = 30 * 24 * 60 * 60_000;
+
+// Stores events per server and drops old ones on each write; incidents are rare, so this stays cheap
+export function watchdogHistory(
+  repo: WatchdogEventRepository,
+  serverId: string,
+  clock: Clock,
+): WatchdogHistory {
+  return {
+    async record(type, data) {
+      await repo.append(serverId, type, data);
+      await repo.prune(
+        serverId,
+        new Date(clock.now() - WATCHDOG_HISTORY_RETENTION_MS),
+      );
+    },
+  };
+}
+
+export interface WatchdogHistory {
+  record(type: WebhookEventType, data: Record<string, unknown>): Promise<void>;
 }
 
 // What the watchdog needs from the runtime
@@ -40,6 +63,8 @@ export interface WatchdogDeps {
   probe: WatchdogProbe;
   recovery?: WatchdogRecoveryClient;
   emit<T extends WebhookEventType>(type: T, data: WebhookEventData[T]): void;
+  // Persists events for the public API history; a failed write never blocks the watchdog
+  history?: WatchdogHistory;
   tickMs?: number;
 }
 
@@ -49,6 +74,8 @@ interface Incident {
   attempts: number;
   nextAttemptAt: number;
   gaveUp: boolean;
+  // An admin silenced the incident: no more recovery attempts or gave_up alerts
+  acknowledged: boolean;
 }
 
 // Callbacks that show players doing something, or the match moving on
@@ -206,9 +233,10 @@ export class Watchdog {
         attempts: 0,
         nextAttemptAt: now,
         gaveUp: false,
+        acknowledged: false,
       };
       this.deps.log.warn(problem, "Health watchdog found the server unhealthy");
-      this.deps.emit("watchdog.unhealthy", problem);
+      this.publish("watchdog.unhealthy", problem);
     }
     const incident = this.incident;
 
@@ -222,7 +250,12 @@ export class Watchdog {
       void probe.reconnect();
     }
 
-    if (settings.action === "notify" || incident.gaveUp) return;
+    if (
+      settings.action === "notify" ||
+      incident.gaveUp ||
+      incident.acknowledged
+    )
+      return;
     if (now < incident.nextAttemptAt) return;
     if (incident.attempts >= settings.maxAttempts) {
       incident.gaveUp = true;
@@ -230,7 +263,7 @@ export class Watchdog {
         { attempts: incident.attempts },
         "Health watchdog gave up recovering the server",
       );
-      this.deps.emit("watchdog.gave_up", {
+      this.publish("watchdog.gave_up", {
         reason: incident.reason,
         attempts: incident.attempts,
       });
@@ -386,7 +419,7 @@ export class Watchdog {
       { action, attempt: incident.attempts, ...result },
       "Health watchdog ran a recovery action",
     );
-    this.deps.emit("watchdog.recovering", {
+    this.publish("watchdog.recovering", {
       action,
       reason: incident.reason,
       attempt: incident.attempts,
@@ -396,6 +429,32 @@ export class Watchdog {
     });
   }
 
+  // Silences the ongoing incident; a new incident after recovery alerts again
+  acknowledge(): "acknowledged" | "already" | "none" {
+    const incident = this.incident;
+    if (!incident) return "none";
+    if (incident.acknowledged) return "already";
+    incident.acknowledged = true;
+    this.deps.log.info("Health watchdog incident acknowledged");
+    this.publish("watchdog.acknowledged", {
+      reason: incident.reason,
+      attempts: incident.attempts,
+    });
+    return "acknowledged";
+  }
+
+  private publish<T extends WebhookEventType>(
+    type: T,
+    data: WebhookEventData[T],
+  ): void {
+    this.deps.emit(type, data);
+    void this.deps.history
+      ?.record(type, data as Record<string, unknown>)
+      .catch((error) =>
+        this.deps.log.warn({ err: error }, "Could not record watchdog event"),
+      );
+  }
+
   private recovered(now: number): void {
     const incident = this.incident!;
     this.incident = null;
@@ -403,7 +462,7 @@ export class Watchdog {
       { attempts: incident.attempts },
       "Health watchdog: the server is healthy again",
     );
-    this.deps.emit("watchdog.recovered", {
+    this.publish("watchdog.recovered", {
       attempts: incident.attempts,
       downtimeMs: now - incident.startedAt,
     });

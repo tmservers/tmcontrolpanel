@@ -196,6 +196,13 @@ export function toDiscordMessage(payload: WebhookPayload): DiscordMessage {
       description = `Stopped after ${d.attempts} attempts; the server needs attention.`;
       fields = [field("Reason", reasonLabel(d.reason))];
       break;
+    case "watchdog.acknowledged":
+      title = "Incident acknowledged";
+      color = 0x3498db;
+      description =
+        "The watchdog stops alerting and recovering until the server is healthy again.";
+      fields = [field("Reason", reasonLabel(d.reason))];
+      break;
     case WEBHOOK_TEST_EVENT:
       title = "Test notification";
       description = "This webhook is set up correctly.";

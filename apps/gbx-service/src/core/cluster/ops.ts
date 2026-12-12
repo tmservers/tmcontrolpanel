@@ -42,6 +42,9 @@ export const runtimeOps = {
   status: async (r: ServerRuntime) => r.status(),
   snapshot: async (r: ServerRuntime) => r.snapshot(),
   reconnect: async (r: ServerRuntime) => ({ connected: await r.reconnect() }),
+  acknowledgeWatchdog: async (r: ServerRuntime) => ({
+    state: r.acknowledgeWatchdog(),
+  }),
   stopReconnect: async (r: ServerRuntime) => {
     r.stopReconnect();
     return null;

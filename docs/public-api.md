@@ -38,38 +38,40 @@ A key never grants more than its server or group. A key created by a panel admin
 
 Every key has one or more scopes:
 
-| Scope             | Allows                                                                                                                                               |
-| ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `server:read`     | Server info                                                                                                                                          |
-| `players:read`    | Connected players, bans, blacklist and guestlist                                                                                                     |
-| `players:write`   | Kicking, banning and forcing players to spectate; managing the blacklist and guestlist and their files; fake players                                 |
-| `maps:read`       | The map list, the current and next map, and the map files on the server                                                                              |
-| `maps:write`      | Adding, removing and reordering maps, also from Trackmania Exchange                                                                                  |
-| `jukebox:read`    | Jukebox contents                                                                                                                                     |
-| `jukebox:write`   | Queueing, removing and reordering maps, and clearing the jukebox                                                                                     |
-| `game:read`       | The game mode script, its settings and opponent visibility                                                                                           |
-| `game:write`      | Restarting, skipping, jumping and pausing; changing the game mode, its settings and opponent visibility; match settings files; points; script events |
-| `chat:read`       | The chat history                                                                                                                                     |
-| `chat:write`      | Sending chat messages, shown as `[Admin] <key name> (API key)`                                                                                       |
-| `commands:write`  | Executing built-in and plugin chat commands as the key's creator                                                                                     |
-| `settings:read`   | Server settings and the join link, passwords included                                                                                                |
-| `settings:write`  | Changing server settings, passwords included                                                                                                         |
-| `plugins:read`    | Installed plugins and their settings, without secrets; the dedicated server's script plugin                                                          |
-| `plugins:write`   | Installing marketplace plugins, enabling, configuring, updating and uninstalling plugins; the dedicated server's script plugin                       |
-| `files:read`      | Reading files on the dedicated server, configs included                                                                                              |
-| `files:write`     | Creating, changing, moving and deleting files on the dedicated server                                                                                |
-| `matches:read`    | Recorded matches and their records                                                                                                                   |
-| `audit:read`      | The audit log of the key's servers, secrets redacted                                                                                                 |
-| `live:read`       | Tickets for the live WebSocket channels: chat, map, match and server events; the `players` channel also needs `players:read`                         |
-| `status:read`     | Live status of servers (online state, player counts, current map and mode); the status page settings and link                                        |
-| `watchdog:read`   | Health watchdog settings and recent watchdog events                                                                                                  |
-| `watchdog:write`  | Changing the health watchdog settings                                                                                                                |
-| `tasks:read`      | Scheduled tasks with their next run and last result                                                                                                  |
-| `tasks:write`     | Creating, changing, enabling, disabling, deleting and running scheduled tasks                                                                        |
-| `snapshots:read`  | Configuration snapshots and comparisons, without passwords or secret plugin settings                                                                 |
-| `snapshots:write` | Taking snapshots, restoring them, and cloning them onto other servers the key reaches                                                                |
-| `webhooks:read`   | Webhooks of the key's server or group and their events, with masked URLs                                                                             |
-| `webhooks:write`  | Creating, changing, testing and deleting webhooks of the key's server or group                                                                       |
+| Scope               | Allows                                                                                                                                               |
+| ------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `server:read`       | Server info                                                                                                                                          |
+| `players:read`      | Connected players, bans, blacklist and guestlist                                                                                                     |
+| `players:write`     | Kicking, banning and forcing players to spectate; managing the blacklist and guestlist and their files; fake players                                 |
+| `maps:read`         | The map list, the current and next map, and the map files on the server                                                                              |
+| `maps:write`        | Adding, removing and reordering maps, also from Trackmania Exchange                                                                                  |
+| `jukebox:read`      | Jukebox contents                                                                                                                                     |
+| `jukebox:write`     | Queueing, removing and reordering maps, and clearing the jukebox                                                                                     |
+| `game:read`         | The game mode script, its settings and opponent visibility                                                                                           |
+| `game:write`        | Restarting, skipping, jumping and pausing; changing the game mode, its settings and opponent visibility; match settings files; points; script events |
+| `chat:read`         | The chat history                                                                                                                                     |
+| `chat:write`        | Sending chat messages, shown as `[Admin] <key name> (API key)`                                                                                       |
+| `commands:write`    | Executing built-in and plugin chat commands as the key's creator                                                                                     |
+| `settings:read`     | Server settings and the join link, passwords included                                                                                                |
+| `settings:write`    | Changing server settings, passwords included                                                                                                         |
+| `plugins:read`      | Installed plugins and their settings, without secrets; the dedicated server's script plugin                                                          |
+| `plugins:write`     | Installing marketplace plugins, enabling, configuring, updating and uninstalling plugins; the dedicated server's script plugin                       |
+| `files:read`        | Reading files on the dedicated server, configs included                                                                                              |
+| `files:write`       | Creating, changing, moving and deleting files on the dedicated server                                                                                |
+| `matches:read`      | Recorded matches and their records                                                                                                                   |
+| `audit:read`        | The audit log of the key's servers, secrets redacted                                                                                                 |
+| `live:read`         | Tickets for the live WebSocket channels: chat, map, match and server events; the `players` channel also needs `players:read`                         |
+| `status:read`       | Live status of servers (online state, player counts, current map and mode); the status page settings and link                                        |
+| `watchdog:read`     | Health watchdog settings and recent watchdog events                                                                                                  |
+| `watchdog:write`    | Changing the health watchdog settings                                                                                                                |
+| `tasks:read`        | Scheduled tasks with their next run and last result                                                                                                  |
+| `tasks:write`       | Creating, changing, enabling, disabling, deleting and running scheduled tasks                                                                        |
+| `snapshots:read`    | Configuration snapshots and comparisons, without passwords or secret plugin settings                                                                 |
+| `snapshots:write`   | Taking snapshots, restoring them, and cloning them onto other servers the key reaches                                                                |
+| `webhooks:read`     | Webhooks of the key's server or group and their events, with masked URLs                                                                             |
+| `webhooks:write`    | Creating, changing, testing and deleting webhooks of the key's server or group                                                                       |
+| `controllers:read`  | The server controller's type, version, container state and recent logs, secrets masked                                                               |
+| `controllers:write` | Starting, stopping, restarting and updating the server controller                                                                                    |
 
 `GET /api/v1/servers` works with any key.
 
@@ -178,6 +180,13 @@ Values under secret-looking keys in `details` (passwords, secrets, tokens, API k
 - `PUT /servers/{serverId}/watchdog` keeps the settings it is not given. A key cannot link a new cloud machine: pointing restart or power cycle at a different target needs a cloud project admin in the panel. Keeping an approved target and changing thresholds works.
 - `GET /servers/{serverId}/watchdog/events` reads the webhook delivery log, the only place watchdog events are stored. It holds only events that an enabled webhook of the server or its group subscribed to, for 7 days; `recorded` says whether any webhook subscribes. There is no endpoint to acknowledge an incident, because the watchdog has no way to silence one.
 - `GET /servers/{serverId}/status-page` needs `status:read`, since its link is meant to be shared. `PUT` needs `settings:write`, keeps the settings it is not given, and `regenerateSlug: true` gives the page a new link. The first save creates the page.
+
+### Server controller
+
+- `GET /servers/{serverId}/controller` answers `404` when no controller is linked. The panel only reads the container's state; it has no check for a newer release, so `canUpdate` says whether the panel can update the installation.
+- `POST .../controller/{start|stop|restart|update}` run on the controller's machine over SSH, like the panel's buttons, and are audited as `server.controller.*` with the key in `via`. Updating pulls the latest image and answers `409` for installations the panel can't update.
+- `GET .../controller/logs?lines=` returns the newest lines (default 200, at most 1000, at most 200,000 characters) with the secrets of the container's environment masked. Passwords that only exist in a controller's own files or database can't be recognised; see [server controllers](server-controllers.md#permissions).
+- The key's creator needs admin rights on the server, as in the panel. Linking, installing, switching and removing stay panel-only, and no SSH or cloud credentials are ever returned.
 
 ### Errors
 

@@ -59,6 +59,10 @@ const STATUS: Record<string, number> = {
   SnapshotApplyBusy: 409,
   InvalidSnapshot: 409,
   SnapshotCaptureError: 503,
+  // Server controllers
+  ControllerUnsupported: 409,
+  ControllerMissing: 409,
+  ControllerCommandFailed: 502,
 };
 
 type Issue = { path: string; message: string };

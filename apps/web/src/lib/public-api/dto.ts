@@ -1,4 +1,5 @@
 import { redactSecrets } from "@/lib/audit-redact";
+import type { ControllerStatus } from "@/lib/controllers/definitions";
 import type { ServerAuditLog } from "@/services/database/audit-logs";
 import type { getMatchAs, MatchSummary } from "@/services/database/matches";
 import type { ScheduledTaskRow } from "@/services/database/scheduled-tasks";
@@ -11,6 +12,7 @@ import type { Maps } from "@tmcontrolpanel/db";
 import type { PlayerInfo, SMapInfo } from "@tmcontrolpanel/shared";
 import type {
   ApiAuditLog,
+  ApiController,
   ApiInstalledPlugin,
   ApiJukeboxEntry,
   ApiListedPlayer,
@@ -219,5 +221,20 @@ export function toApiSnapshotSummary(
     reason: snapshot.reason,
     createdAt: snapshot.createdAt.toISOString(),
     createdBy: snapshot.createdBy,
+  };
+}
+
+// Only what the container reports; the capability flags beyond update are panel internals
+export function toApiController(status: ControllerStatus): ApiController {
+  return {
+    type: status.type,
+    state: status.state,
+    version: status.version,
+    image: status.image,
+    startedAt: status.startedAt,
+    finishedAt: status.finishedAt,
+    exitCode: status.exitCode,
+    restarts: status.restarts,
+    canUpdate: status.capabilities.update,
   };
 }

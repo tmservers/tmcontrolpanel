@@ -64,7 +64,10 @@ function GrantCard({
             {grant.label && (
               <span className="font-normal text-muted-foreground">
                 {" "}
-                · {grant.label}
+                ·{" "}
+                {grant.clientId === "discord-bot"
+                  ? `Discord server: ${grant.label}`
+                  : grant.label}
               </span>
             )}
           </h3>

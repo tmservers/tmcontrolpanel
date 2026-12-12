@@ -30,6 +30,9 @@ services:
       PANEL_INTERNAL_TOKEN: # Optional, for Codriver: same value as the GBX service, at least 32 characters
       SECRETS_KEY: ${SECRETS_KEY:?Set the same SECRETS_KEY in both services}
       ANTHROPIC_API_KEY: # Optional, fallback Codriver key while none is stored in the panel
+      # Unset uses the official bot; set it empty to turn the Discord integration off
+      DISCORD_BOT_URL: ${DISCORD_BOT_URL-https://discord.tmcontrolpanel.com}
+      DISCORD_BOT_APPLICATION_ID: ${DISCORD_BOT_APPLICATION_ID:-}
       LOG_LEVEL: info
     depends_on:
       - db

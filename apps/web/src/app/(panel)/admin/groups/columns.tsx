@@ -4,6 +4,7 @@ import { deleteGroup } from "@/actions/database/groups";
 import BooleanDisplay from "@/components/boolean-display";
 import GroupApiKeysModal from "@/components/modals/api-keys/group-api-keys";
 import ConfirmModal from "@/components/modals/confirm-modal";
+import GroupDiscordModal from "@/components/modals/discord/group-discord";
 import EditGroupModal from "@/components/modals/groups/edit-group";
 import EditGroupThemeModal from "@/components/modals/groups/edit-group-theme";
 import GroupBansModal from "@/components/modals/groups/group-bans";
@@ -18,6 +19,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Hint, IconButton } from "@/components/ui/hint";
+import { useDiscordEnabled } from "@/hooks/use-discord";
 import { getErrorMessage, hasPermissionSync } from "@/lib/utils";
 import { routePermissions } from "@/routes";
 import type { GroupsWithUsersWithServers } from "@/services/database/groups";
@@ -97,6 +99,8 @@ export const createColumns = (
       const [isThemeOpen, setIsThemeOpen] = useState(false);
       const [isKeysOpen, setIsKeysOpen] = useState(false);
       const [isWebhooksOpen, setIsWebhooksOpen] = useState(false);
+      const [isDiscordOpen, setIsDiscordOpen] = useState(false);
+      const discordEnabled = useDiscordEnabled();
       const [isBansOpen, setIsBansOpen] = useState(false);
 
       const canEdit = hasPermissionSync(
@@ -120,6 +124,14 @@ export const createColumns = (
         routePermissions.admin.groups.webhooks,
         group.id,
       );
+
+      const canManageDiscord =
+        discordEnabled &&
+        hasPermissionSync(
+          session,
+          routePermissions.admin.groups.discord,
+          group.id,
+        );
 
       const canManageBans = hasPermissionSync(
         session,
@@ -155,6 +167,7 @@ export const createColumns = (
         !canDelete &&
         !canManageKeys &&
         !canManageWebhooks &&
+        !canManageDiscord &&
         !canManageBans
       ) {
         return null;
@@ -194,6 +207,11 @@ export const createColumns = (
                   Webhooks
                 </DropdownMenuItem>
               )}
+              {canManageDiscord && (
+                <DropdownMenuItem onClick={() => setIsDiscordOpen(true)}>
+                  Discord
+                </DropdownMenuItem>
+              )}
               {canManageBans && (
                 <DropdownMenuItem onClick={() => setIsBansOpen(true)}>
                   Bans
@@ -202,6 +220,7 @@ export const createColumns = (
               {(canEdit ||
                 canManageKeys ||
                 canManageWebhooks ||
+                canManageDiscord ||
                 canManageBans) &&
                 canDelete && <DropdownMenuSeparator />}
               {canDelete && (
@@ -246,6 +265,12 @@ export const createColumns = (
           {canManageWebhooks && (
             <Modal isOpen={isWebhooksOpen} setIsOpen={setIsWebhooksOpen}>
               <GroupWebhooksModal data={group} />
+            </Modal>
+          )}
+
+          {canManageDiscord && (
+            <Modal isOpen={isDiscordOpen} setIsOpen={setIsDiscordOpen}>
+              <GroupDiscordModal data={group} />
             </Modal>
           )}
 

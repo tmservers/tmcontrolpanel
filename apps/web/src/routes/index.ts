@@ -19,6 +19,7 @@ export const routes = {
     apiKeys: "/server/:id/api-keys",
     scheduledTasks: "/server/:id/scheduled-tasks",
     webhooks: "/server/:id/webhooks",
+    discord: "/server/:id/discord",
     watchdog: "/server/:id/watchdog",
     controller: "/server/:id/controller",
     statusPage: "/server/:id/status-page",
@@ -144,6 +145,7 @@ export const routePermissions = {
     apiKeys: ["servers:id:admin", "group:servers:id:admin"],
     scheduledTasks: ["servers:id:admin", "group:servers:id:admin"],
     webhooks: ["servers:id:admin", "group:servers:id:admin"],
+    discord: ["servers:id:admin", "group:servers:id:admin"],
     watchdog: ["servers:id:admin", "group:servers:id:admin"],
     controller: ["servers:id:admin", "group:servers:id:admin"],
     statusPage: ["servers:id:admin", "group:servers:id:admin"],
@@ -168,6 +170,7 @@ export const routePermissions = {
       // Only the group's own admins; groups:edit alone does not hand out keys
       apiKeys: ["groups:id:admin"],
       webhooks: ["groups:id:admin"],
+      discord: ["groups:id:admin"],
       bans: ["groups:id:admin", "groups:id:moderator"],
     },
     servers: {
@@ -433,6 +436,17 @@ export const breadCrumbs: {
       },
       {
         label: "Webhooks",
+      },
+    ],
+  },
+  {
+    path: routes.servers.discord,
+    breadCrumbs: [
+      {
+        label: "Server",
+      },
+      {
+        label: "Discord",
       },
     ],
   },

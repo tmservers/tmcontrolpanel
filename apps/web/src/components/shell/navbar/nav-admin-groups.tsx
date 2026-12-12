@@ -14,6 +14,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
+import { useDiscordEnabled } from "@/hooks/use-discord";
 import { useServers } from "@/providers/servers-provider";
 import { IconServer } from "@tabler/icons-react";
 import { ChevronRight } from "lucide-react";
@@ -26,6 +27,7 @@ export default function NavAdminGroups() {
   const { data: session } = useSession();
 
   const { servers, serverId } = useServers();
+  const discord = useDiscordEnabled();
 
   const adminGroupsSidebarGroup: ServerNavGroup[] = useMemo(
     () =>
@@ -34,10 +36,12 @@ export default function NavAdminGroups() {
         name: group.name,
         servers: servers
           .filter((server) => group.servers.some((s) => s.id === server.id))
-          .map((server) => getServerGroup(server, session, serverId))
+          .map((server) =>
+            getServerGroup(server, session, serverId, { discord }),
+          )
           .filter((server): server is NonNullable<typeof server> => !!server),
       })) || [],
-    [session?.user.adminGroups, servers, serverId],
+    [session?.user.adminGroups, servers, serverId, discord],
   );
 
   return adminGroupsSidebarGroup.map((group, index) => (

@@ -55,7 +55,10 @@ export async function getPlayerListAs(
   requirePermission(actor, serverPermissions.member, serverId);
 
   const client = getGbxClient(serverId);
-  const playerList = await client.call("GetPlayerList", 1000, 0);
+  const [playerList, mainServer] = await client.multicall([
+    ["GetPlayerList", 1000, 0],
+    ["GetMainServerPlayerInfo"],
+  ]);
 
   if (!playerList || !Array.isArray(playerList)) {
     return [];
@@ -63,6 +66,8 @@ export async function getPlayerListAs(
 
   const players: PlayerInfo[] = [];
   for (const player of playerList) {
+    // The dedicated server lists its own account; it is not a player
+    if (mainServer?.Login && player?.Login === mainServer.Login) continue;
     try {
       players.push({
         nickName: player.NickName,

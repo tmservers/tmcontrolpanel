@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
   call: vi.fn(),
+  multicall: vi.fn(),
   findMatch: vi.fn(),
   findMatches: vi.fn(),
   countMatches: vi.fn(),
@@ -15,7 +16,7 @@ vi.mock("@/lib/logger", () => ({
 }));
 vi.mock("@/lib/sentry/report", () => ({ reportException: vi.fn() }));
 vi.mock("@/lib/gbx-service", () => ({
-  getGbxClient: () => ({ call: mocks.call }),
+  getGbxClient: () => ({ call: mocks.call, multicall: mocks.multicall }),
 }));
 vi.mock("@/lib/redis", () => ({
   getKeyJukebox: (id: string) => `jukebox:${id}`,
@@ -60,6 +61,7 @@ const keyActor: Actor = {
 
 beforeEach(() => {
   mocks.call.mockResolvedValue([]);
+  mocks.multicall.mockResolvedValue([[], { Login: "server-login" }]);
   mocks.lrange.mockResolvedValue([]);
   mocks.findMatches.mockResolvedValue([]);
   mocks.countMatches.mockResolvedValue(0);
@@ -92,6 +94,22 @@ describe("actor reads with a server key", () => {
     await expect(read("server-b")).rejects.toMatchObject({
       name: "Unauthorized",
     });
+  });
+
+  it("leaves the dedicated server's own account out of the player list", async () => {
+    const player = (Login: string) => ({
+      Login,
+      NickName: Login,
+      PlayerId: 1,
+      SpectatorStatus: 0,
+      TeamId: -1,
+    });
+    mocks.multicall.mockResolvedValueOnce([
+      [player("server-login"), player("alice")],
+      { Login: "server-login" },
+    ]);
+    const players = await getPlayerListAs(keyActor, "server-a");
+    expect(players.map((p) => p.login)).toEqual(["alice"]);
   });
 
   it("scopes a match lookup to the server", async () => {

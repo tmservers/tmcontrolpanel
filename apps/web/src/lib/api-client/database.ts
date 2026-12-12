@@ -6,6 +6,7 @@ import type * as GroupBans from "@/services/database/group-bans";
 import type * as Maps from "@/services/database/maps";
 import type * as Matches from "@/services/database/matches";
 import type * as Notifications from "@/services/database/notifications";
+import type * as OAuthGrants from "@/services/database/oauth-grants";
 import type * as PlayerProfiles from "@/services/database/player-profiles";
 import type * as Records from "@/services/database/records";
 import type * as Roles from "@/services/database/roles";
@@ -257,3 +258,12 @@ export const getApiTokenTargets = (
   signal?: AbortSignal,
 ): ReturnType<typeof ApiKeys.getApiTokenTargets> =>
   apiGet("/api/account/api-tokens/targets", undefined, { signal });
+
+export const getOAuthGrants = (
+  all = false,
+  signal?: AbortSignal,
+): ReturnType<typeof OAuthGrants.getOAuthGrants> =>
+  apiGet("/api/account/oauth-grants", all ? { all: "1" } : undefined, {
+    ...dates,
+    signal,
+  });

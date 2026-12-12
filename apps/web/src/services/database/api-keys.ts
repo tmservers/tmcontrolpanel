@@ -154,6 +154,7 @@ export async function getApiKeysPaginated(
       const db = getClient();
       const where: Prisma.ApiKeysWhereInput = {
         deletedAt: null,
+        grantId: null,
         ...(filter && {
           OR: [
             { name: { contains: filter } },
@@ -184,7 +185,8 @@ export async function getApiKeysPaginated(
 export async function getMyApiTokens(): Promise<ServerResponse<ApiKeyRow[]>> {
   return doServerActionWithAuth([], async (session) => {
     const keys = await getClient().apiKeys.findMany({
-      where: { userId: session.user.id, deletedAt: null },
+      // OAuth access tokens belong to a grant and are managed under Connected apps
+      where: { userId: session.user.id, grantId: null, deletedAt: null },
       select: apiKeyRowSelect,
       orderBy: newestFirst,
     });

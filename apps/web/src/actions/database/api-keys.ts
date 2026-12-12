@@ -1,13 +1,14 @@
 "use server";
 
 import { doServerActionWithAuth } from "@/lib/actions";
-import { actorForLogin, actorFromSession } from "@/lib/actor";
+import { actorFromSession } from "@/lib/actor";
 import {
   type ApiKeyTarget,
   type ResourceTarget,
   apiKeyTarget,
   canManageApiKeysFor,
 } from "@/lib/api-keys/authenticate";
+import { assertWithinReach } from "@/lib/api-keys/restrictions";
 import { generateApiKeyToken } from "@/lib/api-keys/token";
 import { getClient } from "@/lib/dbclient";
 import { hasPermissionSync } from "@/lib/utils";
@@ -17,11 +18,7 @@ import {
   toApiKeyRow,
 } from "@/services/database/api-keys";
 import { ServerError, ServerResponse } from "@/types/responses";
-import {
-  API_KEY_SCOPES,
-  USER_TOKEN_ONLY_SCOPES,
-  canViewServer,
-} from "@tmcontrolpanel/shared";
+import { API_KEY_SCOPES, USER_TOKEN_ONLY_SCOPES } from "@tmcontrolpanel/shared";
 import type { Session } from "next-auth";
 import { z } from "zod";
 import { withAudit } from "./server-only/audit-logs";
@@ -186,33 +183,11 @@ export async function createApiToken(
     const serverIds = [...new Set(values.serverIds)];
     const groupIds = [...new Set(values.groupIds)];
 
-    // Live roles, not the session token's, so a just-removed role cannot be listed
-    const { claims } = await actorForLogin(actorFromSession(session).login);
-    const db = getClient();
-    if (serverIds.length > 0) {
-      const live = await db.servers.count({
-        where: { id: { in: serverIds }, deletedAt: null },
-      });
-      if (
-        live !== serverIds.length ||
-        !serverIds.every((id) => canViewServer(claims, id))
-      ) {
-        throw new ServerError("Unauthorized", "Unauthorized");
-      }
-    }
-    if (groupIds.length > 0) {
-      const live = await db.groups.count({
-        where: { id: { in: groupIds }, deletedAt: null },
-      });
-      if (
-        live !== groupIds.length ||
-        !groupIds.every(
-          (id) => claims.admin || claims.groups.some((g) => g.id === id),
-        )
-      ) {
-        throw new ServerError("Unauthorized", "Unauthorized");
-      }
-    }
+    await assertWithinReach(
+      actorFromSession(session).login,
+      serverIds,
+      groupIds,
+    );
 
     const { token, prefix, hash } = generateApiKeyToken();
     const expiresAt = expiryDate(values.expiresInDays);

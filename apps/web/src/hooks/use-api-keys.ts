@@ -4,6 +4,7 @@ import {
   getApiTokenTargets,
   getGroupApiKeys,
   getMyApiTokens,
+  getOAuthGrants,
   getServerApiKeys,
 } from "@/lib/api-client/database";
 import { queryKeys, unwrap } from "@/lib/api-client/query";
@@ -40,4 +41,11 @@ export const useApiTokenTargets = (enabled: boolean) =>
       unwrap(getApiTokenTargets(signal), "GetApiTokenTargetsError"),
     enabled,
     staleTime: 60_000,
+  });
+
+export const useOAuthGrants = (all: boolean) =>
+  useQuery({
+    queryKey: queryKeys.oauthGrants(all),
+    queryFn: ({ signal }) =>
+      unwrap(getOAuthGrants(all, signal), "GetOAuthGrantsError"),
   });

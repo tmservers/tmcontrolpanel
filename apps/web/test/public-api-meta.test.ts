@@ -39,7 +39,10 @@ describe("GET /api/v1/meta", () => {
       version,
       apiVersion: PUBLIC_API_VERSION,
       scopes: [...API_KEY_SCOPES],
-      oauth: null,
+      oauth: {
+        metadataUrl:
+          "https://panel.example.com/.well-known/oauth-authorization-server",
+      },
       discordBot: { enabled: true, url: "https://discord.tmcontrolpanel.com" },
       branding: {
         name: "TMControlPanel",
@@ -52,6 +55,7 @@ describe("GET /api/v1/meta", () => {
     mocks.config.DISCORD_BOT.URL = "";
     const body = await (await GET(req())).json();
     expect(body.discordBot).toEqual({ enabled: false, url: null });
+    expect(body.oauth).toBeNull();
   });
 
   it("returns only the documented public fields", async () => {

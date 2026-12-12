@@ -17,6 +17,7 @@ export const queryKeys = {
   accountDeletionImpact: () => ["account", "deletion-impact"] as const,
   hotkeySettings: () => ["account", "hotkeys"] as const,
   myApiTokens: () => ["account", "api-tokens"] as const,
+  oauthGrants: (all: boolean) => ["account", "oauth-grants", all] as const,
   apiTokenTargets: () => ["account", "api-tokens", "targets"] as const,
   pauseState: (serverId: string) =>
     ["servers", serverId, "pause-state"] as const,

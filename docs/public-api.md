@@ -160,7 +160,7 @@ All of these are read-only and paged or capped.
 
 ## Personal tokens
 
-A personal token acts as you instead of as a server or group. Create one under **Settings → API tokens**: give it a name, its scopes, an optional expiry and, optionally, the servers and groups it is limited to. Leaving the server or group list empty means everything you can reach. Like keys, the token is shown once and only its hash is stored.
+A personal token acts as you instead of as a server or group. Create one under **Settings → API tokens**: give it a name, its scopes, an optional expiry and, optionally, the servers and groups it is limited to. Restrictions work as follows. Picking servers, groups or both limits the token to them, and the kind you did not pick is stored as an empty list, meaning none of that kind: a token limited to groups has no direct server access, and a token limited to servers has no group access, although a picked server you only reach through a group stays reachable. Picking nothing leaves the token unrestricted (stored as no list), which for panel admins and holders of the panel-wide `servers:view` permission hands over every server, so they must tick **Full panel access** to confirm it. The same choice is required on the OAuth consent screen and is enforced server-side. Tokens created before this rule keep their stored lists: a missing list still means all of that kind. Like keys, the token is shown once and only its hash is stored.
 
 A personal token is checked against your account on every request:
 

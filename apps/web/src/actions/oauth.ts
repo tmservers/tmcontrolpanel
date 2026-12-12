@@ -2,7 +2,7 @@
 
 import { doServerActionWithAuth } from "@/lib/actions";
 import { actorFromSession } from "@/lib/actor";
-import { assertWithinReach } from "@/lib/api-keys/restrictions";
+import { resolveNewRestrictions } from "@/lib/api-keys/restrictions";
 import { getClient } from "@/lib/dbclient";
 import {
   redirectWith,
@@ -24,6 +24,8 @@ const decisionSchema = z.object({
   scopes: z.array(z.string()).max(100).default([]),
   serverIds: z.array(resourceId).max(MAX_RESTRICTIONS).default([]),
   groupIds: z.array(resourceId).max(MAX_RESTRICTIONS).default([]),
+  // Explicit "everything" choice, required for users who reach every server
+  fullAccess: z.boolean().default(false),
 });
 
 export type OAuthDecisionInput = z.input<typeof decisionSchema>;
@@ -63,10 +65,10 @@ export async function decideOAuthAuthorization(
     }
     const scopes = request.scopes.filter((s) => granted.includes(s));
 
-    const serverIds = [...new Set(values.serverIds)];
-    const groupIds = [...new Set(values.groupIds)];
-    const actor = actorFromSession(session);
-    await assertWithinReach(actor.login, serverIds, groupIds);
+    const { serverIds, groupIds } = await resolveNewRestrictions(
+      actorFromSession(session).login,
+      values,
+    );
 
     const code = await createAuthorizationCode({
       userId: session.user.id,
@@ -74,8 +76,8 @@ export async function decideOAuthAuthorization(
       redirectUri: request.redirectUri,
       scopes,
       restrictions: {
-        serverIds: serverIds.length > 0 ? serverIds : null,
-        groupIds: groupIds.length > 0 ? groupIds : null,
+        serverIds,
+        groupIds,
         projectIds: null,
       },
       label: request.label,

@@ -74,6 +74,11 @@ import {
   getGroupApiKeys,
   getServerApiKeys,
 } from "@/services/database/api-keys";
+import {
+  API_KEY_SCOPES,
+  parseApiKeyScopes,
+  scopesForKeyType,
+} from "@tmcontrolpanel/shared";
 
 const group = {
   id: "group-1",
@@ -268,6 +273,84 @@ describe("createApiKey", () => {
     expect(expiresAt.getTime() - before).toBeGreaterThanOrEqual(
       30 * 24 * 3600 * 1000 - 1000,
     );
+  });
+});
+
+describe("scope eligibility", () => {
+  it.each([serverKey, groupKey])(
+    "refuses account-level scopes for $target.type keys",
+    async (key) => {
+      asUser({ admin: true });
+      const res = await createApiKey({
+        ...key,
+        scopes: ["maps:read", "cloud:read"],
+      });
+      expect(res.error).toMatch(/personal tokens/);
+      expect(mocks.apiKeys.create).not.toHaveBeenCalled();
+    },
+  );
+
+  it("offers each key type only the scopes it may carry", () => {
+    expect(scopesForKeyType("server")).not.toContain("cloud:power");
+    expect(scopesForKeyType("group")).not.toContain("cloud:read");
+    expect(scopesForKeyType("user")).toEqual([...API_KEY_SCOPES]);
+  });
+
+  it("keeps parsing stored keys that carry dropped scopes", () => {
+    expect(parseApiKeyScopes(["maps:read", "cloud:read", "gone:x"])).toEqual([
+      "maps:read",
+      "cloud:read",
+    ]);
+  });
+});
+
+describe("createApiToken restrictions", () => {
+  const token = {
+    name: "Script",
+    scopes: ["maps:read" as const],
+    expiresInDays: null,
+  };
+
+  it("refuses a panel admin's token without an explicit choice", async () => {
+    asUser({ admin: true });
+    const res = await createApiToken(token);
+    expect(res.error).toMatch(/full panel access/);
+    expect(mocks.apiKeys.create).not.toHaveBeenCalled();
+  });
+
+  it("accepts explicit full access and stores no restriction", async () => {
+    asUser({ admin: true });
+    const res = await createApiToken({ ...token, fullAccess: true });
+    expect(res.error).toBeUndefined();
+    expect(mocks.apiKeys.create.mock.calls[0][0].data).not.toHaveProperty(
+      "restrictServerIds",
+    );
+  });
+
+  it("refuses full access combined with picks", async () => {
+    asUser({ admin: true });
+    mocks.servers.count.mockResolvedValue(1);
+    const res = await createApiToken({
+      ...token,
+      fullAccess: true,
+      serverIds: ["server-a"],
+    });
+    expect(res.error).toMatch(/not both/);
+  });
+
+  it("stores an empty list for the kind that was not picked", async () => {
+    asUser({ admin: true });
+    mocks.servers.count.mockResolvedValue(1);
+    await createApiToken({ ...token, serverIds: ["server-a"] });
+    expect(mocks.apiKeys.create.mock.calls[0][0].data).toMatchObject({
+      restrictServerIds: ["server-a"],
+      restrictGroupIds: [],
+    });
+  });
+
+  it("holders of servers:view need the choice too", async () => {
+    asUser({ permissions: ["servers:view"] });
+    expect((await createApiToken(token)).error).toMatch(/full panel access/);
   });
 });
 

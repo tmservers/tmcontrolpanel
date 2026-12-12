@@ -6,7 +6,11 @@ import { assertResourceId } from "@/lib/resource-id";
 import { PaginationResponse, ServerResponse } from "@/types/responses";
 import { PaginationState } from "@tanstack/react-table";
 import { Prisma } from "@tmcontrolpanel/db";
-import { type ApiKeyScope, parseApiKeyScopes } from "@tmcontrolpanel/shared";
+import {
+  type ApiKeyScope,
+  parseApiKeyScopes,
+  reachesAllServers,
+} from "@tmcontrolpanel/shared";
 import "server-only";
 
 export const apiKeyRowSelect = Prisma.validator<Prisma.ApiKeysSelect>()({
@@ -197,6 +201,8 @@ export async function getMyApiTokens(): Promise<ServerResponse<ApiKeyRow[]>> {
 export interface ApiTokenTargets {
   servers: { id: string; name: string }[];
   groups: { id: string; name: string }[];
+  // The user reaches every server, so empty lists need an explicit full-access choice
+  requiresExplicitChoice: boolean;
 }
 
 // What a personal token can be restricted to: whatever the user reaches right now
@@ -219,7 +225,7 @@ export async function getApiTokenTargets(): Promise<
           orderBy: { name: "asc" },
         }),
       ]);
-      return { servers, groups };
+      return { servers, groups, requiresExplicitChoice: true };
     }
     const servers = new Map<string, { id: string; name: string }>();
     for (const s of claims.servers)
@@ -230,6 +236,7 @@ export async function getApiTokenTargets(): Promise<
     const byName = (a: { name: string }, b: { name: string }) =>
       a.name.localeCompare(b.name);
     return {
+      requiresExplicitChoice: reachesAllServers(claims),
       servers: [...servers.values()].sort(byName),
       groups: claims.groups
         .map((g) => ({ id: g.id, name: g.name }))

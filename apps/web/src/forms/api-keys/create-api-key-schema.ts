@@ -26,10 +26,12 @@ export const RenameApiKeySchema = CreateApiKeySchema.pick({ name: true });
 
 export type RenameApiKeySchemaType = z.infer<typeof RenameApiKeySchema>;
 
-// Personal tokens: empty restriction lists mean everything the user can reach
+// Personal tokens: picking servers or groups limits the token to them (the other list stays
+// empty); picking nothing means everything the user reaches, which needs fullAccess for admins
 export const CreateApiTokenSchema = CreateApiKeySchema.extend({
   serverIds: z.array(z.string()),
   groupIds: z.array(z.string()),
+  fullAccess: z.boolean(),
 });
 
 export type CreateApiTokenSchemaType = z.infer<typeof CreateApiTokenSchema>;

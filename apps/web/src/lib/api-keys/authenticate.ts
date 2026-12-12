@@ -116,8 +116,11 @@ export function restrictClaims(
   if (!isRestricted(r)) return claims;
   const allow = (list: string[] | null, id: string) =>
     list === null || list.includes(id);
-  const groupServers = (servers: ClaimServer[]) =>
-    servers.filter((s) => allow(r.serverIds, s.id));
+  // An empty server list means "no direct servers" (group-only token), so it cannot also hide group servers
+  const groupServers = <T extends ClaimServer>(servers: T[]) =>
+    servers.filter(
+      (s) => r.serverIds?.length === 0 || allow(r.serverIds, s.id),
+    );
 
   if (claims.admin) {
     const reach = adminReach ?? { servers: [], groups: [], projects: [] };
@@ -136,10 +139,28 @@ export function restrictClaims(
     });
   }
 
+  // A server-only token (empty group list) still reaches listed servers the user holds through a group
+  const viaGroups =
+    r.groupIds?.length === 0 && r.serverIds
+      ? claims.groups.flatMap((g) =>
+          g.servers
+            .filter((s) => r.serverIds!.includes(s.id))
+            .map((s) => ({ id: s.id, name: s.name, role: g.role })),
+        )
+      : [];
+  const direct = claims.servers.filter((s) => allow(r.serverIds, s.id));
+
   return sessionClaimsSchema.parse({
     ...claims,
     permissions: [],
-    servers: claims.servers.filter((s) => allow(r.serverIds, s.id)),
+    servers: [
+      ...direct,
+      ...new Map(
+        viaGroups
+          .filter((s) => !direct.some((d) => d.id === s.id))
+          .map((s) => [s.id, s]),
+      ).values(),
+    ],
     groups: claims.groups
       .filter((g) => allow(r.groupIds, g.id))
       .map((g) => ({ ...g, servers: groupServers(g.servers) })),

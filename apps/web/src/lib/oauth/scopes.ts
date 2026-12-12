@@ -1,9 +1,11 @@
-import { API_KEY_SCOPES, type ApiKeyScope } from "@tmcontrolpanel/shared";
+import {
+  API_KEY_SCOPES,
+  type ApiKeyScope,
+  keyTypeCanCarryScope,
+} from "@tmcontrolpanel/shared";
 
-// Scopes a user token may carry. Every scope qualifies today; narrow this when scopes
-// become server- or group-key-only.
 export const isUserTokenScope = (scope: ApiKeyScope) =>
-  (API_KEY_SCOPES as readonly string[]).includes(scope);
+  keyTypeCanCarryScope("user", scope);
 
 // Parses a space-separated scope parameter; null when empty, unknown or not grantable
 export function parseRequestedScopes(value: string): ApiKeyScope[] | null {

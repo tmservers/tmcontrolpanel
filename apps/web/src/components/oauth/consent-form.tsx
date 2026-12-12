@@ -32,7 +32,11 @@ export default function ConsentForm({
   const [granted, setGranted] = useState(scopes.map((s) => s.scope));
   const [serverIds, setServerIds] = useState<string[]>([]);
   const [groupIds, setGroupIds] = useState<string[]>([]);
+  const [fullAccess, setFullAccess] = useState(false);
   const [pending, setPending] = useState(false);
+
+  const picked = serverIds.length > 0 || groupIds.length > 0;
+  const needsChoice = !!targets.data?.requiresExplicitChoice && !picked;
 
   const toOptions = (items?: { id: string; name: string }[]) =>
     (items ?? []).map((item) => ({ label: item.name, value: item.id }));
@@ -46,6 +50,7 @@ export default function ConsentForm({
         scopes: granted,
         serverIds,
         groupIds,
+        fullAccess: fullAccess && !picked,
       });
       if (error) throw new ServerError(error, "OAuthDecisionError");
       // Leaves the panel for the client's own redirect address
@@ -111,7 +116,7 @@ export default function ConsentForm({
             options={toOptions(targets.data?.servers)}
             value={serverIds}
             onValueChange={setServerIds}
-            placeholder="Every server you can reach"
+            placeholder="Pick servers"
           />
         </div>
         <div className="flex flex-col gap-1.5">
@@ -120,13 +125,30 @@ export default function ConsentForm({
             options={toOptions(targets.data?.groups)}
             value={groupIds}
             onValueChange={setGroupIds}
-            placeholder="Every group you belong to"
+            placeholder="Pick groups"
           />
         </div>
         <p className="text-xs text-muted-foreground">
-          Pick servers or groups to limit the app to them. Leave both empty to
-          allow everything you can reach.
+          Pick servers or groups to limit the app to them. Picking only groups
+          gives no direct server access, and the other way round.
         </p>
+        {needsChoice && (
+          <div className="flex items-start gap-2 rounded-md border border-destructive/50 p-3">
+            <Checkbox
+              id="full-access"
+              className="mt-0.5"
+              checked={fullAccess}
+              onCheckedChange={(checked) => setFullAccess(checked === true)}
+            />
+            <Label htmlFor="full-access" className="flex flex-col items-start">
+              <span>Full panel access</span>
+              <span className="text-xs font-normal text-muted-foreground">
+                Warning: you can reach every server, so this app will too. Pick
+                servers or groups above, or tick this to confirm.
+              </span>
+            </Label>
+          </div>
+        )}
       </div>
 
       <div className="flex justify-end gap-2">
@@ -138,7 +160,12 @@ export default function ConsentForm({
           Deny
         </Button>
         <Button
-          disabled={pending || granted.length === 0}
+          disabled={
+            pending ||
+            granted.length === 0 ||
+            targets.isPending ||
+            (needsChoice && !fullAccess)
+          }
           onClick={() => void decide("approve")}
         >
           Allow

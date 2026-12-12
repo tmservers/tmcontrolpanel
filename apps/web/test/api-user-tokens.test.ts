@@ -251,6 +251,38 @@ describe("user tokens", () => {
     expect(actorHasPermission(actor, moderator, serverA.id)).toBe(false);
   });
 
+  it("reach nothing of a kind whose stored list is empty", async () => {
+    mocks.findUser.mockResolvedValue(
+      owner({ userServers: [], groupMembers: [league("Admin")] }),
+    );
+    // Group-only token: no direct servers, the group's servers stay reachable
+    mocks.findKey.mockResolvedValue(
+      userToken({ restrictServerIds: [], restrictGroupIds: ["group-1"] }),
+    );
+    const groupOnly = await authenticateApiKey(header, NOW);
+    expect(groupOnly.servers.map((s) => s.id)).toEqual([serverC.id]);
+
+    // Server-only token for a panel admin: no group access, only the listed server
+    mocks.findUser.mockResolvedValue(owner({ admin: true, userServers: [] }));
+    mocks.findKey.mockResolvedValue(
+      userToken({ restrictServerIds: [serverA.id], restrictGroupIds: [] }),
+    );
+    const serverOnly = await authenticateApiKey(header, NOW);
+    expect(serverOnly.servers.map((s) => s.id)).toEqual([serverA.id]);
+    expect(serverOnly.actor.claims.groups).toEqual([]);
+  });
+
+  it("keep a server listed through a group when the group list is empty", async () => {
+    mocks.findUser.mockResolvedValue(
+      owner({ userServers: [], groupMembers: [league("Member")] }),
+    );
+    mocks.findKey.mockResolvedValue(
+      userToken({ restrictServerIds: [serverC.id], restrictGroupIds: [] }),
+    );
+    const { servers } = await authenticateApiKey(header, NOW);
+    expect(servers.map((s) => s.id)).toEqual([serverC.id]);
+  });
+
   it("treat a malformed allow-list as empty", () => {
     const claims = {
       id: "user-1",

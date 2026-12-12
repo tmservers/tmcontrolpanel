@@ -32,9 +32,6 @@ export interface TokenResponse {
 const invalidGrant = (description = "The grant is invalid or has expired") =>
   new OAuthError("invalid_grant", description);
 
-const listOrNull = (ids: string[] | null) =>
-  ids && ids.length > 0 ? ids : null;
-
 function newRefreshToken() {
   const token = REFRESH_TOKEN_PREFIX + randomBytes(32).toString("base64url");
   return { token, hash: hashApiKeyToken(token) };
@@ -61,10 +58,9 @@ export async function createAuthorizationCode(input: {
       clientId: input.clientId,
       redirectUri: input.redirectUri,
       scopes: input.scopes,
-      restrictServerIds: listOrNull(input.restrictions.serverIds) ?? undefined,
-      restrictGroupIds: listOrNull(input.restrictions.groupIds) ?? undefined,
-      restrictProjectIds:
-        listOrNull(input.restrictions.projectIds) ?? undefined,
+      restrictServerIds: input.restrictions.serverIds ?? undefined,
+      restrictGroupIds: input.restrictions.groupIds ?? undefined,
+      restrictProjectIds: input.restrictions.projectIds ?? undefined,
       label: input.label,
       codeChallenge: input.codeChallenge,
       expiresAt: new Date(now.getTime() + AUTH_CODE_TTL_MS),

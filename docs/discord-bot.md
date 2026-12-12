@@ -133,7 +133,7 @@ This replaces the SSE endpoint first planned in #414. The GBX WebSocket URL is a
 
 The panel sends events to the bot as **generic signed webhooks**, and the bot renders and posts them.
 
-1. A guild admin runs `/feed add` in a channel. The bot creates a generic webhook target on the panel (`webhooks:write`) pointing at `https://<bot>/panel-events/<feedId>`, with a per-feed secret and the chosen events. The target is marked with the bot's client id.
+1. A guild admin runs `/feed add` in a channel. The bot creates a generic webhook target on the panel (`webhooks:write`) pointing at `https://<bot>/panel/events/<feedId>`, with a per-feed secret and the chosen events. The target is marked with the bot's client id.
 2. The GBX service's dispatcher delivers with its existing retries and `SIGNATURE_HEADER` signature.
 3. The bot verifies the signature, renders a Components V2 message (state colours, buttons such as Restart, Acknowledge, Open in panel) and posts it with the bot token.
 

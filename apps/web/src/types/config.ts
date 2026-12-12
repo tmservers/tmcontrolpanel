@@ -43,5 +43,7 @@ export interface Config {
   DISCORD_BOT: {
     // Empty turns the Discord bot integration off
     URL: string;
+    // Empty hides the invite button; the rest of the integration still works
+    APPLICATION_ID: string;
   };
 }

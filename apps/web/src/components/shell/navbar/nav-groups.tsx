@@ -15,6 +15,7 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useDiscordEnabled } from "@/hooks/use-discord";
 import { generatePath, getErrorMessage, hasPermissionSync } from "@/lib/utils";
 import { useServers } from "@/providers/servers-provider";
 import { connectionRoutes, routePermissions, routes } from "@/routes";
@@ -23,6 +24,7 @@ import { ServerError } from "@/types/responses";
 import {
   IconActivity,
   IconAdjustmentsAlt,
+  IconBrandDiscord,
   IconCalendarTime,
   IconChevronDown,
   IconChevronUp,
@@ -80,6 +82,7 @@ export function getServerGroup(
   server: ServerInfo,
   session: Session | null,
   serverId: string | null,
+  options: { discord?: boolean } = {},
 ) {
   const serverGroup = {
     id: server.id,
@@ -319,6 +322,24 @@ export function getServerGroup(
         ),
         needsConnection: false,
       },
+      ...(options.discord
+        ? [
+            {
+              section: "automation" as const,
+              name: "Discord",
+              url: generatePath(routes.servers.discord, {
+                id: server.id,
+              }),
+              icon: IconBrandDiscord,
+              auth: hasPermissionSync(
+                session,
+                routePermissions.servers.discord,
+                server.id,
+              ),
+              needsConnection: false,
+            },
+          ]
+        : []),
       {
         section: "automation",
         name: "API Keys",
@@ -355,6 +376,7 @@ export function getServerGroup(
 
 export default function NavGroups() {
   const { data: session } = useSession();
+  const discord = useDiscordEnabled();
 
   const { servers, serverId, loading } = useServers();
 
@@ -389,10 +411,12 @@ export default function NavGroups() {
 
             return indexA - indexB;
           })
-          .map((server) => getServerGroup(server, session, serverId))
+          .map((server) =>
+            getServerGroup(server, session, serverId, { discord }),
+          )
           .filter((server): server is NonNullable<typeof server> => !!server),
       })) || [],
-    [groups, servers, serverId],
+    [groups, servers, serverId, discord],
   );
 
   const saveGroupOrder = async (updatedGroups: UserGroup[]) => {

@@ -39,6 +39,8 @@ services:
       - PANEL_INTERNAL_TOKEN=${SERVICE_PASSWORD_64_PANELTOKEN}
       - SECRETS_KEY=${SERVICE_PASSWORD_64_SECRETS}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - DISCORD_BOT_URL=${DISCORD_BOT_URL-https://discord.tmcontrolpanel.com}
+      - DISCORD_BOT_APPLICATION_ID=${DISCORD_BOT_APPLICATION_ID:-}
       - LOG_LEVEL=${LOG_LEVEL:-info}
     networks:
       default:
@@ -49,7 +51,13 @@ services:
           - tmcontrolpanel-${STACK_NAME:-production}
     healthcheck:
       # Healthy once the server answers, which is after the migrations have run
-      test: ["CMD", "node", "-e", "require('http').get('http://127.0.0.1:3000/',r=>process.exit(r.statusCode<500?0:1)).on('error',()=>process.exit(1))"]
+      test:
+        [
+          "CMD",
+          "node",
+          "-e",
+          "require('http').get('http://127.0.0.1:3000/',r=>process.exit(r.statusCode<500?0:1)).on('error',()=>process.exit(1))",
+        ]
       interval: 10s
       timeout: 5s
       retries: 12

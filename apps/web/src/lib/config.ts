@@ -63,6 +63,8 @@ const config: Config = {
     URL: (process.env.DISCORD_BOT_URL ?? DEFAULT_DISCORD_BOT_URL)
       .trim()
       .replace(/\/+$/, ""),
+    // Discord application of the bot, used to build the "Add to Discord" invite link
+    APPLICATION_ID: (process.env.DISCORD_BOT_APPLICATION_ID ?? "").trim(),
   },
 };
 

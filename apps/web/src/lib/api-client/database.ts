@@ -1,6 +1,7 @@
 import type * as Account from "@/services/database/account";
 import type * as ApiKeys from "@/services/database/api-keys";
 import type * as ChatMessages from "@/services/database/chat-messages";
+import type * as Discord from "@/services/database/discord-integration";
 import type * as Ecircuitmania from "@/services/database/ecircuitmania";
 import type * as GroupBans from "@/services/database/group-bans";
 import type * as Maps from "@/services/database/maps";
@@ -264,6 +265,26 @@ export const getOAuthGrants = (
   signal?: AbortSignal,
 ): ReturnType<typeof OAuthGrants.getOAuthGrants> =>
   apiGet("/api/account/oauth-grants", all ? { all: "1" } : undefined, {
+    ...dates,
+    signal,
+  });
+
+export const getDiscordStatus = (
+  signal?: AbortSignal,
+): ReturnType<typeof Discord.getDiscordStatus> =>
+  apiGet("/api/discord/status", undefined, { signal });
+
+export const getServerDiscord = (
+  serverId: string,
+  signal?: AbortSignal,
+): ReturnType<typeof Discord.getServerDiscord> =>
+  apiGet(`${server(serverId)}/discord`, undefined, { ...dates, signal });
+
+export const getGroupDiscord = (
+  groupId: string,
+  signal?: AbortSignal,
+): ReturnType<typeof Discord.getGroupDiscord> =>
+  apiGet(`/api/groups/${encodeURIComponent(groupId)}/discord`, undefined, {
     ...dates,
     signal,
   });

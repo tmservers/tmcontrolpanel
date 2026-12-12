@@ -35,6 +35,8 @@ services:
       - GBX_SERVICE_URL=http://gbx-service-${STACK_NAME:-node-b}:3100
       - GBX_SERVICE_WS_URL=${GBX_SERVICE_WS_URL:-wss://${SERVICE_FQDN_GBX_SERVICE}}
       - ANTHROPIC_API_KEY=${ANTHROPIC_API_KEY:-}
+      - DISCORD_BOT_URL=${DISCORD_BOT_URL-https://discord.tmcontrolpanel.com}
+      - DISCORD_BOT_APPLICATION_ID=${DISCORD_BOT_APPLICATION_ID:-}
     networks:
       default:
         aliases:

@@ -15,6 +15,7 @@ import {
   SidebarSeparator,
   useSidebar,
 } from "@/components/ui/sidebar";
+import { useDiscordEnabled } from "@/hooks/use-discord";
 import { cn } from "@/lib/utils";
 import { useServers } from "@/providers/servers-provider";
 import { useSession } from "next-auth/react";
@@ -157,13 +158,14 @@ export function NavActiveServer() {
   const pathname = usePathname();
   const { servers } = useServers();
   const { selectedId } = useServerSwitcher();
+  const discord = useDiscordEnabled();
 
   const server = servers.find((s) => s.id === selectedId);
   if (!server) return null;
 
-  const items = getServerGroup(server, session, selectedId).items.filter(
-    (i) => i.auth || i.auth === undefined,
-  );
+  const items = getServerGroup(server, session, selectedId, {
+    discord,
+  }).items.filter((i) => i.auth || i.auth === undefined);
   const groups = NAV_SECTIONS.map((group) => ({
     ...group,
     items: items.filter((i) => i.section === group.section),

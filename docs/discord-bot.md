@@ -141,6 +141,10 @@ Why not Discord webhooks: interactive components through Execute Webhook need an
 
 Requirements on the panel side: webhook endpoints in the public API, the `clientId` marker on targets, cleanup when the grant is revoked, and a few new events (`map.changed`, `player.reported`, `admin.called`, `cloud.machine.state_changed`, `controller.crashed`, `scheduled_task.failed`; of these `cloud.machine.state_changed` and `scheduled_task.failed` exist, `controller.crashed` is deferred because nothing watches controller containers in the background yet).
 
+## Panel pages
+
+With `DISCORD_BOT_URL` set (the default), server and group admins get a **Discord** page (server navigation, and **Groups → Discord**). It lists the grants of the `discord-bot` client that can act on the resource (their restrictions include it, or the user reaches it and the grant is unrestricted) with the Discord server name, the linked panel user, scopes and last use, and the webhooks the bot manages there. Revoking a grant follows the Connected apps rules (the linked user, or `api-keys:revoke`); admins of the resource can delete the bot's webhooks on it. **Add to Discord** builds the invite link (`bot applications.commands`) from `DISCORD_BOT_APPLICATION_ID`, with the reminder to run `/connect <panel URL>`; without the id the button is hidden. Settings → Connected apps shows the Discord server name, and panel admins with `api-keys:view` see every user's grants there. An empty `DISCORD_BOT_URL` hides all of this, and the OAuth client is disabled.
+
 ## Connecting a guild
 
 1. A member with Manage Server invites the bot (`bot applications.commands`, minimal permissions: View Channel, Send Messages, Embed Links, Attach Files for charts).

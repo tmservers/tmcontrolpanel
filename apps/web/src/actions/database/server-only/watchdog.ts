@@ -1,7 +1,7 @@
 import { type Actor, actorHasPermission, requirePermission } from "@/lib/actor";
 import { getCloudProvider } from "@/lib/cloud/registry";
 import { getClient } from "@/lib/dbclient";
-import { publishServerEvent } from "@/lib/gbx-service";
+import { gbxService, publishServerEvent } from "@/lib/gbx-service";
 import { assertResourceId } from "@/lib/resource-id";
 import { assertCloudServerId } from "@/services/cloud/servers";
 import {
@@ -16,7 +16,7 @@ import {
   watchdogSettingsSchema,
 } from "@tmcontrolpanel/shared";
 import "server-only";
-import { withAudit } from "./audit-logs";
+import { logAudit, withAudit } from "./audit-logs";
 
 // A recovery action controls a cloud machine, so server admin rights alone don't grant it.
 // Returns the old hetznerServerId column value, still written so a rollback keeps Hetzner targets.
@@ -109,4 +109,28 @@ export async function saveServerWatchdogAs(
   );
   await publishServerEvent({ type: "server.watchdog.updated", serverId });
   return toWatchdogSettings(saved);
+}
+
+// Silences the ongoing incident on the worker that owns the server, so it works across the cluster
+export async function acknowledgeWatchdogAs(
+  actor: Actor,
+  serverId: string,
+): Promise<void> {
+  requirePermission(actor, watchdogPermissions(serverId));
+  const server = await getClient().servers.findFirst({
+    where: { id: serverId, deletedAt: null },
+    select: { id: true },
+  });
+  if (!server) throw new ServerError("Server not found", "NotFound");
+
+  const { state } = await gbxService.acknowledgeWatchdog(serverId);
+  if (state === "none") {
+    throw new ServerError(
+      "The watchdog has no ongoing incident for this server",
+      "NoWatchdogIncident",
+    );
+  }
+  if (state === "acknowledged") {
+    await logAudit(actor.userId, serverId, "server.watchdog.acknowledge");
+  }
 }

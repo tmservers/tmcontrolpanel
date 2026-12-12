@@ -102,6 +102,7 @@ export const WatchdogEventSchema = z
       "watchdog.recovering",
       "watchdog.recovered",
       "watchdog.gave_up",
+      "watchdog.acknowledged",
     ]),
     occurredAt: z.iso.datetime(),
     reason: z.enum(WATCHDOG_REASONS).optional(),
@@ -121,7 +122,7 @@ export const WatchdogEventsSchema = z
     enabled: z.boolean().meta({ description: "Whether the watchdog is on" }),
     recorded: z.boolean().meta({
       description:
-        "Whether a webhook subscribes to watchdog events; events are only kept as webhook deliveries",
+        "Always true: the panel keeps watchdog events for 30 days, whether or not a webhook subscribes",
     }),
     events: z.array(WatchdogEventSchema),
   })
@@ -253,13 +254,26 @@ export const listWatchdogEvents = defineEndpoint({
   tag: "Watchdog",
   summary: "List recent watchdog events",
   description:
-    "Newest first, from the webhook delivery log: only events a webhook subscribed to are kept, for 7 days.",
+    "Newest first. The panel records every watchdog event and keeps them for 30 days.",
   params: serverParams,
   query: z.object({
     limit: z.coerce.number().int().min(1).max(100).default(20),
   }),
   status: 200,
   response: dataOf(WatchdogEventsSchema),
+});
+
+export const acknowledgeWatchdog = defineEndpoint({
+  id: "acknowledgeWatchdog",
+  method: "post",
+  path: "/servers/{serverId}/watchdog/acknowledge",
+  scope: "watchdog:write",
+  tag: "Watchdog",
+  summary: "Acknowledge the ongoing watchdog incident",
+  description:
+    "Stops further recovery attempts and alerts for the current incident; the recovered event still follows, and a new incident after recovery alerts again. Responds 409 when no incident is ongoing. Acknowledging again is a no-op.",
+  params: serverParams,
+  status: 204,
 });
 
 export const getStatusPage = defineEndpoint({
@@ -295,6 +309,7 @@ export const statusEndpoints = [
   getWatchdog,
   updateWatchdog,
   listWatchdogEvents,
+  acknowledgeWatchdog,
   getStatusPage,
   updateStatusPage,
 ] as const;

@@ -6,22 +6,23 @@ Webhooks can also be managed through the [public API](public-api.md#webhooks) wi
 
 ## Events
 
-| Event                 | Data                                                                                                                                                                     |
-| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `server.connected`    | `{}`                                                                                                                                                                     |
-| `server.disconnected` | Optional `reason`                                                                                                                                                        |
-| `match.started`       | `mode`, `mapUid`, `mapName`                                                                                                                                              |
-| `match.finished`      | `mode`, `mapUid`, `mapName`, `useTeams`, `winnerTeam`, `winnerPlayer`, `standings[]` (`rank`, `login`, `name`, `points`, `bestTime`), `teams[]` (`id`, `name`, `points`) |
-| `map.changed`         | `mapUid`, `mapName`, `previousMapUid`, `previousMapName` (null when the worker has not seen a map since it took over the server). Restarting the same map sends nothing  |
-| `record.new`          | `mapUid`, `mapName`, `login`, `name`, `time`, `previousTime`, `previousLogin`                                                                                            |
-| `player.kicked`       | `login`, optional `reason`                                                                                                                                               |
-| `player.banned`       | `login`, optional `reason`, `blacklisted`                                                                                                                                |
-| `plugin.crashed`      | `plugin`, `error`                                                                                                                                                        |
-| `plugin.disabled`     | `plugin`, `reason`                                                                                                                                                       |
-| `watchdog.unhealthy`  | `reason`, `detail`                                                                                                                                                       |
-| `watchdog.recovering` | `action`, `reason`, `attempt`, `maxAttempts`, `ok`, optional `error`                                                                                                     |
-| `watchdog.recovered`  | `attempts`, `downtimeMs`                                                                                                                                                 |
-| `watchdog.gave_up`    | `reason`, `attempts`                                                                                                                                                     |
+| Event                   | Data                                                                                                                                                                     |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `server.connected`      | `{}`                                                                                                                                                                     |
+| `server.disconnected`   | Optional `reason`                                                                                                                                                        |
+| `match.started`         | `mode`, `mapUid`, `mapName`                                                                                                                                              |
+| `match.finished`        | `mode`, `mapUid`, `mapName`, `useTeams`, `winnerTeam`, `winnerPlayer`, `standings[]` (`rank`, `login`, `name`, `points`, `bestTime`), `teams[]` (`id`, `name`, `points`) |
+| `map.changed`           | `mapUid`, `mapName`, `previousMapUid`, `previousMapName` (null when the worker has not seen a map since it took over the server). Restarting the same map sends nothing  |
+| `record.new`            | `mapUid`, `mapName`, `login`, `name`, `time`, `previousTime`, `previousLogin`                                                                                            |
+| `player.kicked`         | `login`, optional `reason`                                                                                                                                               |
+| `player.banned`         | `login`, optional `reason`, `blacklisted`                                                                                                                                |
+| `plugin.crashed`        | `plugin`, `error`                                                                                                                                                        |
+| `plugin.disabled`       | `plugin`, `reason`                                                                                                                                                       |
+| `watchdog.unhealthy`    | `reason`, `detail`                                                                                                                                                       |
+| `watchdog.recovering`   | `action`, `reason`, `attempt`, `maxAttempts`, `ok`, optional `error`                                                                                                     |
+| `watchdog.recovered`    | `attempts`, `downtimeMs`                                                                                                                                                 |
+| `watchdog.acknowledged` | `reason`, `attempts`                                                                                                                                                     |
+| `watchdog.gave_up`      | `reason`, `attempts`                                                                                                                                                     |
 
 ## Generic payload
 

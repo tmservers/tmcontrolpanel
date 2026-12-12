@@ -115,6 +115,10 @@ export async function internalRoutes(
     const { id } = parse(serverParams, req.params);
     return ok(await gateway.call(id, "stopReconnect"));
   });
+  app.post("/internal/servers/:id/watchdog/acknowledge", async (req) => {
+    const { id } = parse(serverParams, req.params);
+    return ok(await gateway.call(id, "acknowledgeWatchdog"));
+  });
   app.post("/internal/servers/:id/disconnect", async (req) => {
     const { id } = parse(serverParams, req.params);
     return ok(await gateway.call(id, "disconnect"));

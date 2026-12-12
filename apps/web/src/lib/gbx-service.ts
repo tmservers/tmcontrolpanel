@@ -22,6 +22,7 @@ import {
   type UiModuleOverride,
   type UiModulesApplyResult,
   type UiModulesState,
+  type WatchdogAcknowledgeResult,
   type WebhookTestBody,
   type WebhookTestResult,
 } from "@tmcontrolpanel/shared";
@@ -130,6 +131,11 @@ export const gbxService = {
     request<null>("POST", internalPaths.stopReconnect(serverId)),
   disconnect: (serverId: string) =>
     request<null>("POST", internalPaths.disconnect(serverId)),
+  acknowledgeWatchdog: (serverId: string) =>
+    request<WatchdogAcknowledgeResult>(
+      "POST",
+      internalPaths.watchdogAcknowledge(serverId),
+    ),
   reloadPlugins: (serverId: string) =>
     request<null>("POST", internalPaths.reloadPlugins(serverId), undefined, {
       timeoutMs: LONG_TIMEOUT_MS,

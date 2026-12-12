@@ -45,3 +45,6 @@ The watchdog emits these events through the server's webhooks. Subscribe to them
 - `watchdog.recovering`: a recovery action was attempted, including the attempt number and result.
 - `watchdog.recovered`: the server became healthy again, including downtime and attempts.
 - `watchdog.gave_up`: the watchdog reached its maximum attempts.
+- `watchdog.acknowledged`: an admin acknowledged the ongoing incident, so the watchdog stops recovery attempts and alerts until the server is healthy again.
+
+Every event is also stored for 30 days (whether or not a webhook subscribes) and is available from `GET /api/v1/servers/{serverId}/watchdog/events`. An incident is acknowledged with `POST /api/v1/servers/{serverId}/watchdog/acknowledge`; the incident state lives with the worker that holds the server, so a new owner after a handover starts a fresh incident.

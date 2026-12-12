@@ -35,6 +35,7 @@ import {
   PrismaScheduledTaskRepository,
   PrismaServerRepository,
   PrismaUiModuleRepository,
+  PrismaWatchdogEventRepository,
 } from "./infra/db/prisma-repositories";
 import { PrismaWebhookRepository } from "./infra/db/prisma-webhook-repository";
 import { waitForSchema } from "./infra/db/schema";
@@ -258,6 +259,7 @@ export async function createContainer(
     uiModules: new PrismaUiModuleRepository(db),
     groupBans: new PrismaGroupBanRepository(db),
     chatLog: new PrismaChatLogRepository(db),
+    watchdogEvents: new PrismaWatchdogEventRepository(db),
     playerSessions: new PrismaPlayerSessionRepository(db),
   };
 

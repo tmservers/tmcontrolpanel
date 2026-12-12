@@ -17,6 +17,7 @@ export const WEBHOOK_EVENTS = [
   "watchdog.recovering",
   "watchdog.recovered",
   "watchdog.gave_up",
+  "watchdog.acknowledged",
 ] as const;
 
 export type WebhookEventType = (typeof WEBHOOK_EVENTS)[number];
@@ -39,6 +40,8 @@ export const WEBHOOK_EVENT_DESCRIPTIONS: Record<WebhookEventType, string> = {
   "watchdog.recovering": "The watchdog ran a recovery action",
   "watchdog.recovered": "The server is healthy again after an incident",
   "watchdog.gave_up": "The watchdog stopped after its maximum attempts",
+  "watchdog.acknowledged":
+    "An incident was acknowledged, so the watchdog stops alerting and recovering",
 };
 
 export const WEBHOOK_TYPES = ["discord", "generic"] as const;
@@ -104,6 +107,7 @@ export interface WebhookEventData {
   };
   "watchdog.recovered": { attempts: number; downtimeMs: number };
   "watchdog.gave_up": { reason: WatchdogReason; attempts: number };
+  "watchdog.acknowledged": { reason: WatchdogReason; attempts: number };
 }
 
 // The JSON body of a generic webhook; Discord gets an embed built from it

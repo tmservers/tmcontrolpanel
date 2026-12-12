@@ -73,6 +73,7 @@ import {
   type ServerRepository,
   type UiModuleRepository,
   type UserRepository,
+  type WatchdogEventRepository,
 } from "../ports";
 import { ServerNotifier } from "../webhooks/server-notifier";
 import type { PanelEventEmitter } from "../webhooks/webhook-dispatcher";
@@ -89,7 +90,11 @@ import { ServerCommands } from "./server-commands";
 import type { ServerEventMap } from "./server-events";
 import { TaskScheduler } from "./task-scheduler";
 import { UiModules } from "./ui-modules";
-import { Watchdog, type WatchdogRecoveryClient } from "./watchdog";
+import {
+  Watchdog,
+  watchdogHistory,
+  type WatchdogRecoveryClient,
+} from "./watchdog";
 
 // Shared, server-independent dependencies; one set per process
 export interface RuntimeDependencies {
@@ -143,6 +148,8 @@ export interface RuntimeDependencies {
   playerSessions?: PlayerSessionRepository;
   // Health watchdog recovery through the panel; without it the watchdog only notifies
   watchdogRecovery?: WatchdogRecoveryClient;
+  // Keeps watchdog events for the public API; without it nothing is recorded
+  watchdogEvents?: WatchdogEventRepository;
   watchdogTickMs?: number;
 }
 
@@ -596,6 +603,9 @@ export class ServerRuntime {
       clock,
       log,
       recovery: deps.watchdogRecovery,
+      history: deps.watchdogEvents
+        ? watchdogHistory(deps.watchdogEvents, serverId, clock)
+        : undefined,
       tickMs: deps.watchdogTickMs,
       emit: (type, data) => deps.events?.emit(serverId, this.name, type, data),
       probe: {
@@ -657,6 +667,10 @@ export class ServerRuntime {
     this.manualOffline = false;
     this.watchdog.start();
     return this.supervisor.start();
+  }
+
+  acknowledgeWatchdog(): "acknowledged" | "already" | "none" {
+    return this.watchdog.acknowledge();
   }
 
   reconnect(): Promise<boolean> {

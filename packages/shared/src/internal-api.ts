@@ -41,6 +41,11 @@ export interface ApiErrorBody {
   };
 }
 
+// "none" means the server has no ongoing incident
+export interface WatchdogAcknowledgeResult {
+  state: "acknowledged" | "already" | "none";
+}
+
 export const internalPaths = {
   command: (id: string) => `/internal/servers/${id}/commands`,
   servers: "/internal/servers",
@@ -52,6 +57,8 @@ export const internalPaths = {
   resendManialinks: (id: string) => `/internal/servers/${id}/manialinks/resend`,
   clearControllerUi: (id: string) =>
     `/internal/servers/${id}/controller-ui/clear`,
+  watchdogAcknowledge: (id: string) =>
+    `/internal/servers/${id}/watchdog/acknowledge`,
   reloadPlugins: (id: string) => `/internal/servers/${id}/plugins/reload`,
   gbxCall: (id: string) => `/internal/servers/${id}/gbx/call`,
   gbxMulticall: (id: string) => `/internal/servers/${id}/gbx/multicall`,

@@ -44,6 +44,7 @@ import type {
   ServerRepository,
   UiModuleRepository,
   UserRepository,
+  WatchdogEventRepository,
   YankedInstall,
 } from "../../core/ports";
 
@@ -901,6 +902,27 @@ export class PrismaChatLogRepository implements ChatLogRepository {
 
   async prune(serverId: string, before: Date): Promise<number> {
     const { count } = await this.db.chatMessages.deleteMany({
+      where: { serverId, createdAt: { lt: before } },
+    });
+    return count;
+  }
+}
+
+export class PrismaWatchdogEventRepository implements WatchdogEventRepository {
+  constructor(private readonly db: DbClient) {}
+
+  async append(
+    serverId: string,
+    type: string,
+    data: Record<string, unknown>,
+  ): Promise<void> {
+    await this.db.watchdogEvents.create({
+      data: { serverId, type, data: data as Prisma.InputJsonValue },
+    });
+  }
+
+  async prune(serverId: string, before: Date): Promise<number> {
+    const { count } = await this.db.watchdogEvents.deleteMany({
       where: { serverId, createdAt: { lt: before } },
     });
     return count;

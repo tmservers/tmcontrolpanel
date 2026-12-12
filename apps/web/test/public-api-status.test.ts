@@ -13,6 +13,7 @@ const mocks = vi.hoisted(() => ({
   multicall: vi.fn(),
   watchdog: vi.fn(),
   saveWatchdog: vi.fn(),
+  acknowledge: vi.fn(),
   events: vi.fn(),
   statusPage: vi.fn(),
   saveStatusPage: vi.fn(),
@@ -51,6 +52,7 @@ vi.mock("@/services/database/watchdog", () => ({
 }));
 vi.mock("@/actions/database/server-only/watchdog", () => ({
   saveServerWatchdogAs: mocks.saveWatchdog,
+  acknowledgeWatchdogAs: mocks.acknowledge,
 }));
 vi.mock("@/services/public-status", () => ({
   getServerStatusPageAs: mocks.statusPage,
@@ -62,11 +64,13 @@ vi.mock("@/actions/database/server-only/status-page", () => ({
 
 import * as statusPageRoute from "@/app/api/v1/servers/[serverId]/status-page/route";
 import * as statusRoute from "@/app/api/v1/servers/[serverId]/status/route";
+import * as acknowledgeRoute from "@/app/api/v1/servers/[serverId]/watchdog/acknowledge/route";
 import * as eventsRoute from "@/app/api/v1/servers/[serverId]/watchdog/events/route";
 import * as watchdogRoute from "@/app/api/v1/servers/[serverId]/watchdog/route";
 import * as batchRoute from "@/app/api/v1/servers/status/route";
 import { apiKeyClaims } from "@/lib/api-keys/authenticate";
 import { clearServerStatusCache } from "@/services/server-status";
+import { ServerError } from "@/types/responses";
 import type { ApiKeyScope } from "@tmcontrolpanel/shared";
 import {
   ctx,
@@ -304,6 +308,37 @@ describe("v1 watchdog", () => {
     );
     expect(get.status).toBe(403);
     expect(mocks.events).not.toHaveBeenCalled();
+  });
+
+  it("acknowledges the incident with watchdog:write", async () => {
+    mocks.acknowledge.mockResolvedValue(undefined);
+    const res = await acknowledgeRoute.POST(
+      req("/servers/server-a/watchdog/acknowledge", { method: "POST" }),
+      onA(),
+    );
+    expect(res.status).toBe(204);
+    expect(mocks.acknowledge).toHaveBeenCalledWith(keyActor, "server-a");
+  });
+
+  it("answers 409 when there is no incident to acknowledge", async () => {
+    mocks.acknowledge.mockRejectedValue(
+      new ServerError("No incident", "NoWatchdogIncident"),
+    );
+    const res = await acknowledgeRoute.POST(
+      req("/servers/server-a/watchdog/acknowledge", { method: "POST" }),
+      onA(),
+    );
+    expect(res.status).toBe(409);
+  });
+
+  it("refuses to acknowledge without watchdog:write", async () => {
+    mocks.authenticate.mockResolvedValue(keyWith(["watchdog:read"]));
+    const res = await acknowledgeRoute.POST(
+      req("/servers/server-a/watchdog/acknowledge", { method: "POST" }),
+      onA(),
+    );
+    expect(res.status).toBe(403);
+    expect(mocks.acknowledge).not.toHaveBeenCalled();
   });
 
   it("flattens recorded events into the contract", async () => {

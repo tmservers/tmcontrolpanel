@@ -45,6 +45,8 @@ export interface ApiKeyPrincipal {
   // What the key can reach right now: its server, or the group's current servers
   servers: ApiKeyServer[];
   actor: Actor;
+  // User tokens only: the allow-lists the token was created with
+  restrictions?: ApiKeyRestrictions;
 }
 
 function invalid(message: string): ServerError {
@@ -406,6 +408,7 @@ async function authenticateUserToken(
     scopes: parseApiKeyScopes(key.scopes),
     target,
     servers,
+    restrictions,
     actor: {
       userId: user.userId,
       login: user.login,

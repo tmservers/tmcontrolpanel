@@ -60,10 +60,11 @@ describe("public API contract", () => {
     },
   );
 
-  it("only lets the server list and the meta endpoint through without a scope", () => {
+  it("only lets the server list, the meta endpoint and /me through without a scope", () => {
     expect(endpoints.filter((e) => e.scope === null).map((e) => e.id)).toEqual([
       "getMeta",
       "listServers",
+      "getMe",
     ]);
   });
 

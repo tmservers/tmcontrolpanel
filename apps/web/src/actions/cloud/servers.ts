@@ -5,16 +5,14 @@ import { STACK_DIR_SHELL, listStacks } from "@/lib/cloud/stacks";
 import type { CloudServer } from "@/lib/cloud/types";
 import { assertResourceId } from "@/lib/resource-id";
 import { executeSSHScript } from "@/lib/ssh";
-import { getErrorMessage } from "@/lib/utils";
 import { assertCloudServerId } from "@/services/cloud/servers";
 import { ServerError, type ServerResponse } from "@/types/responses";
 import { logAudit } from "../database/server-only/audit-logs";
 import { connectToCloudMachine } from "./server-only/machines";
-import { startMachine, stopMachineOnPurpose } from "./server-only/power";
+import { applyCloudPower, type CloudPowerAction } from "./server-only/power";
 import { destroyMachine } from "./server-only/provision";
 
-export type CloudPowerAction = "on" | "off" | "reboot";
-const POWER_ACTIONS: CloudPowerAction[] = ["on", "off", "reboot"];
+export type { CloudPowerAction };
 
 export async function cloudServerPower(
   projectId: string,
@@ -26,34 +24,7 @@ export async function cloudServerPower(
   return doServerActionWithAuth(
     ["hetzner:servers:manage", `hetzner:${projectId}:admin`],
     async (session) => {
-      if (!POWER_ACTIONS.includes(action)) {
-        throw new ServerError("Invalid power action", "InvalidPowerAction");
-      }
-      const provider = await getCloudProvider(projectId);
-      // The credentials scope the lookup, so a found server belongs to this project
-      const server = await provider.getServer(serverId);
-      if (!server) {
-        throw new ServerError("Server not found", "CloudServerNotFound");
-      }
-      try {
-        if (action === "on") await startMachine(projectId, provider, server);
-        else if (action === "off")
-          await stopMachineOnPurpose(projectId, provider, server);
-        else await provider.reboot(serverId);
-      } catch (error) {
-        await logAudit(
-          session.user.id,
-          projectId,
-          "cloud.server.power",
-          { id: serverId, action },
-          getErrorMessage(error).slice(-100),
-        );
-        throw error;
-      }
-      await logAudit(session.user.id, projectId, "cloud.server.power", {
-        id: serverId,
-        action,
-      });
+      await applyCloudPower(session.user.id, projectId, serverId, action);
     },
   );
 }

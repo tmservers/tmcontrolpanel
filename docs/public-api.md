@@ -72,6 +72,8 @@ Every key has one or more scopes:
 | `webhooks:write`    | Creating, changing, testing and deleting webhooks of the key's server or group                                                                       |
 | `controllers:read`  | The server controller's type, version, container state and recent logs, secrets masked                                                               |
 | `controllers:write` | Starting, stopping, restarting and updating the server controller                                                                                    |
+| `cloud:read`        | Cloud projects you are a member of and their machines, without provider credentials; personal tokens only                                            |
+| `cloud:power`       | Starting, stopping and rebooting cloud machines; personal tokens only                                                                                |
 
 `GET /api/v1/servers` works with any key.
 
@@ -99,6 +101,21 @@ With `webhooks:read` and `webhooks:write` a key manages the webhooks described i
 Each has `GET` (list) and `POST` (create) on the collection, `GET`, `PATCH` and `DELETE` on a webhook, and `POST …/test` to send a test delivery. A webhook is only reachable under the server or group it belongs to; group webhooks are not listed under a server.
 
 Webhook URLs are never returned, only their scheme and host (`https://discord.com/…`), because the path often holds a token. Creating a generic webhook returns its signing secret once, in `secret`; store it then. Deleting is a soft delete, and changes are audited like panel changes. Webhooks created with an OAuth client carry its `clientId` and show "Managed by" in the panel.
+
+### Cloud projects and machines
+
+Personal tokens with `cloud:read` list the cloud projects they may view and the machines in them. Server and group keys cannot carry the cloud scopes and are refused.
+
+| Endpoint                                                 | Scope         | Notes                                                                                 |
+| -------------------------------------------------------- | ------------- | ------------------------------------------------------------------------------------- |
+| `GET /cloud/projects`                                    | `cloud:read`  | Your projects with provider and role; `q` filters by name, `limit` (default 25)       |
+| `GET /cloud/projects/{projectId}/machines[/{machineId}]` | `cloud:read`  | Status, plan, region, public IP, panel servers on the machine and a monthly estimate  |
+| `GET /cloud/projects/{projectId}/machines/{id}/metrics`  | `cloud:read`  | CPU and network for `from`/`to` (default last hour, at most 31 days), where supported |
+| `POST /cloud/projects/{projectId}/machines/{id}/power`   | `cloud:power` | `{"action": "start" \| "stop" \| "reboot", "confirm": false}`                         |
+
+Access follows the panel: viewing needs a project role or the panel-wide view permission, and power actions need the project's Admin role or the panel-wide manage permission. A token's project restrictions apply. Stop and reboot answer `409 ConfirmationRequired` while players are online on the machine, or when that cannot be checked, until the request repeats with `"confirm": true`. Power actions are audited. Provider tokens, SSH keys and machine labels are never returned.
+
+Creating and deleting machines, power schedules and match events are not available yet.
 
 ### Managing keys
 
@@ -321,25 +338,12 @@ Messages are JSON objects:
 
 `v` is the protocol version, currently `1`. New message types and new fields can appear within a version, so ignore what you do not know. A breaking change to the messages below comes with a new version. The messages integrations may rely on:
 
-| Channel   | Type                                                                                                         | `data`                                                                                                    |
-| --------- | ------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------- |
-| `live`    | `beginMatch`                                                                                                 | `{ info: LiveInfo }`; also the snapshot sent on open and after a failover                                 |
-| `live`    | `playerChat`                                                                                                 | `{ chat: { PlayerUid, Login, Name, Text, IsRegistredCmd, Options } }`                                     |
-| `live`    | `playerConnect`                                                                                              | `{ live: LiveInfo }`                                                                                      |
-| `live`    | `playerDisconnect`                                                                                           | `{ round: ActiveRound }`                                                                                  |
-| `live`    | `beginMap`, `endMap`                                                                                         | `{ mapUid }`                                                                                              |
-| `live`    | `beginRound`, `checkpoint`, `finish`, `giveUp`, `playerInfoChanged`                                          | `{ round: ActiveRound }`                                                                                  |
-| `live`    | `endRound`, `personalBest`, `warmUpStart`, `warmUpStartRound`, `warmUpEnd`, `updatedSettings`, `elimination` | `{ info: LiveInfo }`                                                                                      |
-| `live`    | `playerUpdated`                                                                                              | `{ round: PlayerRound }`                                                                                  |
-| `live`    | `teamUpdated`                                                                                                | `{ team: { id, name, … } }`                                                                               |
-| `players` | `playerList`                                                                                                 | `PlayerInfo[]`; also the snapshot                                                                         |
-| `players` | `playerConnect`, `playerInfo`                                                                                | `PlayerInfo`                                                                                              |
-| `players` | `playerDisconnect`                                                                                           | `{ login }`                                                                                               |
-| `map`     | `activeMap`                                                                                                  | The current map's UID, or absent when unknown; the snapshot                                               |
-| `map`     | `startMap`, `endMap`                                                                                         | `{ mapUid }`                                                                                              |
-| `servers` | `servers`                                                                                                    | `[{ id, name, hasFileManager, isConnected }]`; the snapshot                                               |
-| `servers` | `connect`, `disconnect`                                                                                      | `{ serverId }`: the dedicated server connected or disconnected                                            |
-| `servers` | `handover`                                                                                                   | `{ serverId, kind, workerId, previous }`; `kind` is `moved`, `restarted`, `resumed`, `lease` or `crashed` |
+| Channel   | Type         | `data`                                                                    |
+| --------- | ------------ | ------------------------------------------------------------------------- |
+| `live`    | `beginMatch` | `{ info: LiveInfo }`; also the snapshot sent on open and after a failover |
+| `players` | `playerList` | `PlayerInfo[]`; also the snapshot                                         |
+| `map`     | `activeMap`  | The current map's UID, or absent when unknown; the snapshot               |
+| `servers` | `servers`    | `[{ id, name, hasFileManager, isConnected }]`; the snapshot               |
 
 The shapes used above:
 

@@ -11,6 +11,7 @@ import { getClient } from "@/lib/dbclient";
 import { gbxService } from "@/lib/gbx-service";
 import { logger } from "@/lib/logger";
 import { getErrorMessage } from "@/lib/utils";
+import { ServerError } from "@/types/responses";
 import "server-only";
 
 // Panel servers that point at the machine's public IP
@@ -77,6 +78,46 @@ async function markStoppedOnPurpose(
   await getClient().cloudServers.updateMany({
     where: { projectId, externalId, deletedAt: null },
     data: { stoppedOnPurposeAt: at },
+  });
+}
+
+export type CloudPowerAction = "on" | "off" | "reboot";
+export const POWER_ACTIONS: CloudPowerAction[] = ["on", "off", "reboot"];
+
+// Callers check permissions first; this runs the action and audits it, failures included
+export async function applyCloudPower(
+  userId: string | null,
+  projectId: string,
+  serverId: string,
+  action: CloudPowerAction,
+): Promise<void> {
+  if (!POWER_ACTIONS.includes(action)) {
+    throw new ServerError("Invalid power action", "InvalidPowerAction");
+  }
+  const provider = await getCloudProvider(projectId);
+  // The credentials scope the lookup, so a found server belongs to this project
+  const server = await provider.getServer(serverId);
+  if (!server) {
+    throw new ServerError("Server not found", "CloudServerNotFound");
+  }
+  try {
+    if (action === "on") await startMachine(projectId, provider, server);
+    else if (action === "off")
+      await stopMachineOnPurpose(projectId, provider, server);
+    else await provider.reboot(serverId);
+  } catch (error) {
+    await logAudit(
+      userId,
+      projectId,
+      "cloud.server.power",
+      { id: serverId, action },
+      getErrorMessage(error).slice(-100),
+    );
+    throw error;
+  }
+  await logAudit(userId, projectId, "cloud.server.power", {
+    id: serverId,
+    action,
   });
 }
 

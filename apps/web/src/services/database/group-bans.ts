@@ -1,9 +1,15 @@
 import { doServerActionWithAuth } from "@/lib/actions";
+import { type Actor, requirePermission } from "@/lib/actor";
 import { getClient } from "@/lib/dbclient";
 import { assertResourceId } from "@/lib/resource-id";
-import { PaginationResponse, ServerResponse } from "@/types/responses";
+import {
+  PaginationResponse,
+  ServerError,
+  ServerResponse,
+} from "@/types/responses";
 import { PaginationState } from "@tanstack/react-table";
 import { Prisma } from "@tmcontrolpanel/db";
+import type { ApiGroupBan } from "@tmcontrolpanel/shared/public-api";
 import "server-only";
 
 // Group admins and moderators manage the group's bans; panel admins pass every check
@@ -98,4 +104,50 @@ export async function exportGroupBans(
       })),
     };
   });
+}
+
+// Same readers as the panel's ban dialog; returns the ban list for the public API
+export async function listGroupBansAs(
+  actor: Actor,
+  groupId: string,
+  options: { q?: string; page: number; pageSize: number },
+): Promise<{ data: ApiGroupBan[]; total: number }> {
+  requirePermission(actor, ["groups:id:admin", "groups:id:moderator"], groupId);
+  const db = getClient();
+  const group = await db.groups.findFirst({
+    where: { id: groupId, deletedAt: null },
+    select: { id: true },
+  });
+  if (!group) throw new ServerError("Group not found", "NotFound");
+  const where: Prisma.GroupBansWhereInput = { groupId };
+  if (options.q) {
+    where.OR = [
+      { login: { contains: options.q } },
+      { nickName: { contains: options.q } },
+      { reason: { contains: options.q } },
+    ];
+  }
+  const [total, rows] = await Promise.all([
+    db.groupBans.count({ where }),
+    db.groupBans.findMany({
+      where,
+      select: groupBanSelect,
+      skip: (options.page - 1) * options.pageSize,
+      take: options.pageSize,
+      orderBy: [{ createdAt: "desc" }, { id: "desc" }],
+    }),
+  ]);
+  return { data: rows.map(toApiGroupBan), total };
+}
+
+export function toApiGroupBan(row: GroupBan): ApiGroupBan {
+  return {
+    id: row.id,
+    login: row.login,
+    nickName: row.nickName,
+    reason: row.reason,
+    expiresAt: row.expiresAt?.toISOString() ?? null,
+    createdAt: row.createdAt.toISOString(),
+    bannedBy: row.bannedBy,
+  };
 }

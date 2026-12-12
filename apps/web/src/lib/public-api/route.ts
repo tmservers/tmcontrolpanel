@@ -75,6 +75,8 @@ const STATUS: Record<string, number> = {
   // Group and server members
   AlreadyMember: 409,
   LastAdmin: 409,
+  // Panel user management
+  CannotDeleteOwnAccount: 403,
   // Chat log search
   ChatLogDisabled: 409,
   // Trackmania Exchange search

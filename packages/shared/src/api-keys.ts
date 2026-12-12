@@ -48,6 +48,11 @@ export const API_KEY_SCOPES = [
   "groups:write",
   "members:read",
   "members:write",
+  // Shared (group) ban lists
+  "bans:read",
+  "bans:write",
+  // Panel user and permission management; personal tokens of panel admins only
+  "admin:users",
 ] as const;
 
 export type ApiKeyScope = (typeof API_KEY_SCOPES)[number];
@@ -104,12 +109,18 @@ export const API_KEY_SCOPE_DESCRIPTIONS: Record<ApiKeyScope, string> = {
   "members:read": "Members and roles of groups and servers you administer",
   "members:write":
     "Add, remove and change the role of group and server members",
+  "bans:read": "Shared ban lists of groups you moderate or administer",
+  "bans:write":
+    "Add and remove shared bans of groups you moderate or administer",
+  "admin:users":
+    "List panel users and change their permissions or remove them; only works for panel user managers",
 };
 
 // Account-level scopes: server and group keys have no cloud projects, so they cannot carry these
 export const USER_TOKEN_ONLY_SCOPES: readonly ApiKeyScope[] = [
   "cloud:read",
   "cloud:power",
+  "admin:users",
 ];
 
 export type ApiKeyType = "server" | "group" | "user";

@@ -1,10 +1,12 @@
 import { z } from "zod/v4";
 import { WEBHOOK_EVENTS, WEBHOOK_TYPES } from "../webhooks";
 import { accountEndpoints, listServers } from "./account";
+import { banEndpoints } from "./bans";
 import { cloudEndpoints } from "./cloud";
 import { controllerEndpoints } from "./controllers";
 import { defineEndpoint } from "./endpoint";
 import { groupEndpoints } from "./groups";
+import { panelUserEndpoints } from "./panel-users";
 import { recordsEndpoints } from "./records";
 import {
   AuditLogEntrySchema,
@@ -1828,4 +1830,6 @@ export const publicApiEndpoints = [
   deleteGroupWebhook,
   testGroupWebhook,
   ...groupEndpoints,
+  ...banEndpoints,
+  ...panelUserEndpoints,
 ] as const;

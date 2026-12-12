@@ -156,6 +156,17 @@ A personal token is checked against your account on every request:
 
 Changes made with a personal token are audited under your account with the token recorded on the entry, and chat shows you as `<nickname> (via personal token)`. You can rename and revoke your tokens in Settings; **Admin → API Keys** lists them too, for revoking with `api-keys:revoke`.
 
+## OAuth
+
+Integrations such as the Discord bot obtain a personal-token-style user token through the OAuth 2 authorization code flow. Only PKCE with `S256` is supported, and `state` is required. The metadata document is at `/.well-known/oauth-authorization-server`.
+
+- `GET /oauth/authorize` shows the consent screen. Logged-out users sign in first and return. The user can narrow the requested scopes and limit the token to servers and groups, but never widen the request. `client_context` (up to 191 characters) is shown as plain text and stored as the grant's label.
+- `POST /oauth/token` (form-encoded) takes `authorization_code` (`client_id`, `redirect_uri`, `code`, `code_verifier`) or `refresh_token` (`client_id`, `refresh_token`). Codes last 5 minutes and work once; replaying one revokes what it produced. Access tokens last 1 hour and refresh tokens 60 days. A refresh token rotates on every use, and presenting a used one revokes the whole grant.
+- `POST /oauth/revoke` (form-encoded `token`, `client_id`) revokes the grant of an access or refresh token of that client.
+- Clients are registered by the panel. The official bot is built in, with the redirect URI `<DISCORD_BOT_URL>/oauth/callback`, matched exactly. The token endpoints are rate limited per client IP.
+
+Users see and revoke grants under **Settings → Connected apps**; holders of `api-keys:view` or `api-keys:revoke` can list all users' grants and revoke them.
+
 ## Requests
 
 Send the key as a bearer token:
@@ -270,7 +281,9 @@ Personal tokens also share a per-user limit of 240 requests a minute, with burst
   "version": "1.4.1",
   "apiVersion": "1.0.0",
   "scopes": ["server:read", "players:read", "…"],
-  "oauth": null,
+  "oauth": {
+    "metadataUrl": "https://panel.example.com/.well-known/oauth-authorization-server"
+  },
   "discordBot": {
     "enabled": true,
     "url": "https://discord.tmcontrolpanel.com"
@@ -283,7 +296,7 @@ Personal tokens also share a per-user limit of 240 requests a minute, with burst
 ```
 
 - `version` is the panel release and `apiVersion` the version of this API; `scopes` lists the key scopes the panel supports, so clients can hide features it lacks.
-- `oauth` stays `null` until the panel offers OAuth; it will then hold the authorization server's `metadataUrl`.
+- `oauth` holds the authorization server's `metadataUrl` (see [OAuth](#oauth)), or `null` when no client is registered.
 - `discordBot` reflects `DISCORD_BOT_URL` on the web container: the official bot by default, `enabled: false` and `url: null` when it is set to an empty value.
 
 The response holds no private data and may be cached for 60 seconds. It is rate limited to 30 requests a minute per client IP (bursts of 10), read from the `X-Real-IP` or `X-Forwarded-For` header set by the reverse proxy.

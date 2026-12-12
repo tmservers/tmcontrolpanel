@@ -7,6 +7,7 @@ import { Spinner } from "@/components/ui/spinner";
 import { useTmeventsConnection, useTmeventsStatus } from "@/hooks/use-tmevents";
 import { getErrorMessage } from "@/lib/utils";
 import { IconCalendarEvent, IconLink, IconUnlink } from "@tabler/icons-react";
+import OAuthGrants from "./oauth-grants";
 
 // External accounts the user links to the panel. Each user links their own.
 export default function ConnectedApps() {
@@ -23,7 +24,8 @@ export default function ConnectedApps() {
           Connected apps
         </h2>
         <p className="text-sm text-muted-foreground">
-          Accounts on other services the panel may read for you.
+          Accounts on other services the panel may read for you, and apps you
+          have given access to your panel account.
         </p>
       </div>
 
@@ -77,6 +79,8 @@ export default function ConnectedApps() {
           </div>
         )}
       </Card>
+
+      <OAuthGrants />
     </section>
   );
 }

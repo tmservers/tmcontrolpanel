@@ -63,6 +63,8 @@ model Users {
   codriverRequests  CodriverRequests[]
   apiKeys           ApiKeys[]             @relation("ApiKeyCreator")
   userApiKeys       ApiKeys[]             @relation("ApiKeyUser")
+  oauthGrants       OAuthGrants[]
+  oauthAuthCodes    OAuthAuthCodes[]
   webhooks          Webhooks[]
   groupBans         GroupBans[]
   serverSnapshots   ServerSnapshots[]
@@ -818,6 +820,75 @@ model ApiKeys {
   @@map("api_keys")
 }
 
+// An OAuth client's authorization to act as a user; its access tokens are ApiKeys rows with the same grantId
+model OAuthGrants {
+  id                 String    @id @default(uuid())
+  userId             String
+  user               Users     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clientId           String    @db.VarChar(64)
+  scopes             Json      @default("[]")
+  // Allow-lists chosen on the consent screen; null means everything the user can reach
+  restrictServerIds  Json?
+  restrictGroupIds   Json?
+  restrictProjectIds Json?
+  // Client context shown in the panel, such as a Discord server name
+  label              String?   @db.VarChar(191)
+  lastUsedAt         DateTime?
+  revokedAt          DateTime?
+
+  refreshTokens OAuthRefreshTokens[]
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@index([userId])
+  @@index([clientId])
+  @@map("oauth_grants")
+}
+
+// Short-lived, single-use authorization code; only its sha256 is stored
+model OAuthAuthCodes {
+  id                 String    @id @default(uuid())
+  hash               String    @unique @db.VarChar(64)
+  userId             String
+  user               Users     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  clientId           String    @db.VarChar(64)
+  redirectUri        String    @db.VarChar(512)
+  scopes             Json      @default("[]")
+  restrictServerIds  Json?
+  restrictGroupIds   Json?
+  restrictProjectIds Json?
+  label              String?   @db.VarChar(191)
+  // S256 PKCE challenge, base64url
+  codeChallenge      String    @db.VarChar(64)
+  expiresAt          DateTime
+  usedAt             DateTime?
+  // Grant created by the exchange, so a replayed code can revoke it
+  grantId            String?   @db.VarChar(64)
+
+  createdAt DateTime @default(now())
+
+  @@index([expiresAt])
+  @@index([userId])
+  @@map("oauth_auth_codes")
+}
+
+// Rotating refresh token of a grant; only its sha256 is stored
+model OAuthRefreshTokens {
+  id        String      @id @default(uuid())
+  hash      String      @unique @db.VarChar(64)
+  grantId   String
+  grant     OAuthGrants @relation(fields: [grantId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  // Set when rotated; presenting it again revokes the whole grant
+  usedAt    DateTime?
+
+  createdAt DateTime @default(now())
+
+  @@index([grantId])
+  @@map("oauth_refresh_tokens")
+}
+
 // Outbound webhook of a server or a group (exactly one is set; the app enforces it)
 model Webhooks {
   id          String   @id @default(uuid())
@@ -834,9 +905,9 @@ model Webhooks {
   groupId     String?
   group       Groups?  @relation(fields: [groupId], references: [id], onDelete: Cascade)
   createdById String?
-  createdBy   Users?    @relation(fields: [createdById], references: [id], onDelete: SetNull)
+  createdBy   Users?   @relation(fields: [createdById], references: [id], onDelete: SetNull)
   // OAuth client that created it through the public API, so the client can be cleaned up
-  clientId    String?   @db.VarChar(128)
+  clientId    String?  @db.VarChar(128)
 
   deliveries WebhookDeliveries[]
 

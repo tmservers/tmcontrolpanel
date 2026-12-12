@@ -1,4 +1,6 @@
 import config from "@/lib/config";
+import { listOAuthClients } from "@/lib/oauth/clients";
+import { OAUTH_METADATA_PATH } from "@/lib/oauth/metadata";
 import { unauthenticatedApiRoute } from "@/lib/public-api/route";
 import { requestOrigin } from "@/lib/request-origin";
 import { SITE_NAME } from "@/lib/site";
@@ -13,8 +15,12 @@ export const GET = unauthenticatedApiRoute(getMeta, async (req) => {
     version,
     apiVersion: PUBLIC_API_VERSION,
     scopes: [...API_KEY_SCOPES],
-    // Filled in once the panel is an OAuth authorization server
-    oauth: null,
+    oauth:
+      listOAuthClients().length > 0
+        ? {
+            metadataUrl: `${requestOrigin(req.headers, req.url)}${OAUTH_METADATA_PATH}`,
+          }
+        : null,
     discordBot: { enabled: botUrl !== null, url: botUrl },
     branding: {
       name: SITE_NAME,

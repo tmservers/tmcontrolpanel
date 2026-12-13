@@ -116,7 +116,10 @@ export const matchSettingsBodySchema = z.object({
   filename: z.string().min(1),
 });
 export const scriptSettingsBodySchema = z.object({
-  settings: z.record(z.union([z.string(), z.number(), z.boolean()])),
+  settings: z.record(
+    z.string(),
+    z.union([z.string(), z.number(), z.boolean()]),
+  ),
 });
 export const pauseBodySchema = z.object({ paused: z.boolean() });
 export const mapsBodySchema = z.object({

@@ -5,12 +5,12 @@ import FormElement from "@/components/form/form-element";
 import { Button } from "@/components/ui/button";
 import { Form } from "@/components/ui/form";
 import { getErrorMessage } from "@/lib/utils";
+import { ServerError } from "@/types/responses";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { IconDeviceFloppy, IconEye, IconRotate } from "@tabler/icons-react";
-import { useForm } from "react-hook-form";
+import { Resolver, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { ShowOpponentsSchema, ShowOpponentsSchemaType } from "./game-schema";
-import { ServerError } from "@/types/responses";
 
 export default function ShowOpponentsForm({
   serverId,
@@ -20,7 +20,10 @@ export default function ShowOpponentsForm({
   showOpponents: number;
 }) {
   const showOpponentsForm = useForm<ShowOpponentsSchemaType>({
-    resolver: zodResolver(ShowOpponentsSchema),
+    // z.coerce infers an unknown input; the form values are the parsed output
+    resolver: zodResolver(
+      ShowOpponentsSchema,
+    ) as unknown as Resolver<ShowOpponentsSchemaType>,
     defaultValues: {
       showOpponents,
     },

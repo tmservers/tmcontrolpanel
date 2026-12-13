@@ -134,7 +134,7 @@ export interface PluginDefinition<Config = unknown> {
   // Empty means every mode
   gamemodes?: readonly GameModeType[];
   helpText?: string;
-  configSchema?: z.ZodType<Config, z.ZodTypeDef, unknown>;
+  configSchema?: z.ZodType<Config, unknown>;
   // Game UI modules hidden while loaded, when `enabled` says so for the current config
   hideUiModules?: {
     modules: readonly string[];

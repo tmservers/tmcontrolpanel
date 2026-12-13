@@ -13,7 +13,7 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { IconDeviceFloppy } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
 import { BUILTIN_COMMANDS } from "@tmcontrolpanel/shared";
-import { useForm } from "react-hook-form";
+import { Resolver, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import {
   ServerSettingsSchema,
@@ -36,7 +36,10 @@ export default function SettingsForm({ serverId }: { serverId: string }) {
   const isLoading = !settings;
 
   const form = useForm<ServerSettingsSchemaType>({
-    resolver: zodResolver(ServerSettingsSchema),
+    // z.coerce infers an unknown input; the form values are the parsed output
+    resolver: zodResolver(
+      ServerSettingsSchema,
+    ) as unknown as Resolver<ServerSettingsSchemaType>,
     values: settings,
   });
 

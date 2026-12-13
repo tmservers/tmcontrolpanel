@@ -1,12 +1,9 @@
 import type { ApiErrorBody } from "@tmcontrolpanel/shared";
 import type { FastifyError, FastifyReply, FastifyRequest } from "fastify";
-import { ZodError, type ZodType, type ZodTypeDef } from "zod";
+import { ZodError, type ZodType } from "zod";
 import { AppError, errorMessage } from "../core/errors";
 
-export function parse<T>(
-  schema: ZodType<T, ZodTypeDef, unknown>,
-  value: unknown,
-): T {
+export function parse<T>(schema: ZodType<T, unknown>, value: unknown): T {
   const result = schema.safeParse(value);
   if (result.success) return result.data;
   throw new AppError(

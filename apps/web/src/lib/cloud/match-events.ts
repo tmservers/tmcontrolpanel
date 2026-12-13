@@ -78,7 +78,7 @@ export const matchSetupSchema = z
   .strict();
 export type MatchSetupInput = z.infer<typeof matchSetupSchema>;
 
-export const matchEventSchema = z
+export const matchEventFields = z
   .object({
     // Also the server's name in the game
     name: z.string().trim().min(1, "Name is required").max(75),
@@ -101,22 +101,23 @@ export const matchEventSchema = z
     idleMinutes: z.number().int().min(5).max(120),
     maxOvertimeMinutes: z.number().int().min(0).max(720),
   })
-  .strict()
-  .superRefine((event, ctx) => {
-    const length = Date.parse(event.endsAt) - Date.parse(event.startsAt);
-    if (length <= 0)
-      ctx.addIssue({
-        code: "custom",
-        path: ["endsAt"],
-        message: "The end must be after the start",
-      });
-    else if (length > MAX_EVENT_HOURS * 60 * MINUTE)
-      ctx.addIssue({
-        code: "custom",
-        path: ["endsAt"],
-        message: "An event lasts at most 7 days",
-      });
-  });
+  .strict();
+
+export const matchEventSchema = matchEventFields.superRefine((event, ctx) => {
+  const length = Date.parse(event.endsAt) - Date.parse(event.startsAt);
+  if (length <= 0)
+    ctx.addIssue({
+      code: "custom",
+      path: ["endsAt"],
+      message: "The end must be after the start",
+    });
+  else if (length > MAX_EVENT_HOURS * 60 * MINUTE)
+    ctx.addIssue({
+      code: "custom",
+      path: ["endsAt"],
+      message: "An event lasts at most 7 days",
+    });
+});
 export type MatchEventInput = z.infer<typeof matchEventSchema>;
 
 export interface EventTimes {

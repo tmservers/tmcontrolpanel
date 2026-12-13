@@ -397,7 +397,10 @@ export const hotkeyBindingSchema = z
 
 export const hotkeySettingsSchema = z.object({
   enabled: z.boolean(),
-  bindings: z.record(z.enum(HOTKEY_ACTION_IDS), hotkeyBindingSchema.nullable()),
+  bindings: z.partialRecord(
+    z.enum(HOTKEY_ACTION_IDS),
+    hotkeyBindingSchema.nullable(),
+  ),
 });
 
 export type HotkeySettings = z.infer<typeof hotkeySettingsSchema>;

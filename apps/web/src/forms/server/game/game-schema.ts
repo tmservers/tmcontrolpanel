@@ -17,6 +17,7 @@ export const PlaylistSchema = z.object({
 });
 
 export const ModeScriptSettingsSchema = z.record(
+  z.string(),
   z.union([z.string(), z.number(), z.boolean()]),
 );
 

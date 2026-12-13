@@ -66,17 +66,17 @@ const snapshotPluginSchema = z.object({
   slug: z.string(),
   enabled: z.boolean(),
   version: z.string().nullable(),
-  config: z.record(z.unknown()).nullable(),
+  config: z.record(z.string(), z.unknown()).nullable(),
 });
 export type SnapshotPlugin = z.infer<typeof snapshotPluginSchema>;
 
 export const snapshotDataSchema = z.object({
   version: z.literal(SNAPSHOT_DATA_VERSION),
   // Server options in the settings form's units, without passwords
-  server: z.record(scalar),
+  server: z.record(z.string(), scalar),
   game: z.object({
     script: z.string(),
-    settings: z.record(scalar),
+    settings: z.record(z.string(), scalar),
   }),
   maps: z.array(snapshotMapSchema),
   plugins: z.array(snapshotPluginSchema),

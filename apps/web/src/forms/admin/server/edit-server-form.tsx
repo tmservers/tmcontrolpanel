@@ -12,7 +12,7 @@ import { ServerError } from "@/types/responses";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { IconDeviceFloppy, IconPlus, IconTrash } from "@tabler/icons-react";
 import { UserServerRole } from "@tmcontrolpanel/db";
-import { useFieldArray, useForm } from "react-hook-form";
+import { Resolver, useFieldArray, useForm } from "react-hook-form";
 import { toast } from "sonner";
 import { EditServerSchema, EditServerSchemaType } from "./edit-server-schema";
 
@@ -28,7 +28,10 @@ export default function EditServerForm({
   });
 
   const form = useForm<EditServerSchemaType>({
-    resolver: zodResolver(EditServerSchema),
+    // z.coerce infers an unknown input; the form values are the parsed output
+    resolver: zodResolver(
+      EditServerSchema,
+    ) as unknown as Resolver<EditServerSchemaType>,
     defaultValues: {
       name: server.name,
       description: server.description || undefined,

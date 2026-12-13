@@ -17,10 +17,14 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useCustomDashboards } from "@/hooks/use-custom-dashboards";
+import {
+  useCustomDashboards,
+  useDashboardServers,
+} from "@/hooks/use-custom-dashboards";
 import { queryKeys } from "@/lib/api-client/query";
 import { getErrorMessage } from "@/lib/utils";
 import { routes } from "@/routes";
+import type { CustomDashboardSummary } from "@/services/database/custom-dashboards";
 import { ServerError } from "@/types/responses";
 import {
   IconCopy,
@@ -33,9 +37,10 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import DashboardNameModal from "./dashboard-name-modal";
+import { DashboardPreview } from "./dashboard-preview";
 import { useDashboardShell } from "./dashboard-shell";
 
 export const dashboardPath = (id: string) =>
@@ -78,12 +83,15 @@ export function CreateDashboardButton() {
 
 function DashboardCard({
   dashboard,
+  serverNames,
 }: {
-  dashboard: { id: string; name: string; widgetCount: number; updatedAt: Date };
+  dashboard: CustomDashboardSummary;
+  serverNames: Map<string, string>;
 }) {
   const invalidate = useInvalidateDashboards();
   const [renameOpen, setRenameOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const serverCount = new Set(dashboard.widgets.map((w) => w.serverId)).size;
 
   const rename = async (name: string) => {
     const { error } = await renameCustomDashboard(dashboard.id, name);
@@ -119,47 +127,63 @@ function DashboardCard({
   };
 
   return (
-    <Card className="flex-row items-center gap-3 p-4">
-      <IconLayoutDashboard className="size-6 shrink-0 text-muted-foreground" />
+    <Card className="gap-3 p-3">
+      {/* Same target as the name link, so keep it out of the tab order */}
       <Link
         href={dashboardPath(dashboard.id)}
-        className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        tabIndex={-1}
+        aria-hidden
+        className="rounded-md transition-opacity hover:opacity-80"
       >
-        <span className="truncate text-sm font-medium">{dashboard.name}</span>
-        <span className="text-xs text-muted-foreground">
-          {dashboard.widgetCount}{" "}
-          {dashboard.widgetCount === 1 ? "widget" : "widgets"} · updated{" "}
-          {new Date(dashboard.updatedAt).toLocaleDateString()}
-        </span>
+        <DashboardPreview
+          widgets={dashboard.widgets}
+          serverNames={serverNames}
+          className="h-36"
+        />
       </Link>
-      <DropdownMenu>
-        <DropdownMenuTrigger asChild>
-          <Button
-            variant="ghost"
-            size="icon"
-            aria-label={`Actions for ${dashboard.name}`}
-          >
-            <IconDots />
-          </Button>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end">
-          <DropdownMenuItem onSelect={() => setRenameOpen(true)}>
-            <IconPencil />
-            Rename
-          </DropdownMenuItem>
-          <DropdownMenuItem onSelect={duplicate}>
-            <IconCopy />
-            Duplicate
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            variant="destructive"
-            onSelect={() => setDeleteOpen(true)}
-          >
-            <IconTrash />
-            Delete
-          </DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <div className="flex items-center gap-2">
+        <Link
+          href={dashboardPath(dashboard.id)}
+          className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <span className="truncate text-sm font-medium">{dashboard.name}</span>
+          <span className="text-xs text-muted-foreground">
+            {dashboard.widgetCount}{" "}
+            {dashboard.widgetCount === 1 ? "widget" : "widgets"}
+            {serverCount > 0 &&
+              ` on ${serverCount} ${serverCount === 1 ? "server" : "servers"}`}{" "}
+            · updated {new Date(dashboard.updatedAt).toLocaleDateString()}
+          </span>
+        </Link>
+        <DropdownMenu>
+          <DropdownMenuTrigger asChild>
+            <Button
+              variant="ghost"
+              size="icon"
+              aria-label={`Actions for ${dashboard.name}`}
+            >
+              <IconDots />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            <DropdownMenuItem onSelect={() => setRenameOpen(true)}>
+              <IconPencil />
+              Rename
+            </DropdownMenuItem>
+            <DropdownMenuItem onSelect={duplicate}>
+              <IconCopy />
+              Duplicate
+            </DropdownMenuItem>
+            <DropdownMenuItem
+              variant="destructive"
+              onSelect={() => setDeleteOpen(true)}
+            >
+              <IconTrash />
+              Delete
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
       <Modal isOpen={renameOpen} setIsOpen={setRenameOpen}>
         <DashboardNameModal
           title="Rename dashboard"
@@ -188,6 +212,11 @@ export function DashboardList() {
   const { exit } = useDashboardShell();
   useEffect(() => exit(), [exit]);
   const { data, isPending, error, refetch } = useCustomDashboards();
+  const { data: servers } = useDashboardServers();
+  const serverNames = useMemo(
+    () => new Map((servers ?? []).map((s) => [s.id, s.name])),
+    [servers],
+  );
 
   if (isPending) {
     return (
@@ -198,7 +227,7 @@ export function DashboardList() {
       >
         <span className="sr-only">Loading dashboards</span>
         {[0, 1, 2].map((i) => (
-          <Skeleton key={i} className="h-20" />
+          <Skeleton key={i} className="h-52" />
         ))}
       </div>
     );
@@ -235,7 +264,11 @@ export function DashboardList() {
   return (
     <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
       {data.map((dashboard) => (
-        <DashboardCard key={dashboard.id} dashboard={dashboard} />
+        <DashboardCard
+          key={dashboard.id}
+          dashboard={dashboard}
+          serverNames={serverNames}
+        />
       ))}
     </div>
   );

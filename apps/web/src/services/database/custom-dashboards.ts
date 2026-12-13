@@ -1,6 +1,7 @@
 import { doServerActionWithAuth } from "@/lib/actions";
 import {
   type DashboardLayout,
+  type DashboardWidget,
   readDashboardLayout,
 } from "@/lib/custom-dashboards";
 import { getClient } from "@/lib/dbclient";
@@ -11,6 +12,8 @@ export interface CustomDashboardSummary {
   id: string;
   name: string;
   widgetCount: number;
+  // For the preview on the dashboards page
+  widgets: DashboardWidget[];
   updatedAt: Date;
 }
 
@@ -61,12 +64,16 @@ export async function getCustomDashboards(): Promise<
       select: dashboardSelect,
       orderBy: { updatedAt: "desc" },
     });
-    return rows.map((row) => ({
-      id: row.id,
-      name: row.name,
-      widgetCount: readDashboardLayout(row.layout).widgets.length,
-      updatedAt: row.updatedAt,
-    }));
+    return rows.map((row) => {
+      const { widgets } = readDashboardLayout(row.layout);
+      return {
+        id: row.id,
+        name: row.name,
+        widgetCount: widgets.length,
+        widgets,
+        updatedAt: row.updatedAt,
+      };
+    });
   });
 }
 

@@ -52,6 +52,7 @@ const SERVER_PAGE_ROUTES = {
 
 const PANEL_ROUTES = {
   "nav.dashboard": routes.dashboard,
+  "nav.dashboards": routes.dashboards.index,
   "nav.players": routes.players,
   "nav.plugins": routes.plugins.index,
   "nav.settings": routes.settings,
@@ -91,9 +92,13 @@ const SERVER_ACTIONS = {
 
 type ServerActionId = keyof typeof SERVER_ACTIONS;
 
+type PageHandlers = Partial<Record<HotkeyActionId, () => void>>;
+
 interface HotkeysContextType {
   bindings: Record<HotkeyActionId, string | null>;
   enabled: boolean;
+  // Page-specific actions; an action is only available while a handler is registered
+  registerPageHandlers: (handlers: PageHandlers) => () => void;
   openPalette: (mode: PaletteMode) => void;
   openHelp: () => void;
 }
@@ -168,6 +173,19 @@ export function HotkeysProvider({ children }: { children: React.ReactNode }) {
   const [palette, setPalette] = useState<PaletteMode | null>(null);
   const [helpOpen, setHelpOpen] = useState(false);
   const [confirm, setConfirm] = useState<ServerActionId | null>(null);
+  const [pageHandlers, setPageHandlers] = useState<PageHandlers>({});
+
+  const registerPageHandlers = useCallback((handlers: PageHandlers) => {
+    setPageHandlers((prev) => ({ ...prev, ...handlers }));
+    return () =>
+      setPageHandlers((prev) => {
+        const next = { ...prev };
+        for (const id of Object.keys(handlers) as HotkeyActionId[]) {
+          if (next[id] === handlers[id]) delete next[id];
+        }
+        return next;
+      });
+  }, []);
 
   const enabled = settings?.enabled ?? true;
   const bindings = useMemo(() => resolveBindings(settings), [settings]);
@@ -214,6 +232,7 @@ export function HotkeysProvider({ children }: { children: React.ReactNode }) {
 
   const isActionAvailable = useCallback(
     (id: HotkeyActionId): boolean => {
+      if (id.startsWith("dashboard.")) return !!pageHandlers[id];
       if (id in SERVER_PAGE_ROUTES) {
         return !!serverPageUrl(id as keyof typeof SERVER_PAGE_ROUTES);
       }
@@ -232,7 +251,7 @@ export function HotkeysProvider({ children }: { children: React.ReactNode }) {
           return true;
       }
     },
-    [serverPageUrl, session, servers.length, canRunServerActions],
+    [serverPageUrl, session, servers.length, canRunServerActions, pageHandlers],
   );
 
   // Reads the live pause state so Shift+P can pause or resume
@@ -260,6 +279,10 @@ export function HotkeysProvider({ children }: { children: React.ReactNode }) {
 
   const runAction = useCallback(
     (id: HotkeyActionId) => {
+      if (id.startsWith("dashboard.")) {
+        pageHandlers[id]?.();
+        return;
+      }
       if (id in SERVER_PAGE_ROUTES) {
         const url = serverPageUrl(id as keyof typeof SERVER_PAGE_ROUTES);
         if (url) router.push(url);
@@ -317,6 +340,7 @@ export function HotkeysProvider({ children }: { children: React.ReactNode }) {
       adjacentServerUrl,
       canRunServerActions,
       confirmPause,
+      pageHandlers,
     ],
   );
 
@@ -406,10 +430,11 @@ export function HotkeysProvider({ children }: { children: React.ReactNode }) {
     () => ({
       bindings,
       enabled,
+      registerPageHandlers,
       openPalette: (mode: PaletteMode) => setPalette(mode),
       openHelp: () => setHelpOpen(true),
     }),
-    [bindings, enabled],
+    [bindings, enabled, registerPageHandlers],
   );
 
   return (
@@ -446,4 +471,27 @@ export function HotkeysProvider({ children }: { children: React.ReactNode }) {
       />
     </HotkeysContext.Provider>
   );
+}
+
+// Registers page-specific hotkey handlers while the calling component is mounted.
+// Pass undefined for an action the page can't run right now, so it drops out of the palette.
+export function usePageHotkeys(
+  handlers: Partial<Record<HotkeyActionId, (() => void) | undefined>>,
+) {
+  const { registerPageHandlers } = useHotkeys();
+  const latest = useRef(handlers);
+  latest.current = handlers;
+  const ids = (Object.keys(handlers) as HotkeyActionId[])
+    .filter((id) => handlers[id])
+    .sort()
+    .join(",");
+
+  useEffect(() => {
+    if (!ids) return;
+    const stable: PageHandlers = {};
+    for (const id of ids.split(",") as HotkeyActionId[]) {
+      stable[id] = () => latest.current[id]?.();
+    }
+    return registerPageHandlers(stable);
+  }, [ids, registerPageHandlers]);
 }

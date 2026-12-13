@@ -2,7 +2,7 @@ import { z } from "zod";
 
 // Hotkey definitions, binding parsing and matching. Safe for browser and server.
 
-export type HotkeyCategory = "general" | "navigation" | "server";
+export type HotkeyCategory = "general" | "navigation" | "server" | "dashboard";
 
 export const HOTKEY_ACTIONS = [
   // General
@@ -42,6 +42,12 @@ export const HOTKEY_ACTIONS = [
     category: "navigation",
     label: "Go to dashboard",
     defaultBinding: "g d",
+  },
+  {
+    id: "nav.dashboards",
+    category: "navigation",
+    label: "Go to custom dashboards",
+    defaultBinding: "g b",
   },
   {
     id: "nav.players",
@@ -158,6 +164,49 @@ export const HOTKEY_ACTIONS = [
     label: "Resume the match",
     defaultBinding: "shift+u",
   },
+  // Only on a custom dashboard page; the page registers the handlers
+  {
+    id: "dashboard.prev",
+    category: "dashboard",
+    label: "Previous dashboard",
+    defaultBinding: "{",
+  },
+  {
+    id: "dashboard.next",
+    category: "dashboard",
+    label: "Next dashboard",
+    defaultBinding: "}",
+  },
+  {
+    id: "dashboard.expand",
+    category: "dashboard",
+    label: "Expand or collapse the dashboard",
+    defaultBinding: "e",
+  },
+  {
+    id: "dashboard.fullscreen",
+    category: "dashboard",
+    label: "Toggle dashboard fullscreen",
+    defaultBinding: "f",
+  },
+  {
+    id: "dashboard.edit",
+    category: "dashboard",
+    label: "Edit the dashboard layout",
+    defaultBinding: "shift+e",
+  },
+  {
+    id: "dashboard.addWidget",
+    category: "dashboard",
+    label: "Add a widget",
+    defaultBinding: "a",
+  },
+  {
+    id: "dashboard.save",
+    category: "dashboard",
+    label: "Save the dashboard layout",
+    defaultBinding: "mod+s",
+  },
 ] as const satisfies readonly {
   id: string;
   category: HotkeyCategory;
@@ -172,6 +221,7 @@ export const HOTKEY_CATEGORY_LABELS: Record<HotkeyCategory, string> = {
   general: "General",
   navigation: "Panel pages",
   server: "Current server",
+  dashboard: "Custom dashboard",
 };
 
 export const HOTKEY_ACTION_IDS = HOTKEY_ACTIONS.map((a) => a.id) as [

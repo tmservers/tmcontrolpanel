@@ -1,6 +1,7 @@
 "use client";
 
 import { saveCustomDashboardLayout } from "@/actions/database/custom-dashboards";
+import { usePageHotkeys } from "@/components/hotkeys/hotkeys-provider";
 import Modal from "@/components/modals/modal";
 import { Button } from "@/components/ui/button";
 import { useDashboardServers } from "@/hooks/use-custom-dashboards";
@@ -175,6 +176,21 @@ export function DashboardEditor({
     ),
     [serverById, isEditing, serversLoading],
   );
+
+  usePageHotkeys({
+    "dashboard.expand": () =>
+      fullscreen.mode === "window"
+        ? fullscreen.exit()
+        : fullscreen.enter("window"),
+    "dashboard.fullscreen": () =>
+      fullscreen.mode === "screen"
+        ? fullscreen.exit()
+        : fullscreen.enter("screen"),
+    "dashboard.edit": canEdit && !editing ? () => setEditing(true) : undefined,
+    "dashboard.addWidget":
+      isEditing && !saving ? () => setAddOpen(true) : undefined,
+    "dashboard.save": isEditing && dirty && !saving ? save : undefined,
+  });
 
   const stacked = [...draft].sort((a, b) => a.y - b.y || a.x - b.x);
 

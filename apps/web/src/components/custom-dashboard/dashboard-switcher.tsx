@@ -1,5 +1,6 @@
 "use client";
 
+import { usePageHotkeys } from "@/components/hotkeys/hotkeys-provider";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,6 +17,7 @@ import {
   IconLayoutDashboard,
 } from "@tabler/icons-react";
 import { useRouter } from "next/navigation";
+import { useMemo } from "react";
 import { useDashboardShell } from "./dashboard-shell";
 
 const detailPath = (id: string) =>
@@ -31,7 +33,12 @@ export function DashboardSwitcher({
 }) {
   const router = useRouter();
   const { dirtyRef } = useDashboardShell();
-  const { data: dashboards, isPending, error } = useCustomDashboards();
+  const { data, isPending, error } = useCustomDashboards();
+  // By name, so the order (and prev/next) doesn't shuffle whenever one is saved
+  const dashboards = useMemo(
+    () => data && [...data].sort((a, b) => a.name.localeCompare(b.name)),
+    [data],
+  );
 
   const go = (path: string) => {
     if (
@@ -42,6 +49,19 @@ export function DashboardSwitcher({
     }
     router.push(path);
   };
+
+  const step = (delta: 1 | -1) => {
+    if (!dashboards) return;
+    const index = dashboards.findIndex((d) => d.id === currentId);
+    const n = dashboards.length;
+    const next = dashboards[(((index + delta) % n) + n) % n];
+    if (next && next.id !== currentId) go(detailPath(next.id));
+  };
+  const canStep = (dashboards?.length ?? 0) > 1;
+  usePageHotkeys({
+    "dashboard.prev": canStep ? () => step(-1) : undefined,
+    "dashboard.next": canStep ? () => step(1) : undefined,
+  });
 
   return (
     <DropdownMenu>

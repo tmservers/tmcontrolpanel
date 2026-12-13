@@ -114,6 +114,7 @@ export function serverRecord(
     user: "SuperAdmin",
     password: "secret",
     enableHelpCommand: true,
+    disabledCommands: [],
     recordEvents: false,
     chatLog: { enabled: false, retentionDays: 30 },
     theme: DEFAULT_THEME,

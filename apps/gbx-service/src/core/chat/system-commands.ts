@@ -66,7 +66,7 @@ export class SystemCommands {
             this.options.services!.isAdmin(this.options.serverId, login),
           ))
         ) {
-          await reply(login, `/${name} is only available to server admins.`);
+          await reply(login, `Only server admins can use /${name}.`);
           return true;
         }
       }

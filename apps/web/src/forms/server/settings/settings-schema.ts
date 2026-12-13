@@ -1,3 +1,4 @@
+import { BUILTIN_COMMANDS } from "@tmcontrolpanel/shared";
 import { z } from "zod";
 
 export const ServerSettingsSchema = z.object({
@@ -44,6 +45,9 @@ export const ServerSettingsSchema = z.object({
   profileSkins: z.boolean(),
 
   enableHelpCommand: z.boolean().optional(),
+  // On: the linked server controller decides and disabledCommands is only shown
+  autoDisableCommands: z.boolean().optional(),
+  disabledCommands: z.array(z.enum(BUILTIN_COMMANDS)).optional(),
   recordEvents: z.boolean().optional(),
   chatLogEnabled: z.boolean().optional(),
   chatLogRetentionDays: z.coerce

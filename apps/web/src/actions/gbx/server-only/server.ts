@@ -5,6 +5,7 @@ import { getClient } from "@/lib/dbclient";
 import { getGbxClient, publishServerEvent } from "@/lib/gbx-service";
 import { getLogger } from "@/lib/logger";
 import { ServerError } from "@/types/responses";
+import { Prisma } from "@tmcontrolpanel/db";
 import { serverPermissions } from "@tmcontrolpanel/shared";
 import "server-only";
 import { logAudit } from "../../database/server-only/audit-logs";
@@ -29,12 +30,21 @@ export async function saveServerSettingsAs(
 
   const {
     enableHelpCommand,
+    autoDisableCommands,
+    disabledCommands,
     recordEvents,
     chatLogEnabled,
     chatLogRetentionDays,
   } = serverSettings;
+  // Null follows the linked server controller
+  const storedCommands = autoDisableCommands
+    ? Prisma.DbNull
+    : autoDisableCommands === false
+      ? disabledCommands
+      : undefined;
   if (
     enableHelpCommand !== undefined ||
+    storedCommands !== undefined ||
     recordEvents !== undefined ||
     chatLogEnabled !== undefined ||
     chatLogRetentionDays !== undefined
@@ -44,6 +54,7 @@ export async function saveServerSettingsAs(
       where: { id: serverId },
       data: {
         enableHelpCommand,
+        disabledCommands: storedCommands,
         recordEvents,
         chatLogEnabled,
         chatLogRetentionDays,

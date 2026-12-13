@@ -30,7 +30,6 @@ export interface CommandRow {
   usage: string;
   description: string;
   source: string;
-  staff: boolean;
 }
 
 export interface CommandsWindowData {
@@ -177,7 +176,6 @@ export class CommandsWindows {
         usage: entry.usage,
         description: shortDescription(entry.description),
         source: entry.source,
-        staff: entry.kind === "staff",
       })),
       pager: page,
       actions: {

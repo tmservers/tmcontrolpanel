@@ -1,3 +1,4 @@
+import { Prisma } from "@tmcontrolpanel/db";
 import { serverPermissions } from "@tmcontrolpanel/shared";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
@@ -431,6 +432,46 @@ describe("actor-based cores", () => {
       "server.plugins.enable",
       { slug: "demo" },
     );
+  });
+});
+
+describe("saveServerSettingsAs disabled commands", () => {
+  const stored = async (settings: object) => {
+    await saveServerSettingsAs(adminActor(), serverId, {
+      defaultOptions: {
+        NextCallVoteTimeOut: 1,
+        CallVoteRatio: 50,
+        DisableHorns: false,
+        DisableServiceAnnounces: false,
+      },
+      ...settings,
+    } as never);
+    return mocks.dbUpdateServer.mock.calls[0]?.[0].data.disabledCommands;
+  };
+
+  beforeEach(() => {
+    mocks.dbUpdateServer.mockResolvedValue({});
+    mocks.multicall.mockResolvedValue([true, true, true, true]);
+  });
+
+  it("stores null in automatic mode", async () => {
+    expect(
+      await stored({ autoDisableCommands: true, disabledCommands: ["//skip"] }),
+    ).toBe(Prisma.DbNull);
+  });
+
+  it("stores the list otherwise", async () => {
+    expect(
+      await stored({
+        autoDisableCommands: false,
+        disabledCommands: ["//skip"],
+      }),
+    ).toEqual(["//skip"]);
+  });
+
+  it("leaves the column alone when the mode is not given", async () => {
+    expect(await stored({ enableHelpCommand: true })).toBeUndefined();
+    expect(mocks.dbUpdateServer).toHaveBeenCalledTimes(1);
   });
 });
 

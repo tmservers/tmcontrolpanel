@@ -586,6 +586,28 @@ describe("chat", () => {
     );
   });
 
+  it("never runs the server's own messages as commands", async () => {
+    const h = await createHarness({ players: [player("p1")] });
+    const chat = vi.fn();
+    h.runtime.events.on("playerChat", chat);
+    const replies = () =>
+      h.session.callsTo("ChatSendServerMessageToLogin").length;
+
+    await h.chat("p1", "//pause");
+    expect(replies()).toBe(1);
+
+    // The dedicated server echoes its own messages back with uid 0
+    await h.callback("ManiaPlanet.PlayerChat", [
+      0,
+      "server-login",
+      "//pause",
+      false,
+      0,
+    ]);
+    expect(replies()).toBe(1);
+    expect(chat).toHaveBeenCalledTimes(2);
+  });
+
   it("re-sends chat in the configured format with manual routing", async () => {
     const h = await createHarness({
       players: [player("p1")],
@@ -602,6 +624,29 @@ describe("chat", () => {
       "<Nick p1> gg",
     ]);
   });
+
+  it.each(["<{nickName}> {message}", ""])(
+    "never routes the server's own messages (format %j)",
+    async (messageFormat) => {
+      const h = await createHarness({
+        server: {
+          chat: { ...serverRecord().chat, manualRouting: true, messageFormat },
+        },
+      });
+      const sent = () =>
+        h.session.callsTo("ChatSendServerMessage").length +
+        h.session.callsTo("ChatForwardToLogin").length;
+      const before = sent();
+      await h.callback("ManiaPlanet.PlayerChat", [
+        0,
+        "server-login",
+        "<Nick p1> gg",
+        false,
+        0,
+      ]);
+      expect(sent()).toBe(before);
+    },
+  );
 
   it("forwards unformatted chat with manual routing and no format", async () => {
     const h = await createHarness({

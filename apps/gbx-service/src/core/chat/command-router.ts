@@ -4,6 +4,7 @@ import {
   version as appVersion,
 } from "../../../../../package.json";
 import type { Logger } from "../logger";
+import { STAFF_COMMANDS } from "./staff-commands";
 import { SYSTEM_COMMAND_HELP } from "./system-commands";
 
 export type CommandHandler = (args: string[], login: string) => unknown;
@@ -41,6 +42,8 @@ export class CommandRouter {
     ) => Promise<boolean>,
     // Native commands that are only there when configured, such as Codriver's /co
     private readonly extraHelp: () => Record<string, string> = () => ({}),
+    // Built-in commands that are off in chat, by name as typed, e.g. "//skip"
+    private readonly isDisabled: (command: string) => boolean = () => false,
   ) {}
 
   register(name: string, handler: CommandHandler, owner?: string): () => void {
@@ -87,7 +90,10 @@ export class CommandRouter {
     const command = parseCommand(text);
     if (!command) return false;
 
-    await this.execute(command.name, command.args, login);
+    // A server controller may answer a disabled command, so only plugins get it here
+    if (this.isDisabled(`/${command.name}`))
+      await this.runPlugins(command.name, command.args, login);
+    else await this.execute(command.name, command.args, login);
     return true;
   }
 
@@ -117,46 +123,72 @@ export class CommandRouter {
     if (await this.systemCommand?.(command.name, login, command.args))
       return { handled: true, source: "builtin" };
 
+    const handled = await this.runPlugins(command.name, command.args, login);
+    return { handled, source: handled ? "plugin" : null };
+  }
+
+  private async runPlugins(
+    name: string,
+    args: string[],
+    login: string,
+  ): Promise<boolean> {
     // Handlers run concurrently; one slow or failing handler never blocks the others
-    const handlers = [...(this.handlers.get(command.name) ?? [])];
+    const handlers = [...(this.handlers.get(name) ?? [])];
     await Promise.all(
       handlers.map(async (handler) => {
         try {
-          await handler(command.args, login);
+          await handler(args, login);
         } catch (error) {
           this.log.error(
-            { err: error, command: command.name, login },
+            { err: error, command: name, login },
             "Chat command handler failed",
           );
         }
       }),
     );
-
-    return {
-      handled: handlers.length > 0,
-      source: handlers.length ? "plugin" : null,
-    };
+    return handlers.length > 0;
   }
 
   private async handleHelp(args: string[], login: string): Promise<void> {
     const { enabled, provider } = this.help();
     if (!enabled) return;
 
-    const native = { ...SYSTEM_COMMAND_HELP, ...this.extraHelp() };
+    const native = Object.fromEntries(
+      Object.entries({
+        version: "shows the control panel app version",
+        ...SYSTEM_COMMAND_HELP,
+        ...this.extraHelp(),
+      }).filter(([name]) => !this.isDisabled(`/${name}`)),
+    );
+    const topic = args[0]?.toLowerCase();
     const text =
-      args.length === 0
-        ? "Native commands: /version, " +
-          Object.keys(native)
-            .map((name) => `/${name}`)
-            .join(", ") +
-          ". Staff commands start with //, see /commands. To get help for a specific plugin, use /help <plugin>. Available plugins: " +
-          provider.pluginNames().join(", ")
-        : args[0].toLowerCase() === "version"
-          ? "/version: shows the control panel app version."
-          : Object.hasOwn(native, args[0].toLowerCase())
-            ? `/${args[0].toLowerCase()}: ${native[args[0].toLowerCase()]}.`
-            : provider.helpText(args[0]);
+      topic === undefined
+        ? [
+            this.nativeHelp(Object.keys(native)),
+            this.staffHelp("commands" in native),
+            "To get help for a specific plugin, use /help <plugin>. Available plugins: " +
+              provider.pluginNames().join(", "),
+          ]
+            .filter(Boolean)
+            .join(" ")
+        : Object.hasOwn(native, topic)
+          ? `/${topic}: ${native[topic]}.`
+          : provider.helpText(args[0]);
 
     await this.reply(login, text);
+  }
+
+  private nativeHelp(names: string[]): string {
+    return names.length
+      ? `Native commands: ${names.map((name) => `/${name}`).join(", ")}.`
+      : "";
+  }
+
+  private staffHelp(hasWindow: boolean): string {
+    if (
+      Object.keys(STAFF_COMMANDS).every((name) => this.isDisabled(`//${name}`))
+    )
+      return "";
+    return `Staff commands start with //${hasWindow ? ", see /commands" : ""}.`;
   }
 }

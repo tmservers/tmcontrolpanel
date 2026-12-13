@@ -12,12 +12,18 @@ import { ServerError } from "@/types/responses";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { IconDeviceFloppy } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
+import { BUILTIN_COMMANDS } from "@tmcontrolpanel/shared";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import {
   ServerSettingsSchema,
   ServerSettingsSchemaType,
 } from "./settings-schema";
+
+const commandOptions = BUILTIN_COMMANDS.map((command) => ({
+  label: command,
+  value: command,
+}));
 
 export default function SettingsForm({ serverId }: { serverId: string }) {
   const { data: settings, error: loadError } = useQuery({
@@ -33,6 +39,8 @@ export default function SettingsForm({ serverId }: { serverId: string }) {
     resolver: zodResolver(ServerSettingsSchema),
     values: settings,
   });
+
+  const autoDisableCommands = form.watch("autoDisableCommands");
 
   useQueryErrorToast(loadError, "Failed to load settings");
 
@@ -54,7 +62,7 @@ export default function SettingsForm({ serverId }: { serverId: string }) {
   if (isLoading) {
     return (
       <div className="gap-6 lg:gap-x-8 2xl:gap-x-16 grid items-start lg:grid-flow-col lg:grid-rows-[repeat(9,auto)] 2xl:grid-rows-[repeat(6,auto)]">
-        {Array.from({ length: 21 }).map((_, index) => (
+        {Array.from({ length: 23 }).map((_, index) => (
           <FormElementSkeleton key={index} />
         ))}
       </div>
@@ -234,6 +242,26 @@ export default function SettingsForm({ serverId }: { serverId: string }) {
             label="Enable Help Command"
             description="Enable the help command for plugins."
             type="checkbox"
+          />
+
+          <FormElement
+            name={"autoDisableCommands"}
+            tooltip="Without this, a command like //skip runs twice: once by the panel and once by the controller. Turn it off to choose the commands yourself, for example when your controller isn't linked to the panel."
+            label="Avoid Duplicate Commands"
+            description="Turn off the panel's chat commands that the linked server controller also has."
+            type="checkbox"
+          />
+
+          <FormElement
+            name={"disabledCommands"}
+            label="Disabled Chat Commands"
+            description="The panel ignores these in chat. Commands of plugins and server controllers keep working."
+            placeholder="None"
+            options={commandOptions}
+            className="w-full min-w-64"
+            type="multi-select"
+            max={4}
+            isDisabled={autoDisableCommands}
           />
 
           <FormElement

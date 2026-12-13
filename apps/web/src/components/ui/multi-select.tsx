@@ -239,7 +239,7 @@ export const MultiSelect = React.forwardRef<
                       >
                         {IconComponent && <IconComponent className="size-3" />}
                         {option?.label}
-                        {isRemovable && (
+                        {isRemovable && !props.disabled && (
                           <XCircle
                             className="size-3 cursor-pointer"
                             onClick={(event) => {

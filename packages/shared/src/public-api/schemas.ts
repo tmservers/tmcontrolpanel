@@ -204,7 +204,8 @@ const settingsShape = {
   downloadRate: z.int().meta({ description: "Kbps" }),
   uploadRate: z.int().meta({ description: "Kbps" }),
   helpCommand: z.boolean().meta({
-    description: "Whether the panel's /help chat command is on",
+    description:
+      "Whether the panel's /help chat command is on; it can also be off because a server controller has it",
   }),
 };
 

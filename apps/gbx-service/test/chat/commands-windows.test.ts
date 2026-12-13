@@ -100,12 +100,12 @@ describe("CommandsWindows", () => {
     await click(h, "p1", "filter-staff");
     let data = h.windows.dataFor("p1")!;
     expect(data.rows.map((r) => r.usage)).toHaveLength(8);
-    expect(data.rows.every((r) => r.staff)).toBe(true);
+    expect(data.rows.every((r) => r.usage.startsWith("//"))).toBe(true);
     expect(data.pager.page).toBe(1);
     await click(h, "p1", "filter-plugin");
     data = h.windows.dataFor("p1")!;
     expect(data.rows).toEqual([
-      { usage: "/pause", description: "", source: "Pauser", staff: false },
+      { usage: "/pause", description: "", source: "Pauser" },
     ]);
   });
 

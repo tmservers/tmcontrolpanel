@@ -73,7 +73,7 @@ export function GuidesIndex({ groups }: { groups: GuideGroup[] }) {
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {guides.map((g) => (
               <Link key={g.slug} href={g.href} className="group">
-                <Card className="h-full transition-colors group-hover:border-primary/50 group-hover:bg-muted/40">
+                <Card className="h-full py-(--card-spacing) transition-colors group-hover:ring-primary/50 group-hover:bg-muted/40">
                   <CardHeader>
                     <CardTitle className="flex items-start gap-2 font-heading text-base">
                       {g.title}

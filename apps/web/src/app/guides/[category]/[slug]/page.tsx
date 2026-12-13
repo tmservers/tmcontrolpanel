@@ -188,7 +188,7 @@ export default async function GuidePage({ params }: Props) {
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 {related.map((g) => (
                   <Link key={g.slug} href={g.href} className="group">
-                    <Card className="h-full transition-colors group-hover:border-primary/50 group-hover:bg-muted/40">
+                    <Card className="h-full py-(--card-spacing) transition-colors group-hover:ring-primary/50 group-hover:bg-muted/40">
                       <CardHeader>
                         <CardTitle className="font-heading text-base">
                           {g.title}

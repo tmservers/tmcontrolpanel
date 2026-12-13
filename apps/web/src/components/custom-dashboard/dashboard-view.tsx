@@ -64,6 +64,7 @@ export function DashboardView({ dashboardId }: { dashboardId: string }) {
       <DashboardEditor
         key={data.id}
         dashboardId={data.id}
+        name={data.name}
         initialLayout={data.layout}
       />
     </div>

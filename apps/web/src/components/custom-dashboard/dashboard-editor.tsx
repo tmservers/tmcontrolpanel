@@ -4,6 +4,7 @@ import { saveCustomDashboardLayout } from "@/actions/database/custom-dashboards"
 import Modal from "@/components/modals/modal";
 import { Button } from "@/components/ui/button";
 import { useDashboardServers } from "@/hooks/use-custom-dashboards";
+import { useFullscreen } from "@/hooks/use-fullscreen";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { queryKeys } from "@/lib/api-client/query";
 import {
@@ -12,13 +13,17 @@ import {
   type DashboardWidget,
   type DashboardWidgetType,
 } from "@/lib/custom-dashboards";
-import { getErrorMessage } from "@/lib/utils";
+import { cn, getErrorMessage } from "@/lib/utils";
 import { LiveServersProvider } from "@/providers/live-servers-provider";
 import { useServers } from "@/providers/servers-provider";
 import { ServerError } from "@/types/responses";
 import {
+  IconArrowsMaximize,
+  IconArrowsMinimize,
   IconDeviceFloppy,
   IconLayoutGrid,
+  IconMaximize,
+  IconMinimize,
   IconPencil,
   IconPlus,
   IconX,
@@ -38,9 +43,11 @@ const serialize = (widgets: DashboardWidget[]) =>
 
 export function DashboardEditor({
   dashboardId,
+  name,
   initialLayout,
 }: {
   dashboardId: string;
+  name: string;
   initialLayout: DashboardLayout;
 }) {
   const queryClient = useQueryClient();
@@ -55,6 +62,7 @@ export function DashboardEditor({
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
+  const fullscreen = useFullscreen();
 
   const dirty = editing && serialize(draft) !== serialize(saved);
 
@@ -166,8 +174,18 @@ export function DashboardEditor({
 
   return (
     <LiveServersProvider serverIds={liveServerIds}>
-      <div className="flex flex-col gap-4">
+      <div
+        className={cn(
+          "flex flex-col gap-4",
+          // Below dialogs and popovers (z-50) so they still open on top
+          fullscreen.active &&
+            "fixed inset-0 z-40 overflow-auto bg-background p-4",
+        )}
+      >
         <div className="flex flex-wrap items-center gap-2">
+          {fullscreen.active && (
+            <h1 className="mr-2 truncate text-lg font-semibold">{name}</h1>
+          )}
           {isEditing ? (
             <>
               <Modal isOpen={addOpen} setIsOpen={setAddOpen}>
@@ -203,6 +221,53 @@ export function DashboardEditor({
               Editing needs a larger screen. Widgets are stacked here.
             </p>
           )}
+          <div className={cn("flex gap-2", !isEditing && "ml-auto")}>
+            {/* Each mode's exit button takes the place of the button that entered it */}
+            {fullscreen.mode === "window" ? (
+              <Button
+                variant="outline"
+                collapse="sm"
+                aria-label="Collapse"
+                onClick={fullscreen.exit}
+              >
+                <IconArrowsMinimize />
+                Collapse
+              </Button>
+            ) : (
+              !fullscreen.active && (
+                <Button
+                  variant="outline"
+                  collapse="sm"
+                  aria-label="Expand to fill the window"
+                  onClick={() => fullscreen.enter("window")}
+                >
+                  <IconArrowsMaximize />
+                  Expand
+                </Button>
+              )
+            )}
+            {fullscreen.mode === "screen" ? (
+              <Button
+                variant="outline"
+                collapse="sm"
+                aria-label="Exit fullscreen"
+                onClick={fullscreen.exit}
+              >
+                <IconMinimize />
+                Exit fullscreen
+              </Button>
+            ) : (
+              <Button
+                variant="outline"
+                collapse="sm"
+                aria-label="Fullscreen"
+                onClick={() => fullscreen.enter("screen")}
+              >
+                <IconMaximize />
+                Fullscreen
+              </Button>
+            )}
+          </div>
         </div>
 
         {draft.length === 0 ? (

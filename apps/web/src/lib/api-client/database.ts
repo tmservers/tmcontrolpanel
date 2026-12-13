@@ -1,6 +1,7 @@
 import type * as Account from "@/services/database/account";
 import type * as ApiKeys from "@/services/database/api-keys";
 import type * as ChatMessages from "@/services/database/chat-messages";
+import type * as CustomDashboards from "@/services/database/custom-dashboards";
 import type * as Ecircuitmania from "@/services/database/ecircuitmania";
 import type * as GroupBans from "@/services/database/group-bans";
 import type * as Maps from "@/services/database/maps";
@@ -247,3 +248,22 @@ export const getHotkeySettings = (
   signal?: AbortSignal,
 ): ReturnType<typeof Account.getHotkeySettings> =>
   apiGet("/api/account/hotkeys", undefined, { signal });
+
+export const getCustomDashboards = (
+  signal?: AbortSignal,
+): ReturnType<typeof CustomDashboards.getCustomDashboards> =>
+  apiGet("/api/account/dashboards", undefined, { ...dates, signal });
+
+export const getCustomDashboard = (
+  id: string,
+  signal?: AbortSignal,
+): ReturnType<typeof CustomDashboards.getCustomDashboard> =>
+  apiGet(`/api/account/dashboards/${encodeURIComponent(id)}`, undefined, {
+    ...dates,
+    signal,
+  });
+
+export const getDashboardServers = (
+  signal?: AbortSignal,
+): ReturnType<typeof CustomDashboards.getDashboardServers> =>
+  apiGet("/api/account/dashboard-servers", undefined, { signal });

@@ -3,7 +3,7 @@
 import { sendChatMessage } from "@/actions/gbx/advanced";
 import { TmText } from "@/components/tm-text";
 import { parseTmTags } from "@/lib/tmtags";
-import { getErrorMessage } from "@/lib/utils";
+import { cn, getErrorMessage } from "@/lib/utils";
 import { ServerError } from "@/types/responses";
 import { IconSend } from "@tabler/icons-react";
 import { DetailedPlayerChat, SPlayerInfo } from "@tmcontrolpanel/shared";
@@ -18,11 +18,15 @@ export default function LiveChat({
   serverPlayerInfo,
   chatMessages,
   canSendMessage,
+  className,
+  cardClassName,
 }: {
   serverId: string;
   serverPlayerInfo?: SPlayerInfo;
   chatMessages: DetailedPlayerChat[];
   canSendMessage: boolean;
+  className?: string;
+  cardClassName?: string;
 }) {
   const [inputValue, setInputValue] = useState<string>("");
 
@@ -49,8 +53,13 @@ export default function LiveChat({
   };
 
   return (
-    <div className="flex flex-col gap-2">
-      <Card className="flex flex-col-reverse gap-2 min-h-96 max-h-96 overflow-y-auto p-2">
+    <div className={cn("flex flex-col gap-2", className)}>
+      <Card
+        className={cn(
+          "flex flex-col-reverse gap-2 min-h-96 max-h-96 overflow-y-auto p-2",
+          cardClassName,
+        )}
+      >
         {chatMessages.length === 0 ? (
           <p className="text-sm text-muted-foreground flex flex-1 justify-center items-center">
             No chat messages yet.

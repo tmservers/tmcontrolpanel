@@ -2,6 +2,10 @@ import { TBreadcrumb } from "@/components/shell/breadcrumbs";
 
 export const routes = {
   dashboard: "/",
+  dashboards: {
+    index: "/dashboards",
+    detail: "/dashboards/:dashboardId",
+  },
   servers: {
     settings: "/server/:id/settings",
     game: "/server/:id/game",
@@ -243,6 +247,26 @@ export const breadCrumbs: {
   {
     path: routes.dashboard,
     breadCrumbs: [
+      {
+        label: "Dashboard",
+      },
+    ],
+  },
+  {
+    path: routes.dashboards.index,
+    breadCrumbs: [
+      {
+        label: "Dashboards",
+      },
+    ],
+  },
+  {
+    path: routes.dashboards.detail,
+    breadCrumbs: [
+      {
+        label: "Dashboards",
+        path: routes.dashboards.index,
+      },
       {
         label: "Dashboard",
       },

@@ -44,6 +44,8 @@ const collapseClasses = {
   md: "aspect-square px-0 md:aspect-auto md:px-2",
   lg: "aspect-square px-0 lg:aspect-auto lg:px-2",
   xl: "aspect-square px-0 xl:aspect-auto xl:px-2",
+  "@xs": "aspect-square px-0 @xs:aspect-auto @xs:px-2",
+  "@sm": "aspect-square px-0 @sm:aspect-auto @sm:px-2",
 };
 
 const collapseTextClasses = {
@@ -51,6 +53,8 @@ const collapseTextClasses = {
   md: "hidden md:inline",
   lg: "hidden lg:inline",
   xl: "hidden xl:inline",
+  "@xs": "hidden @xs:inline",
+  "@sm": "hidden @sm:inline",
 };
 
 function Button({
@@ -65,7 +69,8 @@ function Button({
   VariantProps<typeof buttonVariants> & {
     asChild?: boolean;
     // Shows only the icon below this breakpoint; children after the first are hidden.
-    collapse?: "sm" | "md" | "lg" | "xl";
+    // "@xs"/"@sm" use the nearest @container instead of the viewport.
+    collapse?: keyof typeof collapseClasses;
   }) {
   const Comp = asChild ? Slot.Root : "button";
 

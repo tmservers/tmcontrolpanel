@@ -67,6 +67,7 @@ model Users {
   serverSnapshots     ServerSnapshots[]
   matchSetups       MatchSetups[]
   matchEvents       MatchEvents[]
+  dashboards        UserDashboards[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -1048,4 +1049,20 @@ model PlayerSessions {
   @@index([serverId, endedAt])
   @@index([login, connectedAt])
   @@map("player_sessions")
+}
+
+// A user's custom multi-server dashboard; layout holds the widget grid
+model UserDashboards {
+  id        String    @id @default(uuid())
+  userId    String
+  name      String    @db.VarChar(100)
+  layout    Json
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  user Users @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("user_dashboards")
 }

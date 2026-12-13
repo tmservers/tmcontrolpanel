@@ -51,6 +51,7 @@ export const routes = {
   settings: "/settings",
   login: "/login",
   privacy: "/privacy",
+  guides: "/guides",
 };
 
 // Routes that require the trackmania server to be connected.

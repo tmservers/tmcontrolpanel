@@ -67,6 +67,8 @@ model Users {
   serverSnapshots     ServerSnapshots[]
   matchSetups       MatchSetups[]
   matchEvents       MatchEvents[]
+  dashboards        UserDashboards[]
+  dashboardShares   UserDashboardShares[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -117,6 +119,7 @@ model Groups {
   apiKeys      ApiKeys[]
   webhooks     Webhooks[]
   bans         GroupBans[]
+  dashboardShares UserDashboardShares[]
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -1048,4 +1051,41 @@ model PlayerSessions {
   @@index([serverId, endedAt])
   @@index([login, connectedAt])
   @@map("player_sessions")
+}
+
+// A user's custom multi-server dashboard; layout holds the widget grid
+model UserDashboards {
+  id        String    @id @default(uuid())
+  userId    String
+  name      String    @db.VarChar(100)
+  layout    Json
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  user   Users                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shares UserDashboardShares[]
+
+  @@index([userId])
+  @@map("user_dashboards")
+}
+
+// Access to a dashboard for one user or for every member of a group; exactly one of userId/groupId is set
+model UserDashboardShares {
+  id          String   @id @default(uuid())
+  dashboardId String
+  userId      String?
+  groupId     String?
+  canEdit     Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  dashboard UserDashboards @relation(fields: [dashboardId], references: [id], onDelete: Cascade)
+  user      Users?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  group     Groups?        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@unique([dashboardId, userId])
+  @@unique([dashboardId, groupId])
+  @@index([userId])
+  @@index([groupId])
+  @@map("user_dashboard_shares")
 }

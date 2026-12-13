@@ -3,6 +3,12 @@
 @import "shadcn/tailwind.css";
 
 @custom-variant dark (&:is(.dark *));
+/* Map info widget: side by side only when its card is wide and short */
+@custom-variant map-row {
+  @container map-info (min-width: 28rem) and (max-height: 20rem) {
+    @slot;
+  }
+}
 
 /* Editor styling */
 .cm-editor {
@@ -194,4 +200,22 @@ input[type="checkbox"][aria-hidden="true"] {
   html {
     @apply font-sans;
   }
+}
+
+/* react-grid-layout: match the placeholder and resize handle to the theme */
+.react-grid-layout > .react-grid-item.react-grid-placeholder {
+  background: var(--primary);
+  opacity: 0.15;
+  border-radius: var(--radius-lg);
+}
+.react-grid-layout > .react-grid-item > .react-resizable-handle::after {
+  border-color: var(--muted-foreground);
+}
+/* Keep a widget's reflow from spreading to the page while it moves or resizes */
+.react-grid-layout > .react-grid-item {
+  contain: layout paint;
+}
+.dashboard-grid-interacting .react-grid-item > :not(.react-resizable-handle) {
+  pointer-events: none;
+  user-select: none;
 }

@@ -6,7 +6,11 @@ import {
   SidebarMenuItem,
 } from "@/components/ui/sidebar";
 import { routes } from "@/routes";
-import { IconPuzzle, IconUsers } from "@tabler/icons-react";
+import {
+  IconLayoutDashboard,
+  IconPuzzle,
+  IconUsers,
+} from "@tabler/icons-react";
 import Link from "next/link";
 
 // Top-level pages outside a server, in one group so they sit together
@@ -15,6 +19,14 @@ export default function NavPages({ showPlugins }: { showPlugins: boolean }) {
     <SidebarGroup className="select-none">
       <SidebarGroupContent>
         <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton tooltip="Dashboards" asChild>
+              <Link href={routes.dashboards.index}>
+                <IconLayoutDashboard />
+                <span>Dashboards</span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
           <SidebarMenuItem>
             <SidebarMenuButton tooltip="Players" asChild>
               <Link href={routes.players}>

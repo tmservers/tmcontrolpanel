@@ -1,20 +1,13 @@
 "use client";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useQueryErrorToast } from "@/hooks/use-query-error-toast";
+import { useLivePlayers } from "@/hooks/use-live-players";
 import useWebSocket from "@/hooks/use-websocket";
-import { getPlayerList } from "@/lib/api-client/gbx";
-import { queryKeys, unwrap } from "@/lib/api-client/query";
+import { applyLiveMessage, initialLiveServerState } from "@/lib/live-state";
 import { hasPermissionSync } from "@/lib/utils";
 import { routePermissions } from "@/routes";
-import { useQuery } from "@tanstack/react-query";
-import {
-  DetailedPlayerChat,
-  LiveInfo,
-  SPlayerInfo,
-  wsPaths,
-} from "@tmcontrolpanel/shared";
+import { SPlayerInfo, wsPaths } from "@tmcontrolpanel/shared";
 import { useSession } from "next-auth/react";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useState } from "react";
 import { Card } from "../ui/card";
 import KnockoutScores from "./knockout-scores";
 import LiveChat from "./live-chat";
@@ -37,20 +30,17 @@ export default function LiveDashboard({
 }) {
   const { data: session } = useSession();
 
-  const [liveInfo, setLiveInfo] = useState<LiveInfo | null>(null);
-  const [mapInfo, setMapInfo] = useState<{
-    map: string;
-    mode: string;
-  } | null>(null);
-  const [chatMessages, setChatMessages] = useState<DetailedPlayerChat[]>(
-    chatHistory.map((message) => ({
-      PlayerUid: 0,
-      Login: serverPlayerInfo?.Login || "",
-      Text: message,
-      IsRegistredCmd: false,
-      Options: 0,
-      Name: "",
-    })),
+  const [{ liveInfo, mapInfo, chatMessages }, setLiveState] = useState(() =>
+    initialLiveServerState(
+      chatHistory.map((message) => ({
+        PlayerUid: 0,
+        Login: serverPlayerInfo?.Login || "",
+        Text: message,
+        IsRegistredCmd: false,
+        Options: 0,
+        Name: "",
+      })),
+    ),
   );
 
   const canActions = hasPermissionSync(
@@ -59,161 +49,8 @@ export default function LiveDashboard({
     serverId,
   );
 
-  const handleMessage = useCallback((type: string, data: any) => {
-    switch (type) {
-      case "beginMatch": {
-        setLiveInfo(data.info);
-        setMapInfo({
-          map: data.info.currentMap,
-          mode: data.info.mode,
-        });
-        break;
-      }
-      case "finish": {
-        setLiveInfo((prev) => {
-          if (!prev) return null;
-          return {
-            ...prev,
-            activeRound: data.round,
-          };
-        });
-        break;
-      }
-      case "personalBest": {
-        setLiveInfo(data.info);
-        break;
-      }
-      case "checkpoint": {
-        setLiveInfo((prev) => {
-          if (!prev) return null;
-          return {
-            ...prev,
-            activeRound: data.round,
-          };
-        });
-        break;
-      }
-      case "beginRound": {
-        setLiveInfo((prev) => {
-          if (!prev) return null;
-          return {
-            ...prev,
-            activeRound: data.round,
-          };
-        });
-        break;
-      }
-      case "endRound": {
-        setLiveInfo(data.info);
-        break;
-      }
-      case "beginMap": {
-        setMapInfo((prev) => {
-          if (!prev) return null;
-          return {
-            ...prev,
-            map: data.mapUid,
-          };
-        });
-        break;
-      }
-      case "endMap": {
-        setMapInfo((prev) => {
-          if (!prev) return null;
-          return {
-            ...prev,
-            map: data.mapUid,
-          };
-        });
-        break;
-      }
-      case "giveUp": {
-        setLiveInfo((prev) => {
-          if (!prev) return null;
-          return {
-            ...prev,
-            activeRound: data.round,
-          };
-        });
-        break;
-      }
-      case "warmUpStart": {
-        setLiveInfo(data.info);
-        break;
-      }
-      case "warmUpEnd": {
-        setLiveInfo(data.info);
-        break;
-      }
-      case "warmUpStartRound": {
-        setLiveInfo(data.info);
-        break;
-      }
-      case "playerInfoChanged": {
-        setLiveInfo((prev) => {
-          if (!prev) return null;
-          return {
-            ...prev,
-            activeRound: data.round,
-          };
-        });
-        break;
-      }
-      case "playerConnect": {
-        setLiveInfo(data.live);
-        break;
-      }
-      case "playerDisconnect": {
-        setLiveInfo((prev) => {
-          if (!prev) return null;
-          return {
-            ...prev,
-            activeRound: data.round,
-          };
-        });
-        break;
-      }
-      case "updatedSettings": {
-        setLiveInfo(data.info);
-        break;
-      }
-      case "elimination": {
-        setLiveInfo(data.info);
-        break;
-      }
-      case "playerUpdated": {
-        setLiveInfo((prev) => {
-          if (!prev) return null;
-          return {
-            ...prev,
-            players: {
-              ...prev.players,
-              [data.round.login]: data.round,
-            },
-          };
-        });
-        break;
-      }
-      case "teamUpdated": {
-        setLiveInfo((prev) => {
-          if (!prev) return null;
-          return {
-            ...prev,
-            teams: {
-              ...prev.teams,
-              [data.team.id]: data.team,
-            },
-          };
-        });
-        break;
-      }
-      case "playerChat": {
-        setChatMessages((prev) => [data.chat, ...prev]);
-        break;
-      }
-      default:
-        console.warn(`Unknown message type: ${type}`);
-    }
+  const handleMessage = useCallback((type: string, data: unknown) => {
+    setLiveState((prev) => applyLiveMessage(prev, type, data));
   }, []);
 
   useWebSocket({
@@ -221,20 +58,7 @@ export default function LiveDashboard({
     onMessage: handleMessage,
   });
 
-  const hasPlayers = !!liveInfo?.players;
-  const playersQuery = useQuery({
-    queryKey: queryKeys.players(serverId),
-    queryFn: () => unwrap(getPlayerList(serverId), "GetPlayerListError"),
-    enabled: hasPlayers,
-  });
-  useQueryErrorToast(playersQuery.error, "Error fetching player list");
-  const playerList = playersQuery.data ?? [];
-
-  // The live socket sends a new players object whenever someone joins, leaves or changes
-  const { refetch: refetchPlayers } = playersQuery;
-  useEffect(() => {
-    if (hasPlayers) refetchPlayers();
-  }, [liveInfo?.players]);
+  const playerList = useLivePlayers(serverId, liveInfo?.players);
 
   if (!liveInfo) {
     return <LiveDashboardSkeleton />;

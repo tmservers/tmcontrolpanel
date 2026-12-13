@@ -8,7 +8,10 @@ import { getErrorMessage } from "@/lib/utils";
 import { routes } from "@/routes";
 import { IconLayoutDashboard } from "@tabler/icons-react";
 import Link from "next/link";
+import { useEffect } from "react";
 import { DashboardEditor } from "./dashboard-editor";
+import { useDashboardShell } from "./dashboard-shell";
+import { DashboardSwitcher } from "./dashboard-switcher";
 
 export function DashboardNotFound() {
   return (
@@ -29,6 +32,11 @@ export function DashboardNotFound() {
 
 export function DashboardView({ dashboardId }: { dashboardId: string }) {
   const { data, isPending, error, refetch } = useCustomDashboard(dashboardId);
+  // The error states have no exit buttons, so leave expand/fullscreen for them
+  const { exit } = useDashboardShell();
+  useEffect(() => {
+    if (error) exit();
+  }, [error, exit]);
 
   if (isPending) {
     return (
@@ -58,13 +66,14 @@ export function DashboardView({ dashboardId }: { dashboardId: string }) {
   return (
     <div className="flex flex-col gap-6">
       <PageHeader
-        title={data.name}
+        title={
+          <DashboardSwitcher currentId={data.id} currentName={data.name} />
+        }
         description="Widgets from any of your servers, arranged the way you want."
       />
       <DashboardEditor
         key={data.id}
         dashboardId={data.id}
-        name={data.name}
         initialLayout={data.layout}
       />
     </div>

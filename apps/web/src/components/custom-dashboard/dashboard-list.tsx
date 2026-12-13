@@ -33,9 +33,10 @@ import {
 import { useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import DashboardNameModal from "./dashboard-name-modal";
+import { useDashboardShell } from "./dashboard-shell";
 
 export const dashboardPath = (id: string) =>
   routes.dashboards.detail.replace(":dashboardId", id);
@@ -183,6 +184,9 @@ function DashboardCard({
 }
 
 export function DashboardList() {
+  // Expand/fullscreen belong to a single dashboard; the list never shows in them
+  const { exit } = useDashboardShell();
+  useEffect(() => exit(), [exit]);
   const { data, isPending, error, refetch } = useCustomDashboards();
 
   if (isPending) {

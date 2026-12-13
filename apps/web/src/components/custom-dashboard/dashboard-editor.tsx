@@ -4,7 +4,6 @@ import { saveCustomDashboardLayout } from "@/actions/database/custom-dashboards"
 import Modal from "@/components/modals/modal";
 import { Button } from "@/components/ui/button";
 import { useDashboardServers } from "@/hooks/use-custom-dashboards";
-import { useFullscreen } from "@/hooks/use-fullscreen";
 import { useIsMobile } from "@/hooks/use-mobile";
 import { queryKeys } from "@/lib/api-client/query";
 import {
@@ -33,6 +32,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import AddWidgetModal from "./add-widget-modal";
 import { DashboardGrid } from "./dashboard-grid";
+import { useDashboardShell } from "./dashboard-shell";
 import { WidgetContent } from "./widget-content";
 import { WidgetFrame } from "./widget-frame";
 import { widgetRegistry } from "./widgets/registry";
@@ -43,11 +43,9 @@ const serialize = (widgets: DashboardWidget[]) =>
 
 export function DashboardEditor({
   dashboardId,
-  name,
   initialLayout,
 }: {
   dashboardId: string;
-  name: string;
   initialLayout: DashboardLayout;
 }) {
   const queryClient = useQueryClient();
@@ -62,9 +60,17 @@ export function DashboardEditor({
   const [editing, setEditing] = useState(false);
   const [saving, setSaving] = useState(false);
   const [addOpen, setAddOpen] = useState(false);
-  const fullscreen = useFullscreen();
+  const fullscreen = useDashboardShell();
 
   const dirty = editing && serialize(draft) !== serialize(saved);
+
+  const { dirtyRef } = fullscreen;
+  useEffect(() => {
+    dirtyRef.current = dirty;
+    return () => {
+      dirtyRef.current = false;
+    };
+  }, [dirty, dirtyRef]);
 
   useEffect(() => {
     if (!dirty) return;
@@ -174,18 +180,8 @@ export function DashboardEditor({
 
   return (
     <LiveServersProvider serverIds={liveServerIds}>
-      <div
-        className={cn(
-          "flex flex-col gap-4",
-          // Below dialogs and popovers (z-50) so they still open on top
-          fullscreen.active &&
-            "fixed inset-0 z-40 overflow-auto bg-background p-4",
-        )}
-      >
+      <div className="flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-2">
-          {fullscreen.active && (
-            <h1 className="mr-2 truncate text-lg font-semibold">{name}</h1>
-          )}
           {isEditing ? (
             <>
               <Modal isOpen={addOpen} setIsOpen={setAddOpen}>

@@ -299,6 +299,11 @@ export async function deleteServer(serverId: string): Promise<ServerResponse> {
           });
           // The soft-deleted row keeps no runtime to prune it, so the chat goes now
           await tx.chatMessages.deleteMany({ where: { serverId } });
+          // No SSH key may outlive its server, and a link is useless without it
+          await tx.serverControllers.deleteMany({
+            where: { serverId, projectId: null },
+          });
+          await tx.serverMachines.deleteMany({ where: { serverId } });
           return server;
         },
         () => [session.user.id, serverId, "server.delete"],

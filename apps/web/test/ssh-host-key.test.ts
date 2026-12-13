@@ -1,15 +1,30 @@
+import { execFileSync } from "node:child_process";
 import { generateKeyPairSync } from "node:crypto";
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import type { AddressInfo } from "node:net";
-import { Server } from "ssh2";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { Server, utils } from "ssh2";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const updateMany = vi.hoisted(() => vi.fn());
+const save = vi.hoisted(() => vi.fn());
 vi.mock("server-only", () => ({}));
 vi.mock("@/lib/dbclient", () => ({
   getClient: () => ({ cloudServers: { updateMany } }),
 }));
 
-import { connectToSSHServer } from "@/lib/ssh";
+import {
+  connectToSSHServer,
+  hostKeyFingerprint,
+  installKeyScript,
+} from "@/lib/ssh";
 
 const pem = () =>
   generateKeyPairSync("rsa", {
@@ -70,4 +85,69 @@ describe("SSH host key pinning", () => {
       }),
     ).rejects.toThrow(/host key changed/);
   });
+
+  it("reports a refused login, not a changed key, when the pin matches", async () => {
+    const hostKey = pem();
+    const strict = new Server({ hostKeys: [hostKey] }, (client) => {
+      client.on("authentication", (ctx) => ctx.reject());
+      client.on("error", () => {});
+    });
+    await new Promise<void>((resolve) =>
+      strict.listen(0, "127.0.0.1", resolve),
+    );
+    const parsed = utils.parseKey(hostKey);
+    if (parsed instanceof Error) throw parsed;
+    try {
+      const error = await connectToSSHServer(
+        "127.0.0.1",
+        (strict.address() as AddressInfo).port,
+        "root",
+        clientKey,
+        {
+          cloudServerId: "cloud-1",
+          hostKeyFingerprint: hostKeyFingerprint(parsed.getPublicSSH()),
+        },
+      ).catch((err: Error) => err);
+      expect(String(error)).toMatch(/authentication methods failed/);
+      expect(String(error)).not.toMatch(/host key/);
+    } finally {
+      strict.close();
+    }
+  });
+
+  it("saves the first fingerprint through a custom pin callback", async () => {
+    const conn = await connectToSSHServer(
+      "127.0.0.1",
+      port,
+      "root",
+      clientKey,
+      {
+        hostKeyFingerprint: null,
+        save,
+      },
+    );
+    conn.end();
+    expect(save).toHaveBeenCalledOnce();
+    expect(save.mock.calls[0][0]).toMatch(/^SHA256:/);
+  });
+});
+
+it("adds the key once, without breaking a last key that has no newline", () => {
+  const home = mkdtempSync(join(tmpdir(), "tmcp-key-"));
+  const file = join(home, ".ssh/authorized_keys");
+  mkdirSync(join(home, ".ssh"));
+  writeFileSync(file, "ssh-ed25519 AAAAold me@home");
+  try {
+    for (let i = 0; i < 2; i++) {
+      execFileSync("bash", ["-s"], {
+        input: installKeyScript("ssh-rsa AAAAnew"),
+        env: { ...process.env, HOME: home },
+      });
+    }
+    expect(readFileSync(file, "utf-8")).toBe(
+      "ssh-ed25519 AAAAold me@home\nssh-rsa AAAAnew\n",
+    );
+  } finally {
+    rmSync(home, { recursive: true });
+  }
 });

@@ -1,5 +1,7 @@
 import {
+  connectServerMachine,
   controllerPowerAction,
+  disconnectServerMachine,
   installServerController,
   linkServerController,
   removeServerController,
@@ -18,11 +20,19 @@ const STORED_SECRET = "stored-secret";
 
 const m = vi.hoisted(() => ({
   session: { user: { id: "u" }, permissions: [] as string[] },
-  link: null as null | Record<string, string>,
+  link: null as null | Record<string, string | null>,
   // Output of each remote script, picked by a piece of its text
   outputs: [] as [string, string][],
   run: vi.fn(),
   machine: vi.fn(),
+  serverMachine: vi.fn(),
+  linkedMachine: vi.fn(),
+  connect: vi.fn(),
+  execute: vi.fn(),
+  keyPair: vi.fn(),
+  encrypt: vi.fn(),
+  credsKey: vi.fn(),
+  reachable: vi.fn(),
   setTags: vi.fn(),
   audit: vi.fn(),
   clearUi: vi.fn(),
@@ -30,6 +40,7 @@ const m = vi.hoisted(() => ({
   db: {
     servers: { findFirst: vi.fn() },
     serverControllers: { upsert: vi.fn(), deleteMany: vi.fn() },
+    serverMachines: { upsert: vi.fn(), deleteMany: vi.fn() },
   },
 }));
 
@@ -40,6 +51,19 @@ vi.mock("@/lib/gbx-service", () => ({
   publishServerEvent: m.publish,
 }));
 vi.mock("@/lib/dbclient", () => ({ getClient: () => m.db }));
+vi.mock("@/lib/server-credentials", () => ({
+  encryptServerPassword: m.encrypt,
+  requireServerCredentialsKey: m.credsKey,
+}));
+vi.mock("@/lib/ssh", () => ({
+  connectToSSHServer: m.connect,
+  executeSSHScript: m.execute,
+  generateSSHKeyPair: m.keyPair,
+  installKeyScript: (key: string) => `install ${key}`,
+}));
+vi.mock("@/actions/cloud/server-only/node-local-host", () => ({
+  assertReachableFromEveryNode: m.reachable,
+}));
 vi.mock("@/services/cloud/servers", () => ({
   assertCloudServerId: (id: string) => {
     if (!/^[A-Za-z0-9_-]+$/.test(id)) throw new Error("Invalid server id");
@@ -77,6 +101,8 @@ vi.mock("@/actions/cloud/server-only/controllers", () => ({
     return m.link;
   },
   withMachine: m.machine,
+  withServerMachine: m.serverMachine,
+  withLinkedMachine: m.linkedMachine,
   runControllerScript: m.run,
   stackContainer: (n: number, type: string) => `stack-${n}-${type}-1`,
   stackTemplates: () => ({
@@ -181,6 +207,21 @@ beforeEach(() => {
         },
       ),
   );
+  m.serverMachine.mockImplementation(
+    async (_id: string, run: (conn: object) => unknown) => run({}),
+  );
+  m.linkedMachine.mockImplementation(
+    async (_id: string, _link: unknown, run: (conn: object) => unknown) =>
+      run({}),
+  );
+  m.keyPair.mockReturnValue({
+    publicKey: "ssh-ed25519 AAAA",
+    privateKey: "private-key",
+  });
+  m.encrypt.mockReturnValue("encrypted-private-key");
+  m.connect.mockResolvedValue({ end: vi.fn() });
+  m.execute.mockResolvedValue(undefined);
+  m.db.serverMachines.upsert.mockResolvedValue(undefined);
   m.setTags.mockResolvedValue(undefined);
   m.audit.mockResolvedValue(undefined);
   m.db.servers.findFirst.mockResolvedValue({ id: "s" });
@@ -192,7 +233,10 @@ describe("controller action permissions", () => {
     ["update", () => updateServerController("s")],
     ["settings", () => saveControllerSettings("s", mini)],
     ["plugins", () => saveControllerPlugins("s", [])],
-    ["link", () => linkServerController("s", { ...target, container: "c" })],
+    [
+      "link",
+      () => linkServerController("s", { machine: target, container: "c" }),
+    ],
     ["unlink", () => unlinkServerController("s")],
     ["install", () => installServerController("s", install)],
     ["remove", () => removeServerController("s")],
@@ -204,7 +248,10 @@ describe("controller action permissions", () => {
   });
 
   it.each([
-    ["link", () => linkServerController("s", { ...target, container: "c" })],
+    [
+      "link",
+      () => linkServerController("s", { machine: target, container: "c" }),
+    ],
     ["install", () => installServerController("s", install)],
     ["remove", () => removeServerController("s")],
   ])("refuses %s without rights on the cloud project", async (_, run) => {
@@ -225,14 +272,13 @@ describe("controller action input", () => {
   it.each([
     [
       "container name",
-      () => linkServerController("s", { ...target, container: "a;id" }),
+      () => linkServerController("s", { machine: target, container: "a;id" }),
     ],
     [
       "machine id",
       () =>
         linkServerController("s", {
-          ...target,
-          machineId: "../x",
+          machine: { ...target, machineId: "../x" },
           container: "c",
         }),
     ],
@@ -285,7 +331,7 @@ stack-1-evosc-1|evoesports/evosc:latest|running|stack-1|evosc|
     m.link = null;
     m.run.mockResolvedValue(SCAN);
     const result = await linkServerController("s", {
-      ...target,
+      machine: target,
       container: "stack-1-evosc-1",
     });
     expect(result.error).toBeUndefined();
@@ -302,11 +348,34 @@ stack-1-evosc-1|evoesports/evosc:latest|running|stack-1|evosc|
     );
   });
 
+  it("links a direct machine with server admin rights only", async () => {
+    m.session.permissions = [SERVER_ADMIN];
+    m.link = null;
+    m.run.mockResolvedValue(SCAN);
+    const result = await linkServerController("s", {
+      machine: null,
+      container: "stack-1-evosc-1",
+    });
+    expect(result.error).toBeUndefined();
+    expect(m.db.serverControllers.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          projectId: null,
+          cloudServerId: null,
+        }),
+        update: expect.objectContaining({
+          projectId: null,
+          cloudServerId: null,
+        }),
+      }),
+    );
+  });
+
   it("tells the GBX service when a controller is linked or unlinked", async () => {
     m.link = null;
     m.run.mockResolvedValue(SCAN);
     await linkServerController("s", {
-      ...target,
+      machine: target,
       container: "stack-1-evosc-1",
     });
     expect(m.publish).toHaveBeenCalledWith({
@@ -324,11 +393,117 @@ stack-1-evosc-1|evoesports/evosc:latest|running|stack-1|evosc|
   it("refuses a container that isn't a controller", async () => {
     m.run.mockResolvedValue(SCAN);
     const result = await linkServerController("s", {
-      ...target,
+      machine: target,
       container: "stack-1-dedicated-1",
     });
     expect(result.error).toContain("no known server controller");
     expect(m.db.serverControllers.upsert).not.toHaveBeenCalled();
+  });
+});
+
+describe("direct machine connection", () => {
+  const input = {
+    host: "host.example",
+    sshPort: 22,
+    username: "root",
+    password: "secret-password",
+  };
+
+  it("installs a key and stores only its encrypted private key and host pin", async () => {
+    m.connect.mockImplementation(
+      async (
+        _h: string,
+        _p: number,
+        _u: string,
+        auth: unknown,
+        pin: { save: (fp: string) => void },
+      ) => {
+        expect(auth).toEqual({ password: "secret-password" });
+        pin.save("SHA256:fingerprint");
+        return { end: vi.fn() };
+      },
+    );
+    const result = await connectServerMachine("s", input);
+    expect(result.data).toEqual({ keyInstalled: true });
+    expect(m.execute).toHaveBeenCalledWith(
+      expect.anything(),
+      "install ssh-ed25519 AAAA",
+    );
+    expect(m.db.serverMachines.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          privateKey: "encrypted-private-key",
+          hostKeyFingerprint: "SHA256:fingerprint",
+        }),
+      }),
+    );
+    expect(JSON.stringify(m.audit.mock.calls)).not.toContain("secret-password");
+    expect(JSON.stringify(result)).not.toMatch(/secret-password|private-key/);
+  });
+
+  it("saves nothing when password authentication fails", async () => {
+    m.connect.mockRejectedValue(new Error("login failed"));
+    expect((await connectServerMachine("s", input)).error).toBe("login failed");
+    expect(m.db.serverMachines.upsert).not.toHaveBeenCalled();
+  });
+
+  it("does not connect without a password", async () => {
+    const { password: _password, ...withoutPassword } = input;
+    expect((await connectServerMachine("s", withoutPassword)).data).toEqual({
+      keyInstalled: false,
+    });
+    expect(m.connect).not.toHaveBeenCalled();
+  });
+
+  it("refuses an expected host key that doesn't match before saving", async () => {
+    const { password: _password, ...withoutPassword } = input;
+    m.connect.mockRejectedValue(
+      new ServerError("host key doesn't match", "SSHHostKeyMismatch"),
+    );
+    const result = await connectServerMachine("s", {
+      ...withoutPassword,
+      hostKeyFingerprint: "SHA256:mLiIHSOqQY0V9MxaARyAx39zZvLxre/7mYeSauuAQME",
+    });
+    expect(result.error).toBe("host key doesn't match");
+    expect(m.db.serverMachines.upsert).not.toHaveBeenCalled();
+  });
+
+  it("saves with an expected host key when only the login is refused", async () => {
+    const { password: _password, ...withoutPassword } = input;
+    m.connect.mockRejectedValue(
+      new Error("All configured authentication methods failed"),
+    );
+    const result = await connectServerMachine("s", {
+      ...withoutPassword,
+      hostKeyFingerprint: "SHA256:mLiIHSOqQY0V9MxaARyAx39zZvLxre/7mYeSauuAQME",
+    });
+    expect(result.data).toEqual({ keyInstalled: false });
+    expect(m.db.serverMachines.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          hostKeyFingerprint:
+            "SHA256:mLiIHSOqQY0V9MxaARyAx39zZvLxre/7mYeSauuAQME",
+        }),
+      }),
+    );
+  });
+
+  it("refuses connect and disconnect while a direct link exists", async () => {
+    m.db.servers.findFirst.mockResolvedValue({
+      controller: { projectId: null },
+    });
+    expect((await connectServerMachine("s", input)).error).toContain(
+      "Unlink the controller",
+    );
+    expect((await disconnectServerMachine("s")).error).toContain(
+      "Unlink the controller",
+    );
+  });
+
+  it("requires server admin rights to connect or disconnect", async () => {
+    m.session.permissions = [];
+    expect((await connectServerMachine("s", input)).error).toBe("Unauthorized");
+    expect((await disconnectServerMachine("s")).error).toBe("Unauthorized");
   });
 });
 
@@ -506,6 +681,32 @@ describe("installing and removing", () => {
     expect((await removeServerController("s")).error).toBeTruthy();
     expect(m.machine).not.toHaveBeenCalled();
   });
+
+  it("refuses install while a direct controller link exists", async () => {
+    m.link = {
+      type: "pyplanet",
+      projectId: null,
+      cloudServerId: null,
+      container: "c",
+    };
+    expect((await installServerController("s", install)).error).toContain(
+      "Unlink the current controller",
+    );
+    expect(m.machine).not.toHaveBeenCalled();
+  });
+
+  it("cannot remove a direct controller", async () => {
+    m.link = {
+      type: "pyplanet",
+      projectId: null,
+      cloudServerId: null,
+      container: "stack-1-pyplanet-1",
+    };
+    expect((await removeServerController("s")).error).toContain(
+      "only remove controllers",
+    );
+    expect(m.machine).not.toHaveBeenCalled();
+  });
 });
 
 describe("controller audit log", () => {
@@ -521,7 +722,7 @@ describe("controller audit log", () => {
       "server.controller.settings",
     ]);
 
-    m.machine.mockRejectedValueOnce(new Error("no route to host"));
+    m.linkedMachine.mockRejectedValueOnce(new Error("no route to host"));
     await saveControllerSettings("s", settings);
     expect(m.audit).toHaveBeenCalledTimes(2);
     expect(m.audit.mock.calls[1][4]).toBe("no route to host");

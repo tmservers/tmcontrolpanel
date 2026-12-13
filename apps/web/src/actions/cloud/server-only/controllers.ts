@@ -4,7 +4,8 @@ import { failureText } from "@/lib/controllers/inspect";
 import type { StackTemplates } from "@/lib/controllers/plan";
 import { getClient } from "@/lib/dbclient";
 import { logger } from "@/lib/logger";
-import { runSSHScript } from "@/lib/ssh";
+import { decryptServerPassword } from "@/lib/server-credentials";
+import { connectToSSHServer, runSSHScript } from "@/lib/ssh";
 import { ServerError } from "@/types/responses";
 import { readFileSync } from "fs";
 import path from "path";
@@ -47,6 +48,55 @@ export async function withMachine<T>(
   }
 }
 
+// The machine of a server outside a cloud project, reached with the key made for that server
+export async function withServerMachine<T>(
+  serverId: string,
+  run: (conn: Client) => Promise<T>,
+): Promise<T> {
+  const db = getClient();
+  const machine = await db.serverMachines.findFirst({
+    where: { serverId, server: { deletedAt: null } },
+  });
+  if (!machine) {
+    throw new ServerError(
+      "No machine is connected to this server",
+      "ServerMachineNotFound",
+    );
+  }
+  const { publicKey, hostKeyFingerprint } = machine;
+  const conn = await connectToSSHServer(
+    machine.host,
+    machine.sshPort,
+    machine.username,
+    decryptServerPassword(machine.privateKey),
+    {
+      hostKeyFingerprint,
+      // The key identifies the machine, which may have been replaced in the meantime
+      save: async (fingerprint) => {
+        await db.serverMachines.updateMany({
+          where: { serverId, publicKey, hostKeyFingerprint: null },
+          data: { hostKeyFingerprint: fingerprint },
+        });
+      },
+    },
+  );
+  try {
+    return await run(conn);
+  } finally {
+    conn.end();
+  }
+}
+
+export function withLinkedMachine<T>(
+  serverId: string,
+  link: Pick<ControllerLinkRow, "projectId" | "cloudServerId">,
+  run: (conn: Client) => Promise<T>,
+): Promise<T> {
+  return link.projectId && link.cloudServerId
+    ? withMachine(link.projectId, link.cloudServerId, run)
+    : withServerMachine(serverId, run);
+}
+
 // Errors reach the browser, the audit log and Sentry, so known secrets are cut out first
 export async function runControllerScript(
   conn: Client,
@@ -66,8 +116,9 @@ export async function runControllerScript(
 
 export interface ControllerLinkRow {
   type: string;
-  projectId: string;
-  cloudServerId: string;
+  // Both null when the controller runs on the server's own machine
+  projectId: string | null;
+  cloudServerId: string | null;
   container: string;
 }
 

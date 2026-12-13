@@ -2,18 +2,50 @@
 
 The panel can manage the PyPlanet, EvoSC, MiniControl or ManiaControl that runs next to a dedicated server. Open **Server → Server controller** to see its version and status, read its logs, start, stop, restart or update it, and change its settings.
 
-The panel works on the controller's Docker container over SSH. It needs the machine in a [cloud project](cloud-providers.md) and a controller that runs in Docker. Controllers that run directly on the host aren't supported.
+The panel works on the controller's Docker container over SSH. The machine can be in a [cloud project](cloud-providers.md), or any other machine you [connect over SSH](#servers-outside-a-cloud-project). The controller must run in Docker. Controllers that run directly on the host aren't supported.
 
 ## Link a controller
 
-A server that is set up from a cloud project with a controller is linked automatically. For other servers:
+A server that is set up from a cloud project with a controller is linked automatically. For another server on a machine in a cloud project:
 
-1. Open **Server → Server controller** and pick the cloud project and machine. The panel suggests the machine when it recognises the server's address.
+1. Open **Server → Server controller**, choose **Cloud project** and pick the cloud project and machine. The panel suggests the machine when it recognises the server's address.
 2. Choose **Link** next to the controller. The server that matches the panel server's XML-RPC port is marked **This server**.
 
-For a machine the panel didn't create, first register it as an [own VPS](cloud-providers.md#own-vps). Registering doesn't change the software that runs on it.
-
 **Unlink** only removes the link. The controller keeps running. Deleting the Trackmania server or the machine from the panel also removes the link.
+
+## Servers outside a cloud project
+
+A server you only added by its address can have its own SSH connection. You don't need a cloud project or rights on one, only admin rights on the server.
+
+1. Open **Server → Server controller** and choose **Other machine**. Without access to a cloud project you only see this form.
+2. Enter the host, SSH port and user.
+   - Use `root`, or a user in the `docker` group who can read and change the controller's Compose files and their folder.
+   - For the machine the panel itself runs on, use `host.docker.internal` (see [Panel on the same VPS](cloud-providers.md#panel-on-the-same-vps)). With GBX workers on several hosts, use an address that means the same machine everywhere.
+3. Enter the user's password, or leave it empty. With a password, the panel logs in once and installs its own key. Without one, the page shows a command that adds the key: run it on the machine as that user, then choose **Retry**.
+4. Optionally enter the SSH host key fingerprint you expect. The panel checks it before it saves the machine, also without a password. Without it, the first key the panel sees is trusted. Later connections are refused when the key changes.
+5. Choose **Link** next to the controller.
+
+Only Docker and SSH are needed on the machine, and SSH must be reachable from the panel. Connecting installs nothing except the key.
+
+The page works the same as for a cloud machine, with one limit: the panel can't install, switch or remove a controller there. Set it up yourself, then link it. If you also want that, or other Trackmania servers on the machine, register it as an [own VPS](cloud-providers.md#own-vps) instead.
+
+To use another machine, or after the machine was reinstalled and has a new host key, choose **Unlink**, then **Disconnect**, and connect again. **Disconnect** deletes the panel's copy of the key. Remove the matching line from `~/.ssh/authorized_keys` on the machine yourself. Deleting the server from the panel deletes the key too.
+
+### How it works
+
+- Each server gets its own SSH key pair, made when you connect. The private key is encrypted with `SECRETS_KEY` in the `server_machines` table and never reaches the browser. `HETZNER_KEY` isn't needed. The password is not stored.
+- Two servers on one machine each need their own connection.
+- Connecting again always makes a new key, so a key is never offered to another host than it was made for.
+
+### If it doesn't connect
+
+| Message                                      | Cause                                                                                                                                 |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| All configured authentication methods failed | The key isn't in `authorized_keys` of that user, the password is wrong, or the machine doesn't allow password or root login.          |
+| Permission denied (Docker socket)            | The user isn't in the `docker` group. Run `usermod -aG docker <user>` as root.                                                        |
+| The machine's SSH host key doesn't match     | The fingerprint you entered is wrong, the machine was reinstalled, or you reach another machine. Check this before you connect again. |
+| Timed out or connection refused              | A firewall blocks SSH from the panel, or the host or port is wrong.                                                                   |
+| No controller in Docker was found            | The controller runs directly on the host, or on another machine.                                                                      |
 
 ## What each controller supports
 
@@ -24,7 +56,7 @@ For a machine the panel didn't create, first register it as an [own VPS](cloud-p
 | **MiniControl**  | Admins, contact info, Trackmania API identifier and secret | Plugins         |
 | **ManiaControl** | Master admins                                              | Plugins         |
 
-The page only shows what the linked container supports. Settings and updates of PyPlanet, MiniControl and ManiaControl need the Docker Compose files the container was created with, and settings also need the variables that the panel's own setup uses in the env file. A controller you set up yourself may therefore only show its status, logs and power buttons.
+The page only shows what the linked container supports. Settings and updates of PyPlanet, MiniControl and ManiaControl need the Docker Compose files the container was created with, and settings also need the variables that the panel's own setup uses in the env file: the one passed with `--env-file`, or else the `.env` next to the Compose file. A controller you set up yourself may therefore only show its status, logs and power buttons.
 
 - Saving settings or plugins restarts the controller if it is running, so the panel asks for confirmation first. A stopped controller stays stopped.
 - Some PyPlanet apps need another app, for example `rankings` needs `local_records`. PyPlanet doesn't start when the other app is off, so the panel turns such apps on and off together.
@@ -42,7 +74,7 @@ EvoSC keeps its code in a Docker volume, so the panel also copies the new code i
 
 ## Add, switch or remove
 
-For Trackmania servers the panel set up, you can install a controller on a server without one, switch to another controller, or remove it. The game server keeps running and its container is not recreated.
+For Trackmania servers the panel set up in a cloud project, you can install a controller on a server without one, switch to another controller, or remove it. The game server keeps running and its container is not recreated.
 
 - Every controller gets its own database. Switching back to an earlier controller finds its old data.
 - Removing or switching keeps the Docker volumes of the old controller. They are deleted with the Trackmania server.
@@ -75,11 +107,14 @@ Who may use a command depends on who answers it: the controller checks its own a
 
 ## Permissions
 
-| Action                                                 | Needs                                                                |
-| ------------------------------------------------------ | -------------------------------------------------------------------- |
-| Status, logs, power, update, settings, plugins, unlink | Admin of the server, directly or through a group                     |
-| Link, install, switch, remove                          | The above, plus admin of the cloud project or managing cloud servers |
+| Action                                                                  | Needs                                                                |
+| ----------------------------------------------------------------------- | -------------------------------------------------------------------- |
+| Status, logs, power, update, settings, plugins, unlink                  | Admin of the server, directly or through a group                     |
+| Connect or disconnect the server's own machine, link a controller on it | Admin of the server, directly or through a group                     |
+| Link on a cloud machine, install, switch, remove                        | The above, plus admin of the cloud project or managing cloud servers |
 
-Linking gives every admin of that server control over the linked container, even without access to the cloud project.
+Linking gives every admin of that server control over the linked container, even without access to the cloud project. Connecting a machine lets them link any supported controller on it, so only connect a machine when you trust all admins of the server. Root and members of the `docker` group can do anything on a machine. The panel only runs its own fixed commands with that access, but someone who controls the panel gets it too.
+
+Server admins can make the panel connect over SSH to any host and port they enter.
 
 Every change is recorded in the audit log with the action `server.controller.*`, including failed attempts. Logs and error messages are shown with the passwords and secrets from the container's environment replaced by `*****`. The MiniControl secret is never sent to the browser: leave the field empty to keep the stored one. Passwords that only exist in a controller's own files or database can't be recognised.

@@ -90,6 +90,8 @@ vi.mock("@/lib/ssh", () => ({
   executeSSHScript: m.execute,
   generateSSHKeyPair: m.keys,
   runSSHScript: m.run,
+  installKeyScript: (key: string) =>
+    `set -e\nmkdir -p ~/.ssh && chmod 700 ~/.ssh\ntouch ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys\ngrep -qxF '${key}' ~/.ssh/authorized_keys || echo '${key}' >> ~/.ssh/authorized_keys`,
 }));
 vi.mock("@/actions/database/server-only/audit-logs", () => ({
   logAudit: m.audit,
@@ -261,9 +263,7 @@ describe("registerCustomMachine", () => {
       { password: "root-secret" },
       expect.any(Object),
     );
-    expect(m.execute.mock.calls[0][1]).toContain(
-      ">> /root/.ssh/authorized_keys",
-    );
+    expect(m.execute.mock.calls[0][1]).toContain(">> ~/.ssh/authorized_keys");
     expect(m.db.deleteMany).toHaveBeenCalledWith({ where: { id: "row-id" } });
     expect(JSON.stringify(m.audit.mock.calls)).not.toContain("root-secret");
   });

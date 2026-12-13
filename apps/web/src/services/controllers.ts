@@ -4,12 +4,15 @@ import {
   findControllerLink,
   requireControllerLink,
   runControllerScript,
+  withLinkedMachine,
   withMachine,
+  withServerMachine,
 } from "@/actions/cloud/server-only/controllers";
 import { doServerActionWithAuth } from "@/lib/actions";
 import { isCloudProviderKind } from "@/lib/cloud/types";
 import {
   isControllerType,
+  type ControllerMachineRef,
   type ControllerPlugin,
   type ControllerSettings,
   type ControllerSettingsView,
@@ -42,6 +45,7 @@ import { assertResourceId } from "@/lib/resource-id";
 import { hasPermissionSync } from "@/lib/utils";
 import { ServerError, type ServerResponse } from "@/types/responses";
 import "server-only";
+import type { Client } from "ssh2";
 import { assertCloudServerId } from "./cloud/servers";
 
 const MAX_LOG_LINES = 5000;
@@ -59,6 +63,14 @@ export async function getServerController(
         select: {
           host: true,
           port: true,
+          machine: {
+            select: {
+              host: true,
+              sshPort: true,
+              username: true,
+              publicKey: true,
+            },
+          },
           watchdog: { select: { hetznerProjectId: true, cloudServerId: true } },
           serverPlugins: {
             where: { enabled: true, plugin: { deletedAt: null } },
@@ -122,7 +134,9 @@ export async function getServerController(
             ? {
                 type: link.type,
                 projectId: link.projectId,
-                projectName: project?.name ?? "Cloud project (no access)",
+                projectName: link.projectId
+                  ? (project?.name ?? "Cloud project (no access)")
+                  : null,
                 machineId: link.cloudServerId,
                 container: link.container,
                 canManage: !!project,
@@ -132,6 +146,7 @@ export async function getServerController(
         port: server.port,
         suggestion,
         projects,
+        machine: server.machine,
         panelPlugins: server.serverPlugins
           .map(({ plugin }) => plugin.displayName ?? plugin.name)
           .sort((a, b) => a.localeCompare(b)),
@@ -146,7 +161,7 @@ export async function getServerControllerStatus(
   assertResourceId(serverId);
   return doServerActionWithAuth(controllerPermissions(serverId), async () => {
     const link = await requireControllerLink(serverId);
-    return withMachine(link.projectId, link.cloudServerId, async (conn) =>
+    return withLinkedMachine(serverId, link, async (conn) =>
       parseStatus(
         await runControllerScript(
           conn,
@@ -168,7 +183,7 @@ export async function getServerControllerLogs(
       throw new ServerError("Invalid number of log lines", "ValidationError");
     }
     const link = await requireControllerLink(serverId);
-    return withMachine(link.projectId, link.cloudServerId, async (conn) =>
+    return withLinkedMachine(serverId, link, async (conn) =>
       parseLogs(
         await runControllerScript(conn, logsScript(link.container, lines)),
       ),
@@ -183,7 +198,7 @@ export async function getServerControllerSettings(
   return doServerActionWithAuth(controllerPermissions(serverId), async () => {
     const link = await requireControllerLink(serverId);
     const { type, container } = link;
-    return withMachine(link.projectId, link.cloudServerId, async (conn) => {
+    return withLinkedMachine(serverId, link, async (conn) => {
       if (type === "evosc") {
         const output = await runControllerScript(
           conn,
@@ -237,7 +252,7 @@ export async function getServerControllerPlugins(
   assertResourceId(serverId);
   return doServerActionWithAuth(controllerPermissions(serverId), async () => {
     const link = await requireControllerLink(serverId);
-    return withMachine(link.projectId, link.cloudServerId, async (conn) =>
+    return withLinkedMachine(serverId, link, async (conn) =>
       parsePlugins(
         await runControllerScript(
           conn,
@@ -251,23 +266,26 @@ export async function getServerControllerPlugins(
 
 export async function getControllerTargets(
   serverId: string,
-  projectId: string,
-  machineId: string,
+  machine: ControllerMachineRef,
 ): Promise<ServerResponse<ControllerTarget[]>> {
   assertResourceId(serverId);
-  assertResourceId(projectId);
-  assertCloudServerId(machineId);
+  if (machine) {
+    assertResourceId(machine.projectId);
+    assertCloudServerId(machine.machineId);
+  }
   return doServerActionWithAuth(
     controllerPermissions(serverId),
     async (session) => {
+      const read = async (conn: Client) =>
+        parseTargets(await runControllerScript(conn, TARGETS_SCRIPT));
+      if (!machine) return withServerMachine(serverId, read);
+      const { projectId, machineId } = machine;
       if (!hasPermissionSync(session, controllerProjectPermissions(projectId)))
         throw new ServerError(
           "You need admin rights on the cloud project",
           "Unauthorized",
         );
-      return withMachine(projectId, machineId, async (conn) =>
-        parseTargets(await runControllerScript(conn, TARGETS_SCRIPT)),
-      );
+      return withMachine(projectId, machineId, read);
     },
   );
 }

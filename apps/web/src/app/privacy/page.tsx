@@ -287,8 +287,8 @@ export default function PrivacyPage() {
               shortcuts, snapshots, plugins, files, scheduled tasks, cloud
               projects and match events. API keys are stored as a hash only.
               Webhook URLs and secrets, cloud provider keys, SSH keys, and
-              server and match passwords are encrypted. A root password you
-              enter to register your own VPS is used once and not stored.
+              server and match passwords are encrypted. A password you enter to
+              connect your own machine over SSH is used once and not stored.
             </li>
             <li>Notifications sent to you.</li>
             <li>

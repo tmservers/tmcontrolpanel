@@ -12,6 +12,15 @@ export const DASHBOARD_WIDGET_TYPES = [
   "scores",
   "map-info",
   "chat",
+  "player-list",
+  "jukebox",
+  "chat-log",
+  "watchdog",
+  "access-lists",
+  "match-settings",
+  "team-scores",
+  "recent-matches",
+  "server-status",
 ] as const;
 
 export type DashboardWidgetType = (typeof DASHBOARD_WIDGET_TYPES)[number];

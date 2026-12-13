@@ -15,6 +15,8 @@ import {
   DASHBOARD_WIDGET_TYPES,
   type DashboardWidgetType,
 } from "@/lib/custom-dashboards";
+import { hasPermissionSync } from "@/lib/utils";
+import { useSession } from "next-auth/react";
 import { useState } from "react";
 import { widgetRegistry } from "./widgets/registry";
 import type { DashboardServerInfo } from "./widgets/types";
@@ -30,6 +32,15 @@ export default function AddWidgetModal({
 }) {
   const [picked, setPicked] = useState<string>();
   const serverId = picked ?? servers[0]?.id;
+  const { data: session } = useSession();
+  // Only offer widgets the user may use on the chosen server
+  const available = DASHBOARD_WIDGET_TYPES.filter((type) => {
+    const { permission } = widgetRegistry[type];
+    return (
+      !permission ||
+      (!!serverId && hasPermissionSync(session, permission, serverId))
+    );
+  });
 
   return (
     <ModalContent className="sm:max-w-2xl">
@@ -60,7 +71,7 @@ export default function AddWidgetModal({
           <div className="flex flex-col gap-2">
             <span className="text-sm font-medium">Widget</span>
             <div className="grid gap-2 sm:grid-cols-2">
-              {DASHBOARD_WIDGET_TYPES.map((type) => {
+              {available.map((type) => {
                 const { label, description, icon: Icon } = widgetRegistry[type];
                 return (
                   <button

@@ -129,6 +129,14 @@ export const routePermissions = {
       "group:servers:id:admin",
     ],
     records: {
+      view: [
+        "servers:id:member",
+        "servers:id:moderator",
+        "servers:id:admin",
+        "group:servers:id:member",
+        "group:servers:id:moderator",
+        "group:servers:id:admin",
+      ],
       actions: [
         "servers:id:moderator",
         "servers:id:admin",

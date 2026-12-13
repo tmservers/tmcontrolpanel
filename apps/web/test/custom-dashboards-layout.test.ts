@@ -1,4 +1,6 @@
+import { widgetMeta } from "@/components/custom-dashboard/widgets/meta";
 import {
+  DASHBOARD_WIDGET_TYPES,
   dashboardLayoutSchema,
   readDashboardLayout,
 } from "@/lib/custom-dashboards";
@@ -48,4 +50,13 @@ describe("dashboard layouts", () => {
     (raw) =>
       expect(readDashboardLayout(raw)).toEqual({ version: 1, widgets: [] }),
   );
+
+  it("has meta that fits the grid for every widget type", () => {
+    for (const type of DASHBOARD_WIDGET_TYPES) {
+      const { defaultSize, minSize } = widgetMeta[type];
+      expect(defaultSize.w).toBeGreaterThanOrEqual(minSize.w);
+      expect(defaultSize.h).toBeGreaterThanOrEqual(minSize.h);
+      expect(defaultSize.w).toBeLessThanOrEqual(12);
+    }
+  });
 });

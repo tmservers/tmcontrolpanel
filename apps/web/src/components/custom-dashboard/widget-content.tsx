@@ -4,7 +4,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { DashboardWidget } from "@/lib/custom-dashboards";
 import { hasPermissionSync } from "@/lib/utils";
 import { routePermissions } from "@/routes";
-import { IconPlugConnectedX, IconServerOff } from "@tabler/icons-react";
+import {
+  IconLock,
+  IconPlugConnectedX,
+  IconServerOff,
+} from "@tabler/icons-react";
 import { useSession } from "next-auth/react";
 import { memo } from "react";
 import { widgetRegistry } from "./widgets/registry";
@@ -69,7 +73,16 @@ function WidgetContentInner({
     );
   }
 
-  const { Component } = widgetRegistry[widget.type];
+  const { Component, permission } = widgetRegistry[widget.type];
+  if (permission && !hasPermissionSync(session, permission, widget.serverId)) {
+    return (
+      <Placeholder
+        icon={IconLock}
+        title="You don't have access to this widget"
+        hint="Ask a server admin for the role this widget needs."
+      />
+    );
+  }
   const canActions = hasPermissionSync(
     session,
     routePermissions.servers.live.actions,

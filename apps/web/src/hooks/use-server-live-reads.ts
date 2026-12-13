@@ -1,9 +1,10 @@
 "use client";
 
-import { getMapList } from "@/lib/api-client/database";
+import { getMapByUid, getMapList } from "@/lib/api-client/database";
 import {
   getChatHistory,
   getCurrentMapIndex,
+  getJukebox,
   getServerPlayerInfo,
 } from "@/lib/api-client/gbx";
 import { queryKeys, unwrap } from "@/lib/api-client/query";
@@ -40,4 +41,20 @@ export const useMapList = (serverId: string) =>
     queryFn: ({ signal }) =>
       unwrap(getMapList(serverId, undefined, 0), "GetMapListError"),
     enabled: !!serverId,
+  });
+
+export const useJukebox = (serverId: string) =>
+  useQuery({
+    queryKey: queryKeys.jukebox(serverId),
+    queryFn: () => unwrap(getJukebox(serverId), "GetJukeboxError"),
+    enabled: !!serverId,
+  });
+
+// Same key and freshness as the live map info card, so both share one request
+export const useMapByUid = (uid?: string) =>
+  useQuery({
+    queryKey: queryKeys.map(uid ?? ""),
+    queryFn: () => unwrap(getMapByUid(uid!), "GetMapByUidError"),
+    enabled: !!uid,
+    staleTime: 5 * 60 * 1000,
   });

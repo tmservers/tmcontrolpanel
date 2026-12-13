@@ -146,7 +146,7 @@ export async function saveServerPluginConfigAs(
   const args = parse(
     z.object({
       pluginId: id,
-      config: z.record(z.unknown()),
+      config: z.record(z.string(), z.unknown()),
       cleared: z.array(z.string()).max(50),
     }),
     { pluginId, config, cleared: clearedSecrets },

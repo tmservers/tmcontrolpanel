@@ -97,7 +97,7 @@
     "tmtags": "^1.0.3",
     "tw-animate-css": "^1.2.5",
     "vaul": "^1.1.2",
-    "zod": "^3.25.76",
+    "zod": "^4.6.6",
     "zod-openapi": "^5.4.6"
   },
   "devDependencies": {

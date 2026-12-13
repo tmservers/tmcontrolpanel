@@ -7,19 +7,19 @@ export const ServerCodriverSettingsSchema = z.object({
   guestAccess: z.enum(["off", "read"]),
   memberAccess: z.boolean(),
   cooldownSeconds: z
-    .number({ invalid_type_error: "Enter a number" })
+    .number({ error: "Enter a number" })
     .int("Must be a whole number")
     .min(0)
     .max(300),
   memoryTurns: z
-    .number({ invalid_type_error: "Enter a number" })
+    .number({ error: "Enter a number" })
     .int("Must be a whole number")
     .min(0)
     .max(10),
   // Dollars; empty means no limit
   monthlyBudgetDollars: z.union([
     z.literal(""),
-    z.number({ invalid_type_error: "Enter a number" }).min(0).max(1_000_000),
+    z.number({ error: "Enter a number" }).min(0).max(1_000_000),
   ]),
 });
 

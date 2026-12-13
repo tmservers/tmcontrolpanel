@@ -157,7 +157,7 @@ export function webhookUrlProblem(
 // Body of POST /internal/servers/:id/events: publishes an event as if the server raised it
 export const panelEventBodySchema = z.object({
   type: z.enum(WEBHOOK_EVENTS),
-  data: z.record(z.unknown()).default({}),
+  data: z.record(z.string(), z.unknown()).default({}),
 });
 export type PanelEventBody = z.input<typeof panelEventBodySchema>;
 

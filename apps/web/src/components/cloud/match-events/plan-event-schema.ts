@@ -1,9 +1,8 @@
-import { matchEventSchema } from "@/lib/cloud/match-events";
+import { matchEventFields } from "@/lib/cloud/match-events";
 import { z } from "zod";
 
 // The inputs hold local date-times; they become ISO strings on submit
-export const planEventFormSchema = matchEventSchema
-  .innerType()
+export const planEventFormSchema = matchEventFields
   .extend({
     startsAt: z.string().min(1, "Start is required"),
     endsAt: z.string().min(1, "End is required"),

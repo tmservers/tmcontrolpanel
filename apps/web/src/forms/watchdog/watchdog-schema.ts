@@ -33,8 +33,7 @@ const emptyTargetsAsNull = z.preprocess((input) => {
 }, watchdogSettingsSchema);
 
 // preprocess types its input as unknown, which the form resolver can't use
-export const watchdogFormSchema = emptyTargetsAsNull as z.ZodEffects<
-  z.ZodTypeAny,
+export const watchdogFormSchema = emptyTargetsAsNull as unknown as z.ZodType<
   WatchdogSettings,
   WatchdogFormValues
 >;

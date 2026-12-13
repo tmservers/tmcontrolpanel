@@ -77,7 +77,7 @@ export type ConfigField =
     });
 const properties = () =>
   z
-    .record(configFieldSchema)
+    .record(z.string(), configFieldSchema)
     .refine(
       (props) => Object.keys(props).length <= MAX_PROPERTIES,
       `At most ${MAX_PROPERTIES} properties`,
@@ -111,8 +111,8 @@ export const configFieldSchema: z.ZodType<ConfigField> = z.lazy(() =>
         defaultFrom: z.literal("current-user").optional(),
         csv: z
           .object({
-            columns: z.record(text(80)),
-            lists: z.record(z.array(text(80)).max(50)).optional(),
+            columns: z.record(z.string(), text(80)),
+            lists: z.record(z.string(), z.array(text(80)).max(50)).optional(),
             seed: text(64).optional(),
           })
           .strict()
@@ -183,11 +183,9 @@ export const pluginConfigSchemaSchema = boundedSchema
     for (const [target, path] of Object.entries(schema.tmevents ?? {})) {
       const field = path
         .split(".")
-        .reduce<ConfigField | undefined>(
-          (parent, key) =>
-            parent?.type === "object" ? parent.properties[key] : undefined,
-          schema,
-        );
+        .reduce<
+          ConfigField | undefined
+        >((parent, key) => (parent?.type === "object" ? parent.properties[key] : undefined), schema);
       const list =
         target === "maps" || target === "teams" || target === "players";
       const fits =

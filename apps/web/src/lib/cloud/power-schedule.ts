@@ -37,7 +37,7 @@ export const cloudPowerScheduleSchema = z.object({
   windows: z.array(powerWindowSchema).max(28),
   // 0 turns idle auto-stop off
   idleStopMinutes: z
-    .number({ invalid_type_error: "Enter a number of minutes, or 0" })
+    .number({ error: "Enter a number of minutes, or 0" })
     .int()
     .refine(
       (m) => m === 0 || (m >= MIN_IDLE_STOP_MINUTES && m <= 1440),

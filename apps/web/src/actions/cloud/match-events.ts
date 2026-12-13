@@ -7,6 +7,7 @@ import {
   ACTIVE_MATCH_EVENT_STATUSES,
   CHECK_AHEAD_MINUTES,
   machineWindow,
+  matchEventFields,
   matchEventSchema,
   matchLoginSchema,
   matchSetupSchema,
@@ -381,7 +382,7 @@ export async function changeMatchEventEnd(
       });
       if (!event) throw new ServerError("Match event not found", "NotFound");
       const { endsAt: parsed } = parseInput(
-        matchEventSchema.innerType().pick({ endsAt: true }),
+        matchEventFields.pick({ endsAt: true }),
         { endsAt },
       );
       const end = new Date(parsed);

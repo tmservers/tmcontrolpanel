@@ -88,7 +88,11 @@ function ConnectedMachine({
     <div className="flex min-w-0 flex-col gap-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="min-w-0 text-sm">
-          Connected to{" "}
+          {targets.isSuccess
+            ? "Connected to"
+            : targets.isError
+              ? "Not connected to"
+              : "Connecting to"}{" "}
           <span className="font-mono break-all">
             {machine.username}@{machine.host}:{machine.sshPort}
           </span>

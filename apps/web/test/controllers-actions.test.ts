@@ -434,6 +434,39 @@ describe("direct machine connection", () => {
     expect(m.connect).not.toHaveBeenCalled();
   });
 
+  it("refuses an expected host key that doesn't match before saving", async () => {
+    const { password: _password, ...withoutPassword } = input;
+    m.connect.mockRejectedValue(
+      new ServerError("host key doesn't match", "SSHHostKeyMismatch"),
+    );
+    const result = await connectServerMachine("s", {
+      ...withoutPassword,
+      hostKeyFingerprint: "SHA256:mLiIHSOqQY0V9MxaARyAx39zZvLxre/7mYeSauuAQME",
+    });
+    expect(result.error).toBe("host key doesn't match");
+    expect(m.db.serverMachines.upsert).not.toHaveBeenCalled();
+  });
+
+  it("saves with an expected host key when only the login is refused", async () => {
+    const { password: _password, ...withoutPassword } = input;
+    m.connect.mockRejectedValue(
+      new Error("All configured authentication methods failed"),
+    );
+    const result = await connectServerMachine("s", {
+      ...withoutPassword,
+      hostKeyFingerprint: "SHA256:mLiIHSOqQY0V9MxaARyAx39zZvLxre/7mYeSauuAQME",
+    });
+    expect(result.data).toEqual({ keyInstalled: false });
+    expect(m.db.serverMachines.upsert).toHaveBeenCalledWith(
+      expect.objectContaining({
+        create: expect.objectContaining({
+          hostKeyFingerprint:
+            "SHA256:mLiIHSOqQY0V9MxaARyAx39zZvLxre/7mYeSauuAQME",
+        }),
+      }),
+    );
+  });
+
   it("refuses connect and disconnect while a direct link exists", async () => {
     m.db.servers.findFirst.mockResolvedValue({
       controller: { projectId: null },

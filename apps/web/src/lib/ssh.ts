@@ -74,15 +74,18 @@ export function connectToSSHServer(
       ? { password: auth.password, tryKeyboard: false }
       : { privateKey: auth };
   let presented: string | null = null;
+  let mismatch = false;
   return new Promise<Client>((resolve, reject) => {
     const conn = new Client();
     conn
       .on("ready", () => resolve(conn))
       .on("error", (err: Error) =>
         reject(
-          presented && pin.hostKeyFingerprint
+          mismatch
             ? new ServerError(
-                `The server's SSH host key changed (expected ${pin.hostKeyFingerprint}, got ${presented}). If it was rebuilt, ${"save" in pin ? "disconnect the machine and connect it again" : "clear the stored fingerprint"}.`,
+                "save" in pin
+                  ? `The machine's SSH host key doesn't match (expected ${pin.hostKeyFingerprint}, got ${presented}). Check the fingerprint you entered. If the machine was rebuilt, disconnect it and connect it again.`
+                  : `The server's SSH host key changed (expected ${pin.hostKeyFingerprint}, got ${presented}). If it was rebuilt, clear the stored fingerprint.`,
                 "SSHHostKeyMismatch",
               )
             : err,
@@ -96,9 +99,10 @@ export function connectToSSHServer(
         readyTimeout: 20_000,
         hostVerifier: (key: Buffer) => {
           presented = hostKeyFingerprint(key);
-          return (
-            !pin.hostKeyFingerprint || presented === pin.hostKeyFingerprint
-          );
+          // Other errors, such as a refused key, must not read as a changed host key
+          mismatch =
+            !!pin.hostKeyFingerprint && presented !== pin.hostKeyFingerprint;
+          return !mismatch;
         },
       });
   }).then(async (conn) => {

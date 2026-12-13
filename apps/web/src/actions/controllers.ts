@@ -284,6 +284,21 @@ export async function connectServerMachine(
       } finally {
         conn.end();
       }
+    } else if (hostKeyFingerprint) {
+      // Check the expected host key before saving; the login itself fails until the key is added
+      await connectToSSHServer(host, sshPort, username, keys.privateKey, {
+        hostKeyFingerprint,
+        save: async () => {},
+      }).then(
+        (conn) => conn.end(),
+        (error) => {
+          if (
+            error instanceof ServerError &&
+            error.name === "SSHHostKeyMismatch"
+          )
+            throw error;
+        },
+      );
     }
     const data = {
       host,

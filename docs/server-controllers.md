@@ -22,7 +22,7 @@ A server you only added by its address can have its own SSH connection. You don'
    - Use `root`, or a user in the `docker` group who can read and change the controller's Compose files and their folder.
    - For the machine the panel itself runs on, use `host.docker.internal` (see [Panel on the same VPS](cloud-providers.md#panel-on-the-same-vps)). With GBX workers on several hosts, use an address that means the same machine everywhere.
 3. Enter the user's password, or leave it empty. With a password, the panel logs in once and installs its own key. Without one, the page shows a command that adds the key: run it on the machine as that user, then choose **Retry**.
-4. Optionally enter the SSH host key fingerprint you expect. Without it, the first key the panel sees is trusted. Later connections are refused when the key changes.
+4. Optionally enter the SSH host key fingerprint you expect. The panel checks it before it saves the machine, also without a password. Without it, the first key the panel sees is trusted. Later connections are refused when the key changes.
 5. Choose **Link** next to the controller.
 
 Only Docker and SSH are needed on the machine, and SSH must be reachable from the panel. Connecting installs nothing except the key.
@@ -39,13 +39,13 @@ To use another machine, or after the machine was reinstalled and has a new host 
 
 ### If it doesn't connect
 
-| Message                                      | Cause                                                                                                                        |
-| -------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| All configured authentication methods failed | The key isn't in `authorized_keys` of that user, the password is wrong, or the machine doesn't allow password or root login. |
-| Permission denied (Docker socket)            | The user isn't in the `docker` group. Run `usermod -aG docker <user>` as root.                                               |
-| The server's SSH host key changed            | The machine was reinstalled, or you reach another machine. Check this before you connect again.                              |
-| Timed out or connection refused              | A firewall blocks SSH from the panel, or the host or port is wrong.                                                          |
-| No controller in Docker was found            | The controller runs directly on the host, or on another machine.                                                             |
+| Message                                      | Cause                                                                                                                                 |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+| All configured authentication methods failed | The key isn't in `authorized_keys` of that user, the password is wrong, or the machine doesn't allow password or root login.          |
+| Permission denied (Docker socket)            | The user isn't in the `docker` group. Run `usermod -aG docker <user>` as root.                                                        |
+| The machine's SSH host key doesn't match     | The fingerprint you entered is wrong, the machine was reinstalled, or you reach another machine. Check this before you connect again. |
+| Timed out or connection refused              | A firewall blocks SSH from the panel, or the host or port is wrong.                                                                   |
+| No controller in Docker was found            | The controller runs directly on the host, or on another machine.                                                                      |
 
 ## What each controller supports
 
@@ -56,7 +56,7 @@ To use another machine, or after the machine was reinstalled and has a new host 
 | **MiniControl**  | Admins, contact info, Trackmania API identifier and secret | Plugins         |
 | **ManiaControl** | Master admins                                              | Plugins         |
 
-The page only shows what the linked container supports. Settings and updates of PyPlanet, MiniControl and ManiaControl need the Docker Compose files the container was created with, and settings also need the variables that the panel's own setup uses in the env file. A controller you set up yourself may therefore only show its status, logs and power buttons.
+The page only shows what the linked container supports. Settings and updates of PyPlanet, MiniControl and ManiaControl need the Docker Compose files the container was created with, and settings also need the variables that the panel's own setup uses in the env file: the one passed with `--env-file`, or else the `.env` next to the Compose file. A controller you set up yourself may therefore only show its status, logs and power buttons.
 
 - Saving settings or plugins restarts the controller if it is running, so the panel asks for confirmation first. A stopped controller stays stopped.
 - Some PyPlanet apps need another app, for example `rankings` needs `local_records`. PyPlanet doesn't start when the other app is off, so the panel turns such apps on and off together.

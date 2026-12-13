@@ -197,6 +197,8 @@ export default function ControllerOverview({
           if (error) throw new Error(error);
           const from = versions?.from ?? "unknown";
           const to = versions?.to ?? "unknown";
+          if (versions?.from && versions.from === versions.to)
+            return `Controller is already up to date (${to})`;
           return `Controller updated from ${from} to ${to}`;
         });
       case "remove":

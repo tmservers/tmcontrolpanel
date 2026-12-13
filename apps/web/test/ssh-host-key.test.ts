@@ -10,7 +10,7 @@ import {
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { Server } from "ssh2";
+import { Server, utils } from "ssh2";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 
 const updateMany = vi.hoisted(() => vi.fn());
@@ -20,7 +20,11 @@ vi.mock("@/lib/dbclient", () => ({
   getClient: () => ({ cloudServers: { updateMany } }),
 }));
 
-import { connectToSSHServer, installKeyScript } from "@/lib/ssh";
+import {
+  connectToSSHServer,
+  hostKeyFingerprint,
+  installKeyScript,
+} from "@/lib/ssh";
 
 const pem = () =>
   generateKeyPairSync("rsa", {
@@ -80,6 +84,35 @@ describe("SSH host key pinning", () => {
         hostKeyFingerprint: "SHA256:somethingelse",
       }),
     ).rejects.toThrow(/host key changed/);
+  });
+
+  it("reports a refused login, not a changed key, when the pin matches", async () => {
+    const hostKey = pem();
+    const strict = new Server({ hostKeys: [hostKey] }, (client) => {
+      client.on("authentication", (ctx) => ctx.reject());
+      client.on("error", () => {});
+    });
+    await new Promise<void>((resolve) =>
+      strict.listen(0, "127.0.0.1", resolve),
+    );
+    const parsed = utils.parseKey(hostKey);
+    if (parsed instanceof Error) throw parsed;
+    try {
+      const error = await connectToSSHServer(
+        "127.0.0.1",
+        (strict.address() as AddressInfo).port,
+        "root",
+        clientKey,
+        {
+          cloudServerId: "cloud-1",
+          hostKeyFingerprint: hostKeyFingerprint(parsed.getPublicSSH()),
+        },
+      ).catch((err: Error) => err);
+      expect(String(error)).toMatch(/authentication methods failed/);
+      expect(String(error)).not.toMatch(/host key/);
+    } finally {
+      strict.close();
+    }
   });
 
   it("saves the first fingerprint through a custom pin callback", async () => {

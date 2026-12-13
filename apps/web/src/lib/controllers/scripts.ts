@@ -59,6 +59,8 @@ ENV_FILE="$(label com.docker.compose.project.environment_file)"
 IFS=',' read -ra FILES <<< "$(label com.docker.compose.project.config_files)"
 # Stacks from older panels don't have the env file label
 if [ -z "$ENV_FILE" ] && [ -n "$PROJECT" ] && [ -f "$STACKS/$PROJECT/.env" ]; then ENV_FILE="$STACKS/$PROJECT/.env"; fi
+# Compose only labels an env file passed with --env-file; otherwise it reads the project's own .env
+if [ -z "$ENV_FILE" ] && [ -n "$WORKDIR" ] && [ -f "$WORKDIR/.env" ]; then ENV_FILE="$WORKDIR/.env"; fi
 COMPOSE=(docker compose -p "$PROJECT" --project-directory "$WORKDIR")
 COMPOSE_OK=0
 if [ -n "$PROJECT" ] && [ -n "$SERVICE" ] && [ "\${#FILES[@]}" -gt 0 ]; then

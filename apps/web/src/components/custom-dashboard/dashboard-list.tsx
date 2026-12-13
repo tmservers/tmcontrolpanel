@@ -4,10 +4,13 @@ import {
   createCustomDashboard,
   deleteCustomDashboard,
   duplicateCustomDashboard,
+  leaveSharedDashboard,
   renameCustomDashboard,
 } from "@/actions/database/custom-dashboards";
 import ConfirmModal from "@/components/modals/confirm-modal";
 import Modal from "@/components/modals/modal";
+import { TmText } from "@/components/tm-text";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import {
@@ -28,10 +31,12 @@ import type { CustomDashboardSummary } from "@/services/database/custom-dashboar
 import { ServerError } from "@/types/responses";
 import {
   IconCopy,
+  IconDoorExit,
   IconDots,
   IconLayoutDashboard,
   IconPencil,
   IconPlus,
+  IconShare,
   IconTrash,
 } from "@tabler/icons-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -42,6 +47,7 @@ import { toast } from "sonner";
 import DashboardNameModal from "./dashboard-name-modal";
 import { DashboardPreview } from "./dashboard-preview";
 import { useDashboardShell } from "./dashboard-shell";
+import ShareDashboardModal from "./share-dashboard-modal";
 
 export const dashboardPath = (id: string) =>
   routes.dashboards.detail.replace(":dashboardId", id);
@@ -91,6 +97,8 @@ function DashboardCard({
   const invalidate = useInvalidateDashboards();
   const [renameOpen, setRenameOpen] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
+  const isOwner = dashboard.access === "owner";
   const serverCount = new Set(dashboard.widgets.map((w) => w.serverId)).size;
 
   const rename = async (name: string) => {
@@ -108,6 +116,19 @@ function DashboardCard({
       toast.success("Dashboard duplicated");
     } catch (error) {
       toast.error("Failed to duplicate dashboard", {
+        description: getErrorMessage(error),
+      });
+    }
+  };
+
+  const leave = async () => {
+    try {
+      const { error } = await leaveSharedDashboard(dashboard.id);
+      if (error) throw new ServerError(error, "LeaveSharedDashboardError");
+      await invalidate();
+      toast.success("You left the dashboard");
+    } catch (error) {
+      toast.error("Failed to leave dashboard", {
         description: getErrorMessage(error),
       });
     }
@@ -146,7 +167,27 @@ function DashboardCard({
           href={dashboardPath(dashboard.id)}
           className="flex min-w-0 flex-1 flex-col gap-0.5 rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring"
         >
-          <span className="truncate text-sm font-medium">{dashboard.name}</span>
+          <span className="flex items-center gap-2">
+            <span className="truncate text-sm font-medium">
+              {dashboard.name}
+            </span>
+            {!isOwner && (
+              <Badge variant="secondary" className="shrink-0">
+                {dashboard.access === "edit" ? "Can edit" : "View only"}
+              </Badge>
+            )}
+            {isOwner && dashboard.shareCount > 0 && (
+              <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+                <IconShare className="size-3" />
+                Shared
+              </span>
+            )}
+          </span>
+          {!isOwner && (
+            <span className="truncate text-xs text-muted-foreground">
+              by <TmText text={dashboard.ownerName} />
+            </span>
+          )}
           <span className="text-xs text-muted-foreground">
             {dashboard.widgetCount}{" "}
             {dashboard.widgetCount === 1 ? "widget" : "widgets"}
@@ -166,21 +207,36 @@ function DashboardCard({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent align="end">
-            <DropdownMenuItem onSelect={() => setRenameOpen(true)}>
-              <IconPencil />
-              Rename
-            </DropdownMenuItem>
+            {isOwner && (
+              <>
+                <DropdownMenuItem onSelect={() => setShareOpen(true)}>
+                  <IconShare />
+                  Share
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => setRenameOpen(true)}>
+                  <IconPencil />
+                  Rename
+                </DropdownMenuItem>
+              </>
+            )}
             <DropdownMenuItem onSelect={duplicate}>
               <IconCopy />
               Duplicate
             </DropdownMenuItem>
-            <DropdownMenuItem
-              variant="destructive"
-              onSelect={() => setDeleteOpen(true)}
-            >
-              <IconTrash />
-              Delete
-            </DropdownMenuItem>
+            {isOwner ? (
+              <DropdownMenuItem
+                variant="destructive"
+                onSelect={() => setDeleteOpen(true)}
+              >
+                <IconTrash />
+                Delete
+              </DropdownMenuItem>
+            ) : (
+              <DropdownMenuItem variant="destructive" onSelect={leave}>
+                <IconDoorExit />
+                Leave
+              </DropdownMenuItem>
+            )}
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
@@ -191,6 +247,12 @@ function DashboardCard({
           submitLabel="Rename"
           errorTitle="Failed to rename dashboard"
           onSubmit={rename}
+        />
+      </Modal>
+      <Modal isOpen={shareOpen} setIsOpen={setShareOpen}>
+        <ShareDashboardModal
+          dashboardId={dashboard.id}
+          dashboardName={dashboard.name}
         />
       </Modal>
       <ConfirmModal
@@ -261,15 +323,27 @@ export function DashboardList() {
     );
   }
 
+  const owned = data.filter((d) => d.access === "owner");
+  const shared = data.filter((d) => d.access !== "owner");
+  const section = (title: string, items: CustomDashboardSummary[]) => (
+    <section className="flex flex-col gap-3">
+      <h2 className="text-sm font-medium text-muted-foreground">{title}</h2>
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
+        {items.map((dashboard) => (
+          <DashboardCard
+            key={dashboard.id}
+            dashboard={dashboard}
+            serverNames={serverNames}
+          />
+        ))}
+      </div>
+    </section>
+  );
+
   return (
-    <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
-      {data.map((dashboard) => (
-        <DashboardCard
-          key={dashboard.id}
-          dashboard={dashboard}
-          serverNames={serverNames}
-        />
-      ))}
+    <div className="flex flex-col gap-6">
+      {owned.length > 0 && section("Your dashboards", owned)}
+      {shared.length > 0 && section("Shared with you", shared)}
     </div>
   );
 }

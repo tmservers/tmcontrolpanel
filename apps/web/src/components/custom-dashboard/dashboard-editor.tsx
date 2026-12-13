@@ -3,6 +3,7 @@
 import { saveCustomDashboardLayout } from "@/actions/database/custom-dashboards";
 import { usePageHotkeys } from "@/components/hotkeys/hotkeys-provider";
 import Modal from "@/components/modals/modal";
+import { TmText } from "@/components/tm-text";
 import { Button } from "@/components/ui/button";
 import { useDashboardServers } from "@/hooks/use-custom-dashboards";
 import { useIsMobile } from "@/hooks/use-mobile";
@@ -16,6 +17,7 @@ import {
 import { cn, getErrorMessage } from "@/lib/utils";
 import { LiveServersProvider } from "@/providers/live-servers-provider";
 import { useServers } from "@/providers/servers-provider";
+import type { DashboardAccess } from "@/services/database/custom-dashboards";
 import { ServerError } from "@/types/responses";
 import {
   IconArrowsMaximize,
@@ -26,6 +28,7 @@ import {
   IconMinimize,
   IconPencil,
   IconPlus,
+  IconShare,
   IconX,
 } from "@tabler/icons-react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -34,6 +37,7 @@ import { toast } from "sonner";
 import AddWidgetModal from "./add-widget-modal";
 import { DashboardGrid } from "./dashboard-grid";
 import { useDashboardShell } from "./dashboard-shell";
+import ShareDashboardModal from "./share-dashboard-modal";
 import { WidgetContent } from "./widget-content";
 import { WidgetFrame } from "./widget-frame";
 import { widgetRegistry } from "./widgets/registry";
@@ -44,9 +48,15 @@ const serialize = (widgets: DashboardWidget[]) =>
 
 export function DashboardEditor({
   dashboardId,
+  dashboardName,
+  access,
+  ownerName,
   initialLayout,
 }: {
   dashboardId: string;
+  dashboardName: string;
+  access: DashboardAccess;
+  ownerName: string;
   initialLayout: DashboardLayout;
 }) {
   const queryClient = useQueryClient();
@@ -108,7 +118,8 @@ export function DashboardEditor({
     [draft, serverById],
   );
 
-  const canEdit = !isMobile;
+  const mayEdit = access !== "view";
+  const canEdit = mayEdit && !isMobile;
   const isEditing = editing && canEdit;
 
   const addWidget = (serverId: string, type: DashboardWidgetType) => {
@@ -219,16 +230,38 @@ export function DashboardEditor({
               </div>
             </>
           ) : (
-            <Button
-              variant="outline"
-              disabled={!canEdit}
-              onClick={() => setEditing(true)}
-            >
-              <IconPencil />
-              Edit layout
-            </Button>
+            <>
+              {mayEdit && (
+                <Button
+                  variant="outline"
+                  disabled={!canEdit}
+                  onClick={() => setEditing(true)}
+                >
+                  <IconPencil />
+                  Edit layout
+                </Button>
+              )}
+              {access === "owner" && (
+                <Modal>
+                  <ShareDashboardModal
+                    dashboardId={dashboardId}
+                    dashboardName={dashboardName}
+                  />
+                  <Button variant="outline">
+                    <IconShare />
+                    Share
+                  </Button>
+                </Modal>
+              )}
+            </>
           )}
-          {isMobile && (
+          {access !== "owner" && (
+            <p className="text-xs text-muted-foreground">
+              {access === "view" ? "View only · shared by " : "Shared by "}
+              <TmText text={ownerName} />
+            </p>
+          )}
+          {isMobile && mayEdit && (
             <p className="text-xs text-muted-foreground">
               Editing needs a larger screen. Widgets are stacked here.
             </p>
@@ -289,11 +322,13 @@ export function DashboardEditor({
               This dashboard is empty
             </p>
             <p className="text-xs">
-              {!canEdit
-                ? "Open it on a larger screen to add widgets."
-                : isEditing
-                  ? "Use Add widget to pick widgets from any of your servers."
-                  : "Choose Edit layout, then add widgets from any of your servers."}
+              {!mayEdit
+                ? "Nothing has been added yet."
+                : !canEdit
+                  ? "Open it on a larger screen to add widgets."
+                  : isEditing
+                    ? "Use Add widget to pick widgets from any of your servers."
+                    : "Choose Edit layout, then add widgets from any of your servers."}
             </p>
           </div>
         ) : isMobile ? (

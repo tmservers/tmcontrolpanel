@@ -4,6 +4,8 @@ import {
   getCustomDashboard,
   getCustomDashboards,
   getDashboardServers,
+  getDashboardShares,
+  getShareCandidates,
 } from "@/lib/api-client/database";
 import { queryKeys, unwrap } from "@/lib/api-client/query";
 import { useQuery } from "@tanstack/react-query";
@@ -29,4 +31,21 @@ export const useDashboardServers = () =>
     queryKey: queryKeys.dashboardServers(),
     queryFn: ({ signal }) =>
       unwrap(getDashboardServers(signal), "GetDashboardServersError"),
+  });
+
+// Owner only; the share dialog loads it when it opens
+export const useDashboardShares = (id: string, enabled = true) =>
+  useQuery({
+    queryKey: queryKeys.dashboardShares(id),
+    queryFn: ({ signal }) =>
+      unwrap(getDashboardShares(id, signal), "GetDashboardSharesError"),
+    enabled,
+  });
+
+export const useShareCandidates = (enabled = true) =>
+  useQuery({
+    queryKey: queryKeys.dashboardShareCandidates(),
+    queryFn: ({ signal }) =>
+      unwrap(getShareCandidates(signal), "GetShareCandidatesError"),
+    enabled,
   });

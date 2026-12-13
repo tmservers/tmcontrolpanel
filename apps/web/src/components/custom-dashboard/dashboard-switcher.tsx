@@ -1,6 +1,7 @@
 "use client";
 
 import { usePageHotkeys } from "@/components/hotkeys/hotkeys-provider";
+import { TmText } from "@/components/tm-text";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -90,6 +91,12 @@ export function DashboardSwitcher({
             }}
           >
             <span className="min-w-0 flex-1 truncate">{dashboard.name}</span>
+            {dashboard.access !== "owner" && (
+              <TmText
+                text={dashboard.ownerName}
+                className="max-w-24 truncate text-xs text-muted-foreground"
+              />
+            )}
             {dashboard.id === currentId && <IconCheck className="size-4" />}
           </DropdownMenuItem>
         ))}

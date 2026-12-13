@@ -20,6 +20,10 @@ export const queryKeys = {
   customDashboards: () => ["account", "dashboards"] as const,
   dashboardServers: () => ["account", "dashboard-servers"] as const,
   customDashboard: (id: string) => ["account", "dashboards", id] as const,
+  dashboardShares: (id: string) =>
+    ["account", "dashboards", id, "shares"] as const,
+  dashboardShareCandidates: () =>
+    ["account", "dashboard-share-candidates"] as const,
   pauseState: (serverId: string) =>
     ["servers", serverId, "pause-state"] as const,
   server: (serverId: string) => ["servers", serverId] as const,

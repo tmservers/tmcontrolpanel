@@ -71,3 +71,11 @@ export function readDashboardLayout(raw: unknown): DashboardLayout {
     }),
   };
 }
+
+export const dashboardShareSchema = z.object({
+  type: z.enum(["user", "group"]),
+  targetId: z.string().uuid(),
+  canEdit: z.boolean(),
+});
+
+export type DashboardShareInput = z.infer<typeof dashboardShareSchema>;

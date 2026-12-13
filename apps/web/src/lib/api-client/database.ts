@@ -267,3 +267,20 @@ export const getDashboardServers = (
   signal?: AbortSignal,
 ): ReturnType<typeof CustomDashboards.getDashboardServers> =>
   apiGet("/api/account/dashboard-servers", undefined, { signal });
+
+export const getDashboardShares = (
+  id: string,
+  signal?: AbortSignal,
+): ReturnType<typeof CustomDashboards.getDashboardShares> =>
+  apiGet(
+    `/api/account/dashboards/${encodeURIComponent(id)}/shares`,
+    undefined,
+    {
+      signal,
+    },
+  );
+
+export const getShareCandidates = (
+  signal?: AbortSignal,
+): ReturnType<typeof CustomDashboards.getShareCandidates> =>
+  apiGet("/api/account/dashboard-share-candidates", undefined, { signal });

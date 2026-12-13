@@ -2,6 +2,30 @@
 
 Release notes of TMControlPanel, newest first. The entries are the descriptions of the [GitHub releases](https://github.com/tmservers/tmcontrolpanel/releases).
 
+## [1.5.0] - 2026-12-13
+
+### New Features
+
+- **Custom dashboards**: build your own page from widgets of several servers at once, for example the map carousel, player list and chat of one server next to the live ranking and chat of another. Open **Dashboards** in the sidebar, add widgets, and drag and resize them on the grid. Each user can keep several named dashboards.
+- **Dashboard widgets**: map carousel, map info, jukebox, live players, live ranking, scores, team scores, chat, chat log, player list, watchdog, access lists, match settings, recent matches and server status. Every widget follows the permissions of its server, so a widget you can't use shows a lock instead of its data. Panel admins can add widgets of every server.
+- **Shared dashboards**: share a dashboard with users or groups, read-only or with edit rights. Shared dashboards appear under **Shared with you**, where you can duplicate one into your own or leave it. Only the owner can rename, delete or change the sharing.
+- **Dashboard view**: switch between dashboards from the title, preview each layout on the dashboards page, and use **Expand** to fill the panel window or **Fullscreen** for the whole screen.
+- Dashboard keyboard shortcuts: `g b` opens the dashboards, `{` and `}` switch to the previous or next one, `e` expands, `f` goes fullscreen, `Shift+E` toggles editing, `a` adds a widget and `Ctrl+S` saves. They can be changed in **Settings** like the other shortcuts.
+- **Controllers on other machines**: connect the machine of any server over SSH from **Server → Server controller → Other machine**, without a cloud project, and link and manage the controller that runs there. Each server gets its own SSH key, stored encrypted with `SECRETS_KEY`. A password is only used once to install the key and is not stored; without one, the page shows the command that adds the key. An expected host key fingerprint is optional. Status, logs, power, update, settings and plugins work on these controllers; installing, switching and removing a controller is still limited to servers in a cloud project.
+
+### Changes
+
+- The map carousel and map info adapt to the space they get: in a narrow or tall dashboard widget the map info stacks vertically, and carousel cards size to the widget instead of the window.
+- `scripts/rotate-encryption-keys.ts` also rotates the SSH keys of connected machines.
+
+### Bug Fixes
+
+- A refused SSH login to a controller machine is no longer reported as a changed host key.
+- With a wrong expected host key fingerprint, the machine is no longer saved and shown as connected.
+- The settings of a controller stack started with its default `.env` file are shown again.
+- Updating a controller that is already on the latest version says so instead of "updated from X to X".
+- Adding the panel's SSH key keeps the last key of an `authorized_keys` file that has no newline at the end.
+
 ## [1.4.1] - 2026-12-11
 
 ### New Features

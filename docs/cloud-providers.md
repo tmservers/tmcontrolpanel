@@ -263,7 +263,7 @@ The panel reaches SSH, XML-RPC and the file manager through the Docker gateway. 
 
 ## Server controllers
 
-The panel can manage the PyPlanet, EvoSC, MiniControl or ManiaControl on a machine, and add or switch one later. See [Server controllers](server-controllers.md).
+The panel can manage the PyPlanet, EvoSC, MiniControl or ManiaControl on a machine, and add or switch one later. See [Server controllers](server-controllers.md). To only manage a controller, a machine [doesn't need a cloud project](server-controllers.md#servers-outside-a-cloud-project).
 
 ## Health watchdog
 

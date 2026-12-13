@@ -67,6 +67,8 @@ model Users {
   serverSnapshots     ServerSnapshots[]
   matchSetups       MatchSetups[]
   matchEvents       MatchEvents[]
+  dashboards        UserDashboards[]
+  dashboardShares   UserDashboardShares[]
 
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
@@ -117,6 +119,7 @@ model Groups {
   apiKeys      ApiKeys[]
   webhooks     Webhooks[]
   bans         GroupBans[]
+  dashboardShares UserDashboardShares[]
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -397,6 +400,7 @@ model Servers {
   snapshots        ServerSnapshots[]
   statusPage       ServerStatusPages?
   controller       ServerControllers?
+  machine          ServerMachines?
 
   createdAt DateTime  @default(now())
   updatedAt DateTime  @updatedAt
@@ -943,10 +947,11 @@ model ServerControllers {
   server        Servers       @relation(fields: [serverId], references: [id], onDelete: Cascade)
   // One of CONTROLLER_TYPES in apps/web/src/lib/controllers/definitions.ts
   type          String        @db.VarChar(32)
-  projectId     String
-  project       CloudProjects @relation(fields: [projectId], references: [id], onDelete: Cascade)
-  // Machine id at the cloud provider, as in cloud_servers.externalId
-  cloudServerId String        @db.VarChar(128)
+  // Null when the controller runs on the server's own machine in server_machines
+  projectId     String?
+  project       CloudProjects? @relation(fields: [projectId], references: [id], onDelete: Cascade)
+  // Machine id at the cloud provider, as in cloud_servers.externalId; null together with projectId
+  cloudServerId String?       @db.VarChar(128)
   container     String        @db.VarChar(128)
 
   createdAt DateTime @default(now())
@@ -954,6 +959,25 @@ model ServerControllers {
 
   @@index([projectId])
   @@map("server_controllers")
+}
+
+// SSH access to the machine of one server, for servers outside a cloud project
+model ServerMachines {
+  serverId           String  @id
+  server             Servers @relation(fields: [serverId], references: [id], onDelete: Cascade)
+  host               String  @db.VarChar(255)
+  sshPort            Int
+  username           String  @db.VarChar(64)
+  publicKey          String  @db.Text
+  // Encrypted with SECRETS_KEY
+  privateKey         String  @db.Text
+  // Set by the first connection when it wasn't given
+  hostKeyFingerprint String? @db.VarChar(64)
+
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("server_machines")
 }
 
 // Opt-in public status page; slug is the unguessable public URL segment
@@ -1027,4 +1051,41 @@ model PlayerSessions {
   @@index([serverId, endedAt])
   @@index([login, connectedAt])
   @@map("player_sessions")
+}
+
+// A user's custom multi-server dashboard; layout holds the widget grid
+model UserDashboards {
+  id        String    @id @default(uuid())
+  userId    String
+  name      String    @db.VarChar(100)
+  layout    Json
+  createdAt DateTime  @default(now())
+  updatedAt DateTime  @updatedAt
+  deletedAt DateTime?
+
+  user   Users                 @relation(fields: [userId], references: [id], onDelete: Cascade)
+  shares UserDashboardShares[]
+
+  @@index([userId])
+  @@map("user_dashboards")
+}
+
+// Access to a dashboard for one user or for every member of a group; exactly one of userId/groupId is set
+model UserDashboardShares {
+  id          String   @id @default(uuid())
+  dashboardId String
+  userId      String?
+  groupId     String?
+  canEdit     Boolean  @default(false)
+  createdAt   DateTime @default(now())
+
+  dashboard UserDashboards @relation(fields: [dashboardId], references: [id], onDelete: Cascade)
+  user      Users?         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  group     Groups?        @relation(fields: [groupId], references: [id], onDelete: Cascade)
+
+  @@unique([dashboardId, userId])
+  @@unique([dashboardId, groupId])
+  @@index([userId])
+  @@index([groupId])
+  @@map("user_dashboard_shares")
 }

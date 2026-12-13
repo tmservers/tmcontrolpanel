@@ -9,6 +9,7 @@ import {
   getServerControllerStatus,
 } from "@/lib/api-client/controllers";
 import { queryKeys, unwrap } from "@/lib/api-client/query";
+import type { ControllerMachineRef } from "@/lib/controllers/definitions";
 import { useQuery } from "@tanstack/react-query";
 
 export const useServerController = (serverId: string) =>
@@ -78,19 +79,15 @@ export const useServerControllerPlugins = (
 
 export const useControllerTargets = (
   serverId: string,
-  projectId: string,
-  machineId: string,
+  machine: ControllerMachineRef,
+  enabled: boolean,
 ) =>
   useQuery({
-    queryKey: queryKeys.serverController.targets(
-      serverId,
-      projectId,
-      machineId,
-    ),
+    queryKey: queryKeys.serverController.targets(serverId, machine),
     queryFn: ({ signal }) =>
       unwrap(
-        getControllerTargets(serverId, projectId, machineId, signal),
+        getControllerTargets(serverId, machine, signal),
         "GetControllerTargetsError",
       ),
-    enabled: !!serverId && !!projectId && !!machineId,
+    enabled: !!serverId && enabled,
   });

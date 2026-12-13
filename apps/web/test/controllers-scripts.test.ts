@@ -19,6 +19,9 @@ import {
   writePluginsScript,
 } from "@/lib/controllers/scripts";
 import { spawnSync } from "node:child_process";
+import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 
 const HOSTILE = [
@@ -119,4 +122,38 @@ describe("controller scripts", () => {
     expect(result.stderr).toBe("");
     expect(result.status).toBe(0);
   });
+});
+
+// Labels of a stack started with plain `docker compose up`, which has no env file label
+const FAKE_DOCKER = `#!/bin/bash
+if [ "$1" = inspect ] && [ "$2" = -f ]; then
+  case "$3" in
+    *'"com.docker.compose.project"'*) echo demo ;;
+    *'"com.docker.compose.service"'*) echo pyplanet ;;
+    *'"com.docker.compose.project.working_dir"'*) echo "$WD" ;;
+    *'"com.docker.compose.project.config_files"'*) echo "$WD/docker-compose.yml" ;;
+    *Labels*) echo ;;
+    *) echo 1 ;;
+  esac
+elif [ "$1" = inspect ]; then echo '[{}]'
+fi
+`;
+
+it("reads the env file Compose loads by default from the project folder", () => {
+  const dir = mkdtempSync(join(tmpdir(), "tmcp-status-"));
+  try {
+    writeFileSync(join(dir, "docker"), FAKE_DOCKER);
+    chmodSync(join(dir, "docker"), 0o755);
+    writeFileSync(join(dir, "docker-compose.yml"), "services: {}\n");
+    writeFileSync(join(dir, ".env"), "PY_ADMINS=someone\n");
+    const result = spawnSync("bash", [], {
+      input: statusScript("demo-pyplanet-1", "pyplanet"),
+      encoding: "utf8",
+      env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, WD: dir },
+    });
+    expect(result.stdout).toMatch(/@@compose\n1\n/);
+    expect(result.stdout).toMatch(/@@envkeys\nPY_ADMINS\n/);
+  } finally {
+    rmSync(dir, { recursive: true });
+  }
 });

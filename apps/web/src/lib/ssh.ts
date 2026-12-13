@@ -27,19 +27,34 @@ export function generateSSHKeyPair() {
   };
 }
 
+// Lets the key log in as the user that runs the script
+export function installKeyScript(publicKey: string): string {
+  // OpenSSH public keys are base64 plus a type prefix, so single quotes are safe
+  if (!/^ssh-[a-z0-9-]+ [A-Za-z0-9+/=]+$/.test(publicKey)) {
+    throw new ServerError("Unexpected public key format", "SSHKeyInvalid");
+  }
+  return `set -e
+mkdir -p ~/.ssh && chmod 700 ~/.ssh
+touch ~/.ssh/authorized_keys && chmod 600 ~/.ssh/authorized_keys
+# Without a newline at the end, the new key would break the last one
+[ -z "$(tail -c 1 ~/.ssh/authorized_keys)" ] || echo >> ~/.ssh/authorized_keys
+grep -qxF '${publicKey}' ~/.ssh/authorized_keys || echo '${publicKey}' >> ~/.ssh/authorized_keys`;
+}
+
 export function hostKeyFingerprint(key: Buffer): string {
   return `SHA256:${createHash("sha256").update(key).digest("base64").replace(/=+$/, "")}`;
 }
 
 // The host key a provisioned server must present. Providers don't publish host keys, so the
 // first connection pins it (trust on first use) and every later one must match.
-// Pins live on cloud_servers, for Hetzner machines too.
-export type HostKeyPin = {
-  hostKeyFingerprint: string | null;
-  cloudServerId: string;
-};
+// Pins live on cloud_servers, for Hetzner machines too; other machines save their own.
+export type HostKeyPin = { hostKeyFingerprint: string | null } & (
+  | { cloudServerId: string }
+  | { save: (fingerprint: string) => Promise<void> }
+);
 
 async function savePin(pin: HostKeyPin, fingerprint: string): Promise<void> {
+  if ("save" in pin) return pin.save(fingerprint);
   await getClient().cloudServers.updateMany({
     where: { id: pin.cloudServerId, hostKeyFingerprint: null },
     data: { hostKeyFingerprint: fingerprint },
@@ -59,15 +74,18 @@ export function connectToSSHServer(
       ? { password: auth.password, tryKeyboard: false }
       : { privateKey: auth };
   let presented: string | null = null;
+  let mismatch = false;
   return new Promise<Client>((resolve, reject) => {
     const conn = new Client();
     conn
       .on("ready", () => resolve(conn))
       .on("error", (err: Error) =>
         reject(
-          presented && pin.hostKeyFingerprint
+          mismatch
             ? new ServerError(
-                `The server's SSH host key changed (expected ${pin.hostKeyFingerprint}, got ${presented}). If it was rebuilt, clear the stored fingerprint.`,
+                "save" in pin
+                  ? `The machine's SSH host key doesn't match (expected ${pin.hostKeyFingerprint}, got ${presented}). Check the fingerprint you entered. If the machine was rebuilt, disconnect it and connect it again.`
+                  : `The server's SSH host key changed (expected ${pin.hostKeyFingerprint}, got ${presented}). If it was rebuilt, clear the stored fingerprint.`,
                 "SSHHostKeyMismatch",
               )
             : err,
@@ -81,9 +99,10 @@ export function connectToSSHServer(
         readyTimeout: 20_000,
         hostVerifier: (key: Buffer) => {
           presented = hostKeyFingerprint(key);
-          return (
-            !pin.hostKeyFingerprint || presented === pin.hostKeyFingerprint
-          );
+          // Other errors, such as a refused key, must not read as a changed host key
+          mismatch =
+            !!pin.hostKeyFingerprint && presented !== pin.hostKeyFingerprint;
+          return !mismatch;
         },
       });
   }).then(async (conn) => {

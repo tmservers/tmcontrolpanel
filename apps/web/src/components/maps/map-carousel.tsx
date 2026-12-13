@@ -114,7 +114,7 @@ export default function MapCarousel({
   };
 
   return (
-    <div className="flex flex-col gap-2">
+    <div className="@container flex flex-col gap-2">
       <Carousel
         setApi={setApi}
         opts={{
@@ -122,13 +122,16 @@ export default function MapCarousel({
           startIndex,
           align: "center",
         }}
-        className={cn("px-12 md:max-w-[calc(100vw-340px)]", className)}
+        className={cn(
+          "px-10 @sm:px-12 md:max-w-[calc(100vw-340px)]",
+          className,
+        )}
       >
         <CarouselContent>
           {maps.map((map, index) => (
             <CarouselItem
               key={index}
-              className="min-[1060px]:basis-1/2 min-[1380px]:basis-1/3 m-auto"
+              className="m-auto @2xl:basis-1/2 @5xl:basis-1/3"
             >
               <CarouselMapCard
                 serverId={serverId}
@@ -144,22 +147,29 @@ export default function MapCarousel({
           ))}
         </CarouselContent>
         {/* Sit inside the px-12 gutter instead of outside the carousel */}
-        <CarouselPrevious className="left-3" />
-        <CarouselNext className="right-3" />
+        <CarouselPrevious className="left-1 @sm:left-3" />
+        <CarouselNext className="right-1 @sm:right-3" />
       </Carousel>
 
-      <div className="flex items-center justify-center gap-6">
+      <div className="flex flex-wrap items-center justify-center gap-2 @sm:gap-6">
         <div className="flex items-center justify-center gap-2">
           <Button
             variant="outline"
+            collapse="@sm"
             className="group relative"
+            aria-label={follow ? "Following current map" : "Not following"}
             onClick={() => setFollow(!follow)}
           >
             {follow ? <IconLock size={16} /> : <IconLockOpen size={16} />}
             <span>{follow ? "Following" : "Not Following"}</span>
           </Button>
 
-          <Button variant="outline" onClick={() => api?.scrollTo(currentIndex)}>
+          <Button
+            variant="outline"
+            collapse="@sm"
+            aria-label="Jump to current map"
+            onClick={() => api?.scrollTo(currentIndex)}
+          >
             <IconArrowForwardUp size={16} />
             <span>Jump to current</span>
           </Button>
@@ -168,7 +178,7 @@ export default function MapCarousel({
         {currentIndex === -1 && canMapActions && (
           <Button
             variant="outline"
-            collapse="sm"
+            collapse="@sm"
             aria-label="Next map"
             onClick={onNextMap}
             disabled={!canMapActions}

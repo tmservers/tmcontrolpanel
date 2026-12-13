@@ -1,23 +1,21 @@
 import { nextMap, restartMap } from "@/actions/gbx/game";
 import { jumpToMap } from "@/actions/gbx/map";
 import { Hint } from "@/components/ui/hint";
-import { parseTmTags, stripTmTags } from "@/lib/tmtags";
+import { stripTmTags } from "@/lib/tmtags";
 import { cn, getErrorMessage } from "@/lib/utils";
 import { ServerError } from "@/types/responses";
 import {
   IconBounceRight,
-  IconPhoto,
   IconPlayerTrackNext,
   IconPlayerTrackPrev,
   IconRotateClockwise,
-  IconUser,
 } from "@tabler/icons-react";
 import { Maps } from "@tmcontrolpanel/db";
-import Image from "next/image";
 import { toast } from "sonner";
 import { Badge } from "../ui/badge";
 import { Button } from "../ui/button";
 import { Card } from "../ui/card";
+import { MapThumbnail } from "./map-thumbnail";
 
 interface CarouselMapCardProps {
   map: Maps;
@@ -124,70 +122,30 @@ export default function CarouselMapCard({
   };
 
   return (
-    <Card className={cn("flex flex-col flex-1 relative", className)}>
-      <div className="relative">
-        {map.thumbnailUrl ? (
-          <Image
-            src={map.thumbnailUrl}
-            fill
-            alt={map.name}
-            className={cn(
-              "static! rounded-t-xl h-40! object-cover",
-              !canMapActions && "rounded-b-xl",
-            )}
-            loading={
-              isCurrent ||
-              (index > currentIndex && index <= currentIndex + 5) ||
-              (currentIndex + 5 >= total && index <= (currentIndex + 5) % total)
-                ? "eager"
-                : "lazy"
-            }
-            priority={isCurrent}
-          />
-        ) : (
-          <div
-            className={cn(
-              "w-full h-40 rounded-t-xl flex items-center justify-center",
-              !canMapActions && "rounded-b-xl",
-            )}
-          >
-            <IconPhoto className="text-gray-500" size={48} />
-          </div>
-        )}
-        <div
-          className={cn(
-            "flex items-center space-x-2 justify-between absolute bottom-0 left-0 right-0 bg-white/20 p-2 backdrop-blur-sm dark:bg-black/40 text-white",
-            !canMapActions && "rounded-b-xl",
-            !map.thumbnailUrl &&
-              "bg-linear-to-t from-black/60 via-black/40 to-transparent",
-          )}
-        >
-          <h3
-            className="truncate text-lg font-semibold text-white"
-            dangerouslySetInnerHTML={{ __html: parseTmTags(map.name) }}
-          ></h3>
-
-          <div className="flex items-center gap-2">
-            <Hint label="Map author" wrap>
-              <IconUser className="size-5! shrink-0" />
-            </Hint>
-            <span
-              className="text-sm truncate"
-              dangerouslySetInnerHTML={{
-                __html: parseTmTags(map.authorNickname),
-              }}
-            ></span>
-          </div>
-        </div>
-      </div>
+    <Card className={cn("@container relative flex flex-1 flex-col", className)}>
+      <MapThumbnail
+        name={map.name}
+        authorNickname={map.authorNickname}
+        thumbnailUrl={map.thumbnailUrl}
+        imageClassName={cn("rounded-t-xl", !canMapActions && "rounded-b-xl")}
+        barClassName={cn(!canMapActions && "rounded-b-xl")}
+        loading={
+          isCurrent ||
+          (index > currentIndex && index <= currentIndex + 5) ||
+          (currentIndex + 5 >= total && index <= (currentIndex + 5) % total)
+            ? "eager"
+            : "lazy"
+        }
+        priority={isCurrent}
+      />
       {canMapActions && (
-        <div className="p-3 flex gap-2 justify-between">
+        <div className="flex flex-wrap justify-between gap-2 p-2 @xs:p-3">
           {isCurrent ? (
             <>
               <Button
                 variant={"outline"}
                 size="sm"
-                collapse="sm"
+                collapse="@xs"
                 aria-label="Previous map"
                 onClick={onPreviousMap}
               >
@@ -198,7 +156,7 @@ export default function CarouselMapCard({
               <Button
                 variant={"outline"}
                 size="sm"
-                collapse="sm"
+                collapse="@xs"
                 aria-label="Restart map"
                 onClick={onRestartMap}
               >
@@ -209,7 +167,7 @@ export default function CarouselMapCard({
               <Button
                 variant={"outline"}
                 size="sm"
-                collapse="sm"
+                collapse="@xs"
                 aria-label="Next map"
                 onClick={onNextMap}
               >
@@ -221,7 +179,7 @@ export default function CarouselMapCard({
             <Button
               variant={"outline"}
               size="sm"
-              collapse="sm"
+              collapse="@xs"
               aria-label="Jump to map"
               onClick={onJumpToMap}
             >

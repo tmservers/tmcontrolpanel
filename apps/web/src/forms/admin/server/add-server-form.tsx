@@ -13,7 +13,12 @@ import { zodResolver } from "@hookform/resolvers/zod";
 import { IconPlus, IconTrash } from "@tabler/icons-react";
 import { UserServerRole } from "@tmcontrolpanel/db";
 import { useSession } from "next-auth/react";
-import { DefaultValues, useFieldArray, useForm } from "react-hook-form";
+import {
+  DefaultValues,
+  Resolver,
+  useFieldArray,
+  useForm,
+} from "react-hook-form";
 import { toast } from "sonner";
 import { AddServerSchema, AddServerSchemaType } from "./add-server-schema";
 
@@ -54,7 +59,10 @@ export default function AddServerForm({
   }
 
   const form = useForm<AddServerSchemaType>({
-    resolver: zodResolver(AddServerSchema),
+    // z.coerce infers an unknown input; the form values are the parsed output
+    resolver: zodResolver(
+      AddServerSchema,
+    ) as unknown as Resolver<AddServerSchemaType>,
     defaultValues,
   });
 

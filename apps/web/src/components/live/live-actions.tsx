@@ -17,6 +17,8 @@ interface LiveActionsProps {
   pauseAvailable: boolean;
   isPaused: boolean;
   isWarmUp: boolean;
+  // Collapse buttons by the nearest @container instead of the viewport
+  responsive?: boolean;
 }
 
 export default function LiveActions({
@@ -24,6 +26,7 @@ export default function LiveActions({
   pauseAvailable,
   isPaused,
   isWarmUp,
+  responsive = false,
 }: LiveActionsProps) {
   const handlePause = async () => {
     try {
@@ -89,7 +92,7 @@ export default function LiveActions({
         {pauseAvailable && (
           <Button
             variant={"outline"}
-            collapse="sm"
+            collapse={responsive ? "@xs" : "sm"}
             aria-label={isPaused ? "Resume" : "Pause"}
             onClick={handlePause}
           >
@@ -99,14 +102,24 @@ export default function LiveActions({
         )}
 
         {isWarmUp && (
-          <Button variant={"outline"} onClick={handleEndWarmUpRound}>
+          <Button
+            variant={"outline"}
+            collapse={responsive ? "@sm" : undefined}
+            aria-label="End warmup round"
+            onClick={handleEndWarmUpRound}
+          >
             <IconChevronRight />
             End Warmup Round
           </Button>
         )}
 
         {isWarmUp && (
-          <Button variant={"outline"} onClick={handleEndWarmUp}>
+          <Button
+            variant={"outline"}
+            collapse={responsive ? "@sm" : undefined}
+            aria-label="End warmup"
+            onClick={handleEndWarmUp}
+          >
             <IconChevronsRight />
             End Warmup
           </Button>

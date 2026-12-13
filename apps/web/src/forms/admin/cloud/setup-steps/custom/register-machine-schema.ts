@@ -5,10 +5,8 @@ import z from "zod";
 const HOST =
   /^(?:(?:25[0-5]|2[0-4]\d|1?\d?\d)(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){3}|(?=.{1,253}$)(?:[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?\.)*[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)$/;
 
-export const RegisterMachineSchema = z.object({
-  name: hetznerServerNameSchema.max(128, {
-    message: "Server name must be at most 128 characters",
-  }),
+// How the panel reaches a machine over SSH
+export const sshTargetSchema = z.object({
   host: z
     .string()
     .trim()
@@ -18,8 +16,6 @@ export const RegisterMachineSchema = z.object({
     .int()
     .min(1, { message: "Invalid port" })
     .max(65535, { message: "Invalid port" }),
-  // Used once to install the panel's key, never stored
-  rootPassword: z.string().max(256).optional(),
   hostKeyFingerprint: z
     .string()
     .trim()
@@ -28,6 +24,14 @@ export const RegisterMachineSchema = z.object({
     })
     .optional()
     .or(z.literal("")),
+});
+
+export const RegisterMachineSchema = sshTargetSchema.extend({
+  name: hetznerServerNameSchema.max(128, {
+    message: "Server name must be at most 128 characters",
+  }),
+  // Used once to install the panel's key, never stored
+  rootPassword: z.string().max(256).optional(),
 });
 
 export type RegisterMachineSchemaType = z.input<typeof RegisterMachineSchema>;

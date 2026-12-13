@@ -1,9 +1,6 @@
 "use client";
 
 import { linkServerController } from "@/actions/controllers";
-import Modal from "@/components/modals/modal";
-import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Label } from "@/components/ui/label";
 import {
@@ -13,23 +10,23 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useCloudServers } from "@/hooks/use-cloud-queries";
 import { useControllerTargets } from "@/hooks/use-server-controller";
 import { queryKeys } from "@/lib/api-client/query";
 import { PROVIDER_LABELS } from "@/lib/cloud/types";
 import {
-  CONTROLLERS,
+  type ControllerMachineRef,
   type ControllerTarget,
   type ServerControllerInfo,
 } from "@/lib/controllers/definitions";
 import { getErrorMessage } from "@/lib/utils";
 import { ServerError } from "@/types/responses";
-import { IconLink, IconLoader2, IconPlus } from "@tabler/icons-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { toast } from "sonner";
-import InstallControllerModal from "./install-controller-modal";
+import { QueryError, TargetList } from "./controller-targets";
+import SshMachinePanel from "./ssh-machine-panel";
 
 export default function ControllerSetup({
   serverId,
@@ -42,6 +39,7 @@ export default function ControllerSetup({
   const [chosenProject, setChosenProject] = useState<string>();
   const [chosenMachine, setChosenMachine] = useState<string>();
   const [linking, setLinking] = useState<string | null>(null);
+  const [chosenTab, setChosenTab] = useState<string>();
 
   const { suggestion, projects } = info;
   const projectId =
@@ -64,15 +62,25 @@ export default function ControllerSetup({
       ? chosenMachine
       : (defaultMachine ?? "");
 
-  const targets = useControllerTargets(serverId, projectId, machineId);
+  const cloudRef: ControllerMachineRef =
+    projectId && machineId ? { projectId, machineId } : null;
+  // Keep the query off until a project and machine are picked
+  const cloudTargets = useControllerTargets(serverId, cloudRef, !!cloudRef);
 
-  async function link(target: ControllerTarget) {
+  const hasProjects = projects.length > 0;
+  const defaultTab = info.machine
+    ? "ssh"
+    : suggestion || hasProjects
+      ? "cloud"
+      : "ssh";
+  const tab = chosenTab ?? defaultTab;
+
+  async function link(target: ControllerTarget, machine: ControllerMachineRef) {
     if (!target.controller) return;
     setLinking(target.controller.container);
     try {
       const { error } = await linkServerController(serverId, {
-        projectId,
-        machineId,
+        machine,
         container: target.controller.container,
       });
       if (error) throw new ServerError(error, "LinkControllerError");
@@ -89,31 +97,22 @@ export default function ControllerSetup({
     }
   }
 
-  if (projects.length === 0) {
-    return (
-      <Card className="gap-2 p-4 sm:p-6">
-        <h2 className="text-base font-semibold">No controller linked</h2>
-        <p className="text-sm text-muted-foreground">
-          Managing a controller needs admin rights on a cloud project that holds
-          the machine this server runs on. Ask an admin to give you those
-          rights.
-        </p>
-      </Card>
-    );
-  }
+  const ssh = (
+    <SshMachinePanel
+      serverId={serverId}
+      info={info}
+      linking={linking}
+      onLink={(target) => link(target, null)}
+    />
+  );
 
-  return (
-    <Card className="gap-4 p-4 sm:p-6">
-      <div className="flex flex-col gap-2">
-        <h2 className="text-base font-semibold">No controller linked</h2>
-        <p className="text-sm text-muted-foreground">
-          The panel can manage a controller that runs in Docker on a machine
-          from a cloud project. Pick the machine this server runs on, then link
-          its controller or install one. A machine the panel didn&apos;t create
-          can be added under Admin &gt; Cloud as an &quot;Own VPS&quot; project.
-        </p>
-      </div>
-
+  const cloud = (
+    <div className="flex flex-col gap-4">
+      <p className="text-sm text-muted-foreground">
+        Pick the machine this server runs on, then link its controller or
+        install one. A machine the panel didn&apos;t create can be added under
+        Admin &gt; Cloud as an &quot;Own VPS&quot; project.
+      </p>
       <div className="grid gap-4 sm:grid-cols-2">
         <div className="flex min-w-0 flex-col gap-2">
           <Label htmlFor="controller-project">Cloud project</Label>
@@ -176,159 +175,53 @@ export default function ControllerSetup({
         </p>
       )}
 
-      {machineId && (
+      {cloudRef && (
         <section aria-label="Trackmania servers on this machine">
           <h3 className="mb-2 text-sm font-medium">
             Trackmania servers on this machine
           </h3>
-          {targets.isLoading ? (
-            <Skeleton className="h-20 w-full" />
-          ) : targets.error ? (
-            <QueryError
-              message={`Failed to load servers: ${getErrorMessage(targets.error)}`}
-              onRetry={() => targets.refetch()}
-            />
-          ) : targets.data?.length ? (
-            <ul className="flex flex-col gap-3">
-              {targets.data.map((target, index) => (
-                <TargetRow
-                  key={target.stack ?? `target-${index}`}
-                  target={target}
-                  isThisServer={
-                    target.xmlrpcPort === info.port &&
-                    machineList?.find((m) => m.id === machineId)?.ipv4 ===
-                      info.host
-                  }
-                  linking={linking}
-                  onLink={() => link(target)}
-                  install={{
-                    serverId,
-                    projectId,
-                    machineId,
-                    serverNumber: target.serverNumber,
-                  }}
-                />
-              ))}
-            </ul>
-          ) : (
-            <p className="text-sm text-muted-foreground">
-              No Trackmania servers or controllers found on this machine.
-            </p>
-          )}
+          <TargetList
+            query={cloudTargets}
+            isThisServer={(target) =>
+              target.xmlrpcPort === info.port &&
+              machineList?.find((m) => m.id === machineId)?.ipv4 === info.host
+            }
+            linking={linking}
+            onLink={(target) => link(target, cloudRef)}
+            install={{ serverId, ...cloudRef }}
+            emptyText="No Trackmania servers or controllers found on this machine."
+          />
         </section>
       )}
-    </Card>
-  );
-}
-
-function TargetRow({
-  target,
-  isThisServer,
-  linking,
-  onLink,
-  install,
-}: {
-  target: ControllerTarget;
-  isThisServer: boolean;
-  linking: string | null;
-  onLink: () => void;
-  install: {
-    serverId: string;
-    projectId: string;
-    machineId: string;
-    serverNumber: number | null;
-  };
-}) {
-  const [isInstallOpen, setIsInstallOpen] = useState(false);
-  const { controller } = target;
-  const isLinking = !!controller && linking === controller.container;
-
-  return (
-    <li className="flex flex-col gap-3 rounded-md border p-3 sm:flex-row sm:items-center sm:justify-between">
-      <dl className="grid min-w-0 grow grid-cols-2 gap-2 text-sm sm:grid-cols-3">
-        <div className="flex min-w-0 flex-col">
-          <dt className="text-xs text-muted-foreground">Stack</dt>
-          <dd className="flex flex-wrap items-center gap-1.5 break-words">
-            {target.stack ?? "Stand-alone"}
-            {isThisServer && <Badge variant="outline">This server</Badge>}
-          </dd>
-        </div>
-        <div className="flex flex-col">
-          <dt className="text-xs text-muted-foreground">XML-RPC port</dt>
-          <dd className="tabular-nums">{target.xmlrpcPort ?? "Unknown"}</dd>
-        </div>
-        <div className="flex min-w-0 flex-col items-start">
-          <dt className="text-xs text-muted-foreground">Controller</dt>
-          <dd className="flex flex-wrap items-center gap-1.5">
-            {controller ? (
-              <>
-                {CONTROLLERS[controller.type].label}
-                <Badge variant={controller.running ? "default" : "secondary"}>
-                  {controller.running ? "Running" : "Not running"}
-                </Badge>
-              </>
-            ) : (
-              "None"
-            )}
-          </dd>
-        </div>
-      </dl>
-
-      {controller ? (
-        <Button
-          type="button"
-          size="sm"
-          disabled={linking !== null}
-          onClick={onLink}
-        >
-          {isLinking ? <IconLoader2 className="animate-spin" /> : <IconLink />}
-          {isLinking ? "Linking..." : "Link"}
-        </Button>
-      ) : install.serverNumber !== null ? (
-        <>
-          <Button
-            type="button"
-            size="sm"
-            variant="outline"
-            onClick={() => setIsInstallOpen(true)}
-          >
-            <IconPlus />
-            Install a controller
-          </Button>
-          <Modal
-            isOpen={isInstallOpen}
-            setIsOpen={setIsInstallOpen}
-            closeOnBackdropClick={false}
-          >
-            <InstallControllerModal
-              data={{
-                ...install,
-                serverNumber: install.serverNumber,
-                replacing: false,
-              }}
-            />
-          </Modal>
-        </>
-      ) : null}
-    </li>
-  );
-}
-
-function QueryError({
-  message,
-  onRetry,
-}: {
-  message: string;
-  onRetry: () => void;
-}) {
-  return (
-    <div className="flex flex-wrap items-center gap-2">
-      <p role="alert" className="text-sm break-words text-destructive">
-        {message}
-      </p>
-      <Button type="button" variant="outline" size="sm" onClick={onRetry}>
-        Retry
-      </Button>
     </div>
+  );
+
+  return (
+    <Card className="gap-4 p-4 sm:p-6">
+      <div className="flex flex-col gap-2">
+        <h2 className="text-base font-semibold">No controller linked</h2>
+        <p className="text-sm text-muted-foreground">
+          The panel manages a controller that runs in Docker on the machine this
+          server runs on.
+        </p>
+      </div>
+
+      {hasProjects ? (
+        <Tabs value={tab} onValueChange={setChosenTab}>
+          <TabsList className="w-full">
+            <TabsTrigger value="cloud">Cloud project</TabsTrigger>
+            <TabsTrigger value="ssh">Other machine</TabsTrigger>
+          </TabsList>
+          <TabsContent value="cloud" className="mt-4">
+            {cloud}
+          </TabsContent>
+          <TabsContent value="ssh" className="mt-4">
+            {ssh}
+          </TabsContent>
+        </Tabs>
+      ) : (
+        ssh
+      )}
+    </Card>
   );
 }

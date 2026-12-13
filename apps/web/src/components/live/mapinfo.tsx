@@ -3,18 +3,11 @@
 import { useQueryErrorToast } from "@/hooks/use-query-error-toast";
 import { getMapByUid } from "@/lib/api-client/database";
 import { queryKeys, unwrap } from "@/lib/api-client/query";
-import { parseTmTags } from "@/lib/tmtags";
 import { cn, formatTime } from "@/lib/utils";
-import {
-  IconPhoto,
-  IconScript,
-  IconStopwatch,
-  IconUser,
-} from "@tabler/icons-react";
+import { IconPhoto, IconScript, IconStopwatch } from "@tabler/icons-react";
 import { useQuery } from "@tanstack/react-query";
-import Image from "next/image";
+import { MapThumbnail } from "../maps/map-thumbnail";
 import { Card } from "../ui/card";
-import { Hint } from "../ui/hint";
 import LiveActions from "./live-actions";
 
 interface MapInfoProps {
@@ -25,6 +18,9 @@ interface MapInfoProps {
   isPaused: boolean;
   isWarmUp: boolean;
   canActions: boolean;
+  className?: string;
+  // Size by the card's own width (dashboard widget); the live page column sizes to content
+  responsive?: boolean;
 }
 
 export default function MapInfo({
@@ -35,6 +31,8 @@ export default function MapInfo({
   isPaused,
   isWarmUp,
   canActions,
+  className,
+  responsive = false,
 }: MapInfoProps) {
   const query = useQuery({
     queryKey: queryKeys.map(map ?? ""),
@@ -48,8 +46,13 @@ export default function MapInfo({
 
   if (!mapInfo) {
     return (
-      <Card className="flex flex-col flex-1">
-        <div className="w-full h-40 rounded-t-xl flex items-center justify-center">
+      <Card className={cn("flex flex-1 flex-col", className)}>
+        <div
+          className={cn(
+            "flex w-full items-center justify-center rounded-t-xl",
+            responsive ? "h-32 @xs:h-40" : "h-40",
+          )}
+        >
           <IconPhoto className="text-gray-500" size={48} />
         </div>
       </Card>
@@ -57,69 +60,63 @@ export default function MapInfo({
   }
 
   return (
-    <Card className="flex h-min flex-col">
-      <div className="relative">
-        {mapInfo.thumbnailUrl ? (
-          <Image
-            src={mapInfo.thumbnailUrl}
-            fill
-            alt={mapInfo.name}
-            className="static! rounded-t-xl h-40! object-cover"
-          />
-        ) : (
-          <div className="w-full h-40 rounded-t-xl flex items-center justify-center">
-            <IconPhoto className="text-gray-500" size={48} />
-          </div>
-        )}
+    <Card
+      className={cn(
+        "h-min",
+        // Size container so the layout can follow both width and height (map-row variant)
+        responsive && "overflow-auto [container:map-info/size]",
+        className,
+      )}
+    >
+      <div
+        className={cn("flex h-full flex-col", responsive && "map-row:flex-row")}
+      >
+        <MapThumbnail
+          name={mapInfo.name}
+          authorNickname={mapInfo.authorNickname}
+          thumbnailUrl={mapInfo.thumbnailUrl}
+          responsive={responsive}
+          fill={responsive}
+          className={cn(
+            responsive && "min-h-32 flex-1 map-row:w-1/2 map-row:flex-none",
+          )}
+          imageClassName={cn(
+            "rounded-t-xl",
+            responsive && "map-row:rounded-tr-none map-row:rounded-l-xl",
+          )}
+          barClassName={cn(responsive && "map-row:rounded-bl-xl")}
+        />
         <div
           className={cn(
-            "flex items-center space-x-2 justify-between absolute bottom-0 left-0 right-0 bg-white/20 p-2 backdrop-blur-sm dark:bg-black/40 text-white",
-            !mapInfo.thumbnailUrl &&
-              "bg-gradient-to-t from-black/60 via-black/40 to-transparent",
+            "flex min-w-0 flex-col gap-2",
+            responsive ? "flex-none p-2 map-row:flex-1 @xs:p-3" : "flex-1 p-3",
           )}
         >
-          <h3
-            className="truncate text-lg font-semibold text-white"
-            dangerouslySetInnerHTML={{ __html: parseTmTags(mapInfo.name) }}
-          ></h3>
-
-          <div className="flex items-center gap-2">
-            <Hint label="Map author" wrap>
-              <IconUser size={20} />
-            </Hint>
-            <span
-              className="text-sm truncate"
-              dangerouslySetInnerHTML={{
-                __html: parseTmTags(mapInfo.authorNickname),
-              }}
-            ></span>
+          <div className="flex items-center justify-between gap-2">
+            <span className="flex shrink-0 items-center gap-2 text-sm font-bold">
+              <IconScript size={20} /> Mode:
+            </span>
+            <span className="truncate text-sm" title={mode}>
+              {mode}
+            </span>
           </div>
-        </div>
-      </div>
-      <div className="p-3 flex flex-col gap-2">
-        <div className="flex items-center justify-between gap-2">
-          <span className="flex items-center gap-2 font-bold text-sm">
-            <IconScript size={20} /> Mode:
-          </span>
-          <span className="text-sm truncate">{mode}</span>
-        </div>
-        <div className="flex items-center justify-between gap-2">
-          <span className="flex items-center gap-2 font-bold text-sm">
-            <IconStopwatch size={20} /> Author Time:
-          </span>
-          <span className="text-sm">{formatTime(mapInfo.authorTime)}</span>
-        </div>
+          <div className="flex items-center justify-between gap-2">
+            <span className="flex shrink-0 items-center gap-2 text-sm font-bold">
+              <IconStopwatch size={20} /> Author Time:
+            </span>
+            <span className="text-sm">{formatTime(mapInfo.authorTime)}</span>
+          </div>
 
-        {canActions && (
-          <>
+          {canActions && (
             <LiveActions
               serverId={serverId}
               pauseAvailable={pauseAvailable}
               isPaused={isPaused}
               isWarmUp={isWarmUp}
+              responsive={responsive}
             />
-          </>
-        )}
+          )}
+        </div>
       </div>
     </Card>
   );

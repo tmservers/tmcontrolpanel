@@ -1,3 +1,4 @@
+import type * as Advanced from "@/services/gbx/advanced";
 import type * as Game from "@/services/gbx/game";
 import type * as MapActions from "@/services/gbx/map";
 import type * as Player from "@/services/gbx/player";
@@ -72,3 +73,21 @@ export const getScriptName = (
   signal?: AbortSignal,
 ): ReturnType<typeof Game.getScriptName> =>
   apiGet(`${server(serverId)}/script-name`, undefined, { signal });
+
+export const getChatHistory = (
+  serverId: string,
+  signal?: AbortSignal,
+): ReturnType<typeof Advanced.getChatHistory> =>
+  apiGet(`${server(serverId)}/chat-history`, undefined, { signal });
+
+export const getServerPlayerInfo = (
+  serverId: string,
+  signal?: AbortSignal,
+): ReturnType<typeof Advanced.getServerPlayerInfo> =>
+  apiGet(`${server(serverId)}/server-player-info`, undefined, { signal });
+
+export const getCurrentMapIndex = (
+  serverId: string,
+  signal?: AbortSignal,
+): ReturnType<typeof MapActions.getCurrentMapIndex> =>
+  apiGet(`${server(serverId)}/current-map-index`, undefined, { signal });

@@ -1,3 +1,4 @@
+import type { ControllerMachineRef } from "@/lib/controllers/definitions";
 import { ServerError, ServerResponse } from "@/types/responses";
 
 // TanStack Query wants a thrown error to mark a query failed, the API client returns { data, error }
@@ -16,6 +17,13 @@ export async function unwrap<T>(
 export const queryKeys = {
   accountDeletionImpact: () => ["account", "deletion-impact"] as const,
   hotkeySettings: () => ["account", "hotkeys"] as const,
+  customDashboards: () => ["account", "dashboards"] as const,
+  dashboardServers: () => ["account", "dashboard-servers"] as const,
+  customDashboard: (id: string) => ["account", "dashboards", id] as const,
+  dashboardShares: (id: string) =>
+    ["account", "dashboards", id, "shares"] as const,
+  dashboardShareCandidates: () =>
+    ["account", "dashboard-share-candidates"] as const,
   pauseState: (serverId: string) =>
     ["servers", serverId, "pause-state"] as const,
   server: (serverId: string) => ["servers", serverId] as const,
@@ -23,6 +31,12 @@ export const queryKeys = {
   blacklist: (serverId: string) => ["servers", serverId, "blacklist"] as const,
   guestlist: (serverId: string) => ["servers", serverId, "guestlist"] as const,
   players: (serverId: string) => ["servers", serverId, "players"] as const,
+  chatHistory: (serverId: string) =>
+    ["servers", serverId, "chat-history"] as const,
+  serverPlayerInfo: (serverId: string) =>
+    ["servers", serverId, "server-player-info"] as const,
+  currentMapIndex: (serverId: string) =>
+    ["servers", serverId, "current-map-index"] as const,
   playerChat: (serverId: string, login: string) =>
     ["servers", serverId, "players", login, "chat"] as const,
   playerProfile: (login: string) => ["players", login, "profile"] as const,
@@ -63,14 +77,14 @@ export const queryKeys = {
       ["servers", serverId, "controller", "settings"] as const,
     plugins: (serverId: string) =>
       ["servers", serverId, "controller", "plugins"] as const,
-    targets: (serverId: string, projectId: string, machineId: string) =>
+    targets: (serverId: string, machine: ControllerMachineRef) =>
       [
         "servers",
         serverId,
         "controller",
         "targets",
-        projectId,
-        machineId,
+        machine?.projectId ?? null,
+        machine?.machineId ?? null,
       ] as const,
   },
   serverStatusPage: (serverId: string) =>

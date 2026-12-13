@@ -31,6 +31,7 @@ import { queryKeys } from "@/lib/api-client/query";
 import {
   CONTROLLERS,
   type ControllerLink,
+  type ControllerMachine,
   type ControllerState,
   type ControllerStatus,
   type ServerControllerInfo,
@@ -196,6 +197,8 @@ export default function ControllerOverview({
           if (error) throw new Error(error);
           const from = versions?.from ?? "unknown";
           const to = versions?.to ?? "unknown";
+          if (versions?.from && versions.from === versions.to)
+            return `Controller is already up to date (${to})`;
           return `Controller updated from ${from} to ${to}`;
         });
       case "remove":
@@ -313,7 +316,7 @@ export default function ControllerOverview({
           <Skeleton className="h-24 w-full" />
         ) : (
           <>
-            <Details status={data} link={link} />
+            <Details status={data} link={link} machine={info.machine} />
             {missing && (
               <p className="text-sm text-muted-foreground">
                 The container <code>{link.container}</code> isn&apos;t on the
@@ -414,7 +417,7 @@ export default function ControllerOverview({
         </Card>
       )}
 
-      {serverNumber !== undefined && (
+      {serverNumber !== undefined && link.projectId && link.machineId && (
         <Modal
           isOpen={isSwitchOpen}
           setIsOpen={setIsSwitchOpen}
@@ -460,9 +463,11 @@ function StateBadge({ state }: { state: ControllerState }) {
 function Details({
   status,
   link,
+  machine,
 }: {
   status: ControllerStatus;
   link: ControllerLink;
+  machine: ControllerMachine | null;
 }) {
   const running = status.state === "running" || status.state === "starting";
   const rows: [string, React.ReactNode][] = [
@@ -473,8 +478,15 @@ function Details({
         {link.container}
       </code>,
     ],
-    ["Machine", link.machineId],
-    ["Project", link.projectName],
+    [
+      "Machine",
+      link.projectId === null && machine
+        ? `${machine.username}@${machine.host}:${machine.sshPort}`
+        : link.machineId,
+    ],
+    ...(link.projectId !== null
+      ? [["Project", link.projectName] as [string, React.ReactNode]]
+      : []),
     ...(running && status.startedAt
       ? [["Started", formatTime(status.startedAt)] as [string, string]]
       : []),

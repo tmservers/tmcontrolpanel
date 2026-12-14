@@ -1,4 +1,5 @@
 import { BrandMark } from "@/components/brand-mark";
+import { SiteFooter } from "@/components/public/site-footer";
 import { Badge } from "@/components/ui/badge";
 import { buttonVariants } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -11,7 +12,6 @@ import {
   IconAdjustmentsHorizontal,
   IconAlertTriangle,
   IconApi,
-  IconBrandDiscord,
   IconBrandGithub,
   IconBroadcast,
   IconCloud,
@@ -27,9 +27,8 @@ import {
   IconWorldDownload,
 } from "@tabler/icons-react";
 import Image from "next/image";
+import Link from "next/link";
 import SignInButton from "./sign-in-button";
-
-const DISCORD_URL = "https://discord.gg/NjbtRvbCY8";
 
 const features = [
   {
@@ -208,6 +207,12 @@ export default function LandingPage({
             aria-label="Main"
             className="flex items-center gap-1 text-sm text-white/80"
           >
+            <Link
+              href={routes.guides}
+              className="rounded-md px-3 py-2 hover:text-white"
+            >
+              Guides
+            </Link>
             <a
               href="#features"
               className="hidden rounded-md px-3 py-2 hover:text-white sm:block"
@@ -439,36 +444,7 @@ export default function LandingPage({
         </section>
       </main>
 
-      <footer className="border-t">
-        <div className="mx-auto flex max-w-6xl flex-col items-center justify-between gap-4 px-4 py-8 text-sm text-muted-foreground sm:flex-row sm:px-6">
-          <span>
-            TMControlPanel · MIT licensed · Not affiliated with Ubisoft Nadeo
-          </span>
-          <div className="flex items-center gap-4">
-            <a href={routes.privacy} className="hover:text-foreground">
-              Privacy
-            </a>
-            <a
-              href={GITHUB_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="flex items-center gap-1.5 hover:text-foreground"
-            >
-              <IconBrandGithub className="size-4" />
-              GitHub
-            </a>
-            <a
-              href={DISCORD_URL}
-              target="_blank"
-              rel="noreferrer"
-              className="flex items-center gap-1.5 hover:text-foreground"
-            >
-              <IconBrandDiscord className="size-4" />
-              Discord
-            </a>
-          </div>
-        </div>
-      </footer>
+      <SiteFooter />
     </div>
   );
 }

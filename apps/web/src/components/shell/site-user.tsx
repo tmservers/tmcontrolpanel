@@ -3,6 +3,7 @@
 import { Hint } from "@/components/ui/hint";
 import {
   IconBell,
+  IconBook,
   IconDotsVertical,
   IconHelpCircle,
   IconLogout,
@@ -127,6 +128,12 @@ export function SiteUser() {
               <DropdownMenuItem onSelect={() => startTour("welcome")}>
                 <IconHelpCircle />
                 Show guide
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link href={routes.guides} target="_blank">
+                  <IconBook />
+                  Guides
+                </Link>
               </DropdownMenuItem>
               <ThemeToggle />
             </DropdownMenuGroup>

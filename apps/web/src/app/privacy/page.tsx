@@ -1,4 +1,5 @@
-import { BrandMark } from "@/components/brand-mark";
+import { SiteFooter } from "@/components/public/site-footer";
+import { SiteHeader } from "@/components/public/site-header";
 import {
   Table,
   TableBody,
@@ -7,13 +8,11 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import { SITE_NAME } from "@/lib/site";
+import { DISCORD_URL, SITE_NAME } from "@/lib/site";
 import type { Metadata } from "next";
-import Link from "next/link";
 import type { ReactNode } from "react";
 
 const CONTACT_EMAIL = "marijn.regterschot@gmail.com";
-const DISCORD_URL = "https://discord.gg/NjbtRvbCY8";
 
 export const metadata: Metadata = {
   title: "Privacy policy",
@@ -152,14 +151,7 @@ const retentionRows: [ReactNode, ReactNode][] = [
 export default function PrivacyPage() {
   return (
     <div className="min-h-svh bg-background text-foreground">
-      <header className="border-b">
-        <div className="mx-auto flex max-w-3xl items-center gap-2 px-4 py-4 sm:px-6">
-          <Link href="/" className="flex items-center gap-2">
-            <BrandMark className="size-8 shrink-0" />
-            <span className="font-bold">{SITE_NAME}</span>
-          </Link>
-        </div>
-      </header>
+      <SiteHeader />
 
       <main className="mx-auto max-w-3xl space-y-10 px-4 py-10 text-sm leading-relaxed text-muted-foreground sm:px-6 sm:text-base">
         <div className="space-y-4">
@@ -452,6 +444,7 @@ export default function PrivacyPage() {
           </p>
         </Section>
       </main>
+      <SiteFooter />
     </div>
   );
 }

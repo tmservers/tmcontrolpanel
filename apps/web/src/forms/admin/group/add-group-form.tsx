@@ -1,6 +1,8 @@
 "use client";
+
 import { createGroup } from "@/actions/database/groups";
 import FormElement from "@/components/form/form-element";
+import RoleGuideDialog from "@/components/roles/role-guide-dialog";
 import FormSkeleton from "@/components/skeletons/form";
 import { Button } from "@/components/ui/button";
 import { Form, FormLabel } from "@/components/ui/form";
@@ -149,7 +151,10 @@ export default function AddGroupForm({ callback }: { callback?: () => void }) {
 
         {/* Users with roles */}
         <div className="flex flex-col gap-2">
-          <FormLabel className="text-sm">Members</FormLabel>
+          <div className="flex items-center justify-between gap-2">
+            <FormLabel className="text-sm">Members</FormLabel>
+            <RoleGuideDialog scope="group" />
+          </div>
           {memberFields.map((field, index) => (
             <div key={field.id} className="flex gap-2">
               <div className="min-w-0 flex-1">

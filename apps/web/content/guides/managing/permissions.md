@@ -3,7 +3,7 @@ title: How to give others admin access to your Trackmania server
 description: Give friends, moderators and league staff access to one Trackmania server or a whole group of servers, without making them a full panel admin.
 category: managing
 order: 10
-updated: 2026-12-13
+updated: 2026-12-18
 keywords:
   [
     trackmania server admin rights,
@@ -24,6 +24,13 @@ At the end of this guide your team can manage the servers they need and nothing 
 | Admin     | Everything a moderator can, plus **Settings**, **Plugins**, **Advanced**, **Files**, **Snapshots**, **Scheduled tasks**, **Health watchdog**, **Server controller**, **Status page**, **Webhooks** and **API Keys**. |
 
 A role applies only to the servers it was given on. A moderator of one server has no access to your other servers.
+
+Moderators and admins also get staff chat commands in-game. Moderators can use `//skip`, `//res`, `//pause`, `//unpause`, `//endround`, `//kick`, `//mute`, `//unmute` and `//spec`. Admins can also use `//ban` and `//unban`.
+
+Only a direct server **Admin** can change who has access to a server or delete it. An admin through a group cannot.
+
+> [!TIP]
+> When you pick a role in the panel, press **What can each role do?** for a quick overview.
 
 ## Give access with a group
 
